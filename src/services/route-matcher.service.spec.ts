@@ -343,4 +343,215 @@ describe('RouteMatcherService', () => {
       eightAnuSlugs: ['cesar', 'via-cesar'],
     });
   });
+
+  it('includes area.name and crag.name slugs when loading existing ascent keys from Supabase', async () => {
+    const dbAscents = [
+      {
+        date: '2021-01-01',
+        route: {
+          slug: 'energia-solar',
+          name: 'Energía solar',
+          eight_anu_route_slugs: ['energia-solar'],
+          crag: {
+            name: 'Energía solar - Los Ingleses',
+            slug: 'energia-solar',
+            eight_anu_sector_slugs: ['energia-solar'],
+            area: {
+              name: 'Araya',
+              slug: 'araya-alt',
+              eight_anu_crag_slugs: ['araya-8a'],
+            },
+          },
+        },
+      },
+    ];
+
+    const queryBuilder = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      not: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      range: vi.fn().mockReturnThis(),
+      gte: vi.fn().mockReturnThis(),
+      lte: vi.fn().mockResolvedValue({ data: dbAscents, error: null }),
+    };
+
+    const injector = Injector.create({
+      providers: [
+        {
+          provide: SupabaseService,
+          useValue: {
+            authUserId: () => 'user-1',
+            client: { from: vi.fn().mockReturnValue(queryBuilder) },
+          },
+        },
+        { provide: EightAnuService, useValue: {} },
+        { provide: ToastService, useValue: {} },
+        { provide: TranslateService, useValue: { instant: (k: string) => k } },
+      ],
+    });
+
+    const matcher = runInInjectionContext(
+      injector,
+      () => new RouteMatcherService(),
+    );
+
+    const ascents: EightAnuAscent[] = [
+      {
+        route_boulder: 'ROUTE',
+        name: 'Energía solar',
+        location_name: 'Araya',
+        sector_name: 'Energía solar - Los Ingleses',
+        country_code: 'ES',
+        date: '2021-01-01 12:00:00',
+        type: AscentTypes.OS,
+        rating: 5,
+        tries: 1,
+        difficulty: '7a',
+        comment: '',
+        recommended: true,
+        climbing_kind: ClimbingKinds.SPORT,
+      },
+    ];
+
+    const result = await matcher.deduplicateCsvAscentsAgainstExisting(
+      ascents,
+      new Map(),
+    );
+
+    expect(result.skipped).toBe(1);
+    expect(result.ascents).toHaveLength(0);
+  });
+
+  it('deduplicates routes moved to another sector within the same area when unresolved in the CSV sector', async () => {
+    const existingKeys = new Set<string>([
+      '2020-08-28|pic-del-frare|vivac|namaste',
+      '2020-08-28|pic-del-frare|vivac|8a:namaste',
+    ]);
+    vi.spyOn(service, 'getOrLoadExistingAscentKeys').mockResolvedValue(
+      existingKeys,
+    );
+
+    const ascents: EightAnuAscent[] = [
+      {
+        route_boulder: 'ROUTE',
+        name: 'Namaste',
+        location_name: 'Pic del Frare',
+        sector_name: 'grieta',
+        country_code: 'ES',
+        date: '2020-08-28 00:00:00',
+        type: AscentTypes.RP,
+        rating: 4,
+        tries: 1,
+        difficulty: '7a',
+        comment: '',
+        recommended: false,
+        climbing_kind: ClimbingKinds.SPORT,
+      },
+    ];
+
+    const result = await service.deduplicateCsvAscentsAgainstExisting(
+      ascents,
+      new Map(),
+    );
+
+    expect(result.skipped).toBe(1);
+    expect(result.ascents).toHaveLength(0);
+  });
+
+  it('deduplicates sectors moved to another area only when sector name is non-generic', async () => {
+    const existingKeys = new Set<string>([
+      '2026-08-17|teverga-desfiladero|el-covachon|espolon-marley',
+      '2026-08-17|area-a|general|via-repetida',
+    ]);
+    vi.spyOn(service, 'getOrLoadExistingAscentKeys').mockResolvedValue(
+      existingKeys,
+    );
+
+    const ascents: EightAnuAscent[] = [
+      {
+        route_boulder: 'ROUTE',
+        name: 'Espolón Marley',
+        location_name: 'Teverga Gradura',
+        sector_name: 'El Covachón',
+        country_code: 'ES',
+        date: '2026-08-17 12:00:00',
+        type: AscentTypes.RP,
+        rating: 5,
+        tries: 2,
+        difficulty: '7b+',
+        comment: '',
+        recommended: true,
+        climbing_kind: ClimbingKinds.SPORT,
+      },
+      {
+        route_boulder: 'ROUTE',
+        name: 'Vía repetida',
+        location_name: 'Area B',
+        sector_name: 'General',
+        country_code: 'ES',
+        date: '2026-08-17 12:00:00',
+        type: AscentTypes.OS,
+        rating: 4,
+        tries: 1,
+        difficulty: '7a',
+        comment: '',
+        recommended: false,
+        climbing_kind: ClimbingKinds.SPORT,
+      },
+    ];
+
+    const result = await service.deduplicateCsvAscentsAgainstExisting(
+      ascents,
+      new Map(),
+    );
+
+    expect(result.skipped).toBe(1);
+    expect(result.ascents).toHaveLength(1);
+    expect(result.ascents[0].name).toBe('Vía repetida');
+  });
+
+  it('does not trigger moved-route fallback when the CSV row resolves to a distinct existing route in its sector', async () => {
+    const existingKeys = new Set<string>([
+      '2019-01-12|redovan|el-rut|cesar-el-rut',
+      '2019-01-12|redovan|el-rut|8a:cesar',
+    ]);
+    vi.spyOn(service, 'getOrLoadExistingAscentKeys').mockResolvedValue(
+      existingKeys,
+    );
+
+    const resolvedMap = new Map([
+      [
+        'redovan|la-pancha|cesar',
+        { slug: 'cesar-la-pancha', eightAnuSlugs: ['cesar'] },
+      ],
+    ]);
+
+    const ascents: EightAnuAscent[] = [
+      {
+        route_boulder: 'ROUTE',
+        name: 'César',
+        location_name: 'Redován',
+        sector_name: 'La Pancha',
+        country_code: 'ES',
+        date: '2019-01-12 00:00:00',
+        type: AscentTypes.F,
+        rating: 5,
+        tries: 1,
+        difficulty: '7a+',
+        comment: '',
+        recommended: false,
+        climbing_kind: ClimbingKinds.SPORT,
+      },
+    ];
+
+    const result = await service.deduplicateCsvAscentsAgainstExisting(
+      ascents,
+      resolvedMap,
+    );
+
+    expect(result.skipped).toBe(0);
+    expect(result.ascents).toHaveLength(1);
+    expect(result.ascents[0].sector_name).toBe('La Pancha');
+  });
 });

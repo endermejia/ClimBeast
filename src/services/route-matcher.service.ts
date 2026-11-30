@@ -76,42 +76,35 @@ interface MatchedRouteRow {
   };
 }
 
+interface ExistingUserAscentArea {
+  name?: string | null;
+  slug: string;
+  eight_anu_crag_slugs?: string[] | null;
+}
+
+interface ExistingUserAscentCrag {
+  name?: string | null;
+  slug: string;
+  eight_anu_sector_slugs?: string[] | null;
+  area?: ExistingUserAscentArea | ExistingUserAscentArea[];
+}
+
 interface ExistingUserAscentRoute {
   slug: string;
   name: string;
   eight_anu_route_slugs: string[] | null;
-  crag?:
-    | {
-        slug: string;
-        eight_anu_sector_slugs?: string[] | null;
-        area?:
-          | {
-              slug: string;
-              eight_anu_crag_slugs?: string[] | null;
-            }
-          | {
-              slug: string;
-              eight_anu_crag_slugs?: string[] | null;
-            }[];
-      }
-    | {
-        slug: string;
-        eight_anu_sector_slugs?: string[] | null;
-        area?:
-          | {
-              slug: string;
-              eight_anu_crag_slugs?: string[] | null;
-            }
-          | {
-              slug: string;
-              eight_anu_crag_slugs?: string[] | null;
-            }[];
-      }[];
+  crag?: ExistingUserAscentCrag | ExistingUserAscentCrag[];
 }
 
 interface ExistingUserAscentKey {
   date: string | null;
   route: ExistingUserAscentRoute | ExistingUserAscentRoute[];
+}
+
+interface ExistingAscentDedupIndex {
+  exactKeyToIds: Map<string, Set<number>>;
+  areaKeyToIds: Map<string, Set<number>>;
+  cragKeyToIds: Map<string, Set<number>>;
 }
 
 @Injectable({
@@ -124,6 +117,7 @@ export class RouteMatcherService {
   private readonly translate = inject(TranslateService);
 
   private existingAscentKeysCache: Set<string> | null = null;
+  private existingAscentIndexCache: ExistingAscentDedupIndex | null = null;
   private existingAscentKeysCacheRange: { from: string; to: string } | null =
     null;
 
@@ -781,71 +775,75 @@ export class RouteMatcherService {
     const existingKeys = await this.getOrLoadExistingAscentKeys(
       csvDateRange || undefined,
     );
-    const seenInCsv = new Set<string>();
-    const deduplicatedAscents: EightAnuAscent[] = [];
+    const dedupIndex = this.resolveDedupIndex(existingKeys);
     const hasUnscopedExisting = this.hasUnscopedKeys(existingKeys);
-    let skipped = 0;
 
-    for (const ascent of ascents) {
+    const prepared = ascents.map((ascent) => {
+      const normalizedDate = this.normalizeDate(ascent.date);
       const areaSlug = slugify(ascent.location_name);
       const cragSlug = sectorSlug(ascent.sector_name);
       const scope = `${areaSlug}|${cragSlug}`;
       const csvKey = `${scope}|${slugify(ascent.name)}`;
       const resolved = resolvedSlugsMap.get(csvKey);
 
-      const scopedKeys: string[] = [];
-      const unscopedKeys: string[] = [];
-      const addKey = (slug: string | null | undefined, is8aSlug = false) => {
-        const scopedKey = this.buildScopedAscentDedupKey(
-          ascent.date,
-          scope,
-          slug,
-          is8aSlug,
-        );
-        if (scopedKey) scopedKeys.push(scopedKey);
-        if (hasUnscopedExisting) {
-          const unscopedKey = this.buildAscentDedupKey(
-            ascent.date,
-            slug,
-            is8aSlug,
-          );
-          if (unscopedKey) unscopedKeys.push(unscopedKey);
-        }
+      const routeIds: string[] = [];
+      const addRouteId = (
+        slug: string | null | undefined,
+        is8aSlug = false,
+      ) => {
+        const id = this.buildRouteIdentifier(slug, is8aSlug);
+        if (id && !routeIds.includes(id)) routeIds.push(id);
       };
 
       if (resolved?.slug) {
-        addKey(resolved.slug);
+        addRouteId(resolved.slug);
       }
 
-      addKey(ascent.name);
-      addKey(slugify(ascent.name), true);
+      addRouteId(ascent.name);
+      addRouteId(slugify(ascent.name), true);
 
       if (ascent.route_8a_slug) {
-        addKey(ascent.route_8a_slug, true);
+        addRouteId(ascent.route_8a_slug, true);
       }
 
       if (resolved?.eightAnuSlugs) {
         for (const slug8a of resolved.eightAnuSlugs) {
-          addKey(slug8a, true);
+          addRouteId(slug8a, true);
         }
       }
 
-      const isDuplicate =
-        scopedKeys.some((k) => existingKeys.has(k) || seenInCsv.has(k)) ||
-        unscopedKeys.some((k) => existingKeys.has(k));
-
-      if (isDuplicate) {
-        skipped++;
-        continue;
+      const scopedKeys: string[] = [];
+      const unscopedKeys: string[] = [];
+      if (normalizedDate) {
+        for (const id of routeIds) {
+          if (scope) {
+            scopedKeys.push(`${normalizedDate}|${scope}|${id}`);
+          }
+          if (hasUnscopedExisting) {
+            unscopedKeys.push(`${normalizedDate}|${id}`);
+          }
+        }
       }
 
-      for (const k of scopedKeys) {
-        seenInCsv.add(k);
-      }
-      deduplicatedAscents.push(ascent);
-    }
+      return {
+        ascent,
+        normalizedDate,
+        areaSlugs: areaSlug ? [areaSlug] : [],
+        cragSlugs: cragSlug ? [cragSlug] : [],
+        routeIds,
+        scopedKeys,
+        unscopedKeys,
+        allowMovedRouteFallback: !resolved,
+      };
+    });
 
-    return { ascents: deduplicatedAscents, skipped };
+    const { kept, skipped } = this.runTwoPassDeduplication(
+      prepared,
+      existingKeys,
+      dedupIndex,
+    );
+
+    return { ascents: kept.map((p) => p.ascent), skipped };
   }
 
   deduplicatePayloadAgainstExistingAscents(
@@ -856,12 +854,11 @@ export class RouteMatcherService {
       return { payload, skipped: 0 };
     }
 
-    const seenInImport = new Set<string>();
-    const deduplicatedPayload: Import8aPayload[] = [];
+    const dedupIndex = this.resolveDedupIndex(existingKeys);
     const hasUnscopedExisting = this.hasUnscopedKeys(existingKeys);
-    let skipped = 0;
 
-    for (const ascent of payload) {
+    const prepared = payload.map((ascent) => {
+      const normalizedDate = this.normalizeDate(ascent.date);
       const areaSlugs = [
         ...new Set([ascent.area_slug, ascent.area_8a_slug].filter(Boolean)),
       ];
@@ -872,55 +869,58 @@ export class RouteMatcherService {
         cragSlugs.map((cSlug) => `${aSlug}|${cSlug}`),
       );
 
-      const scopedKeys: string[] = [];
-      const unscopedKeys: string[] = [];
-      const addKey = (slug: string | null | undefined, is8aSlug = false) => {
-        for (const scope of scopes) {
-          const scopedKey = this.buildScopedAscentDedupKey(
-            ascent.date,
-            scope,
-            slug,
-            is8aSlug,
-          );
-          if (scopedKey) scopedKeys.push(scopedKey);
-        }
-        if (hasUnscopedExisting) {
-          const unscopedKey = this.buildAscentDedupKey(
-            ascent.date,
-            slug,
-            is8aSlug,
-          );
-          if (unscopedKey) unscopedKeys.push(unscopedKey);
-        }
+      const routeIds: string[] = [];
+      const addRouteId = (
+        slug: string | null | undefined,
+        is8aSlug = false,
+      ) => {
+        const id = this.buildRouteIdentifier(slug, is8aSlug);
+        if (id && !routeIds.includes(id)) routeIds.push(id);
       };
 
-      addKey(ascent.route_slug);
-      addKey(slugify(ascent.route_name), true);
+      addRouteId(ascent.route_slug);
+      addRouteId(slugify(ascent.route_name), true);
 
       if (ascent.route_8a_slug) {
-        addKey(ascent.route_8a_slug, true);
+        addRouteId(ascent.route_8a_slug, true);
       }
 
       for (const slug8a of ascent.eight_anu_route_slugs) {
-        addKey(slug8a, true);
+        addRouteId(slug8a, true);
       }
 
-      const isDuplicate =
-        scopedKeys.some((k) => existingKeys.has(k) || seenInImport.has(k)) ||
-        unscopedKeys.some((k) => existingKeys.has(k));
-
-      if (isDuplicate) {
-        skipped++;
-        continue;
+      const scopedKeys: string[] = [];
+      const unscopedKeys: string[] = [];
+      if (normalizedDate) {
+        for (const id of routeIds) {
+          for (const scope of scopes) {
+            scopedKeys.push(`${normalizedDate}|${scope}|${id}`);
+          }
+          if (hasUnscopedExisting) {
+            unscopedKeys.push(`${normalizedDate}|${id}`);
+          }
+        }
       }
 
-      for (const k of scopedKeys) {
-        seenInImport.add(k);
-      }
-      deduplicatedPayload.push(ascent);
-    }
+      return {
+        ascent,
+        normalizedDate,
+        areaSlugs,
+        cragSlugs,
+        routeIds,
+        scopedKeys,
+        unscopedKeys,
+        allowMovedRouteFallback: true,
+      };
+    });
 
-    return { payload: deduplicatedPayload, skipped };
+    const { kept, skipped } = this.runTwoPassDeduplication(
+      prepared,
+      existingKeys,
+      dedupIndex,
+    );
+
+    return { payload: kept.map((p) => p.ascent), skipped };
   }
 
   async getOrLoadExistingAscentKeys(range?: {
@@ -940,6 +940,7 @@ export class RouteMatcherService {
     const userId = this.supabase.authUserId();
     if (!userId) {
       this.existingAscentKeysCache = new Set<string>();
+      this.existingAscentIndexCache = this.createEmptyDedupIndex();
       this.existingAscentKeysCacheRange = range || null;
       return this.existingAscentKeysCache;
     }
@@ -958,9 +959,11 @@ export class RouteMatcherService {
               name,
               eight_anu_route_slugs,
               crag:crags!inner(
+                name,
                 slug,
                 eight_anu_sector_slugs,
                 area:areas!inner(
+                  name,
                   slug,
                   eight_anu_crag_slugs
                 )
@@ -985,6 +988,7 @@ export class RouteMatcherService {
           error,
         );
         this.existingAscentKeysCache = new Set<string>();
+        this.existingAscentIndexCache = this.createEmptyDedupIndex();
         this.existingAscentKeysCacheRange = range || null;
         return this.existingAscentKeysCache;
       }
@@ -995,7 +999,13 @@ export class RouteMatcherService {
     }
 
     const existingKeys = new Set<string>();
-    for (const ascent of existingAscents) {
+    const dedupIndex = this.createEmptyDedupIndex();
+
+    for (let rowIndex = 0; rowIndex < existingAscents.length; rowIndex++) {
+      const ascent = existingAscents[rowIndex];
+      const normalizedDate = this.normalizeDate(ascent.date);
+      if (!normalizedDate) continue;
+
       const routeDataRaw = Array.isArray(ascent.route)
         ? ascent.route[0]
         : ascent.route;
@@ -1014,64 +1024,288 @@ export class RouteMatcherService {
 
       const areaSlugs = [
         ...new Set(
-          [areaRaw?.slug, ...(areaRaw?.eight_anu_crag_slugs ?? [])].filter(
-            (s): s is string => !!s,
-          ),
+          [
+            areaRaw?.slug,
+            areaRaw?.name ? slugify(areaRaw.name) : undefined,
+            ...(areaRaw?.eight_anu_crag_slugs ?? []),
+          ].filter((s): s is string => !!s),
         ),
       ];
       const cragSlugs = [
         ...new Set(
-          [cragRaw?.slug, ...(cragRaw?.eight_anu_sector_slugs ?? [])].filter(
-            (s): s is string => !!s,
-          ),
+          [
+            cragRaw?.slug,
+            cragRaw?.name ? sectorSlug(cragRaw.name) : undefined,
+            ...(cragRaw?.eight_anu_sector_slugs ?? []),
+          ].filter((s): s is string => !!s),
         ),
       ];
       const scopes = areaSlugs.flatMap((aSlug) =>
         cragSlugs.map((cSlug) => `${aSlug}|${cSlug}`),
       );
 
-      const addExistingKey = (
+      const routeIds = new Set<string>();
+      const addRouteId = (
         slug: string | null | undefined,
         is8aSlug = false,
       ) => {
-        if (scopes.length > 0) {
-          for (const scope of scopes) {
-            const scopedKey = this.buildScopedAscentDedupKey(
-              ascent.date,
-              scope,
-              slug,
-              is8aSlug,
-            );
-            if (scopedKey) existingKeys.add(scopedKey);
-          }
-        } else {
-          const key = this.buildAscentDedupKey(ascent.date, slug, is8aSlug);
-          if (key) existingKeys.add(key);
-        }
+        const id = this.buildRouteIdentifier(slug, is8aSlug);
+        if (id) routeIds.add(id);
       };
 
       const routeIdentifier = routeData.slug || routeData.name || '';
-      addExistingKey(routeIdentifier);
+      addRouteId(routeIdentifier);
 
       if (routeData.name) {
-        addExistingKey(routeData.name);
+        addRouteId(routeData.name);
       }
 
-      if (ascent.date && routeData.eight_anu_route_slugs) {
+      if (routeData.eight_anu_route_slugs) {
         for (const slug of routeData.eight_anu_route_slugs) {
-          addExistingKey(slug, true);
+          addRouteId(slug, true);
+        }
+      }
+
+      for (const routeId of routeIds) {
+        if (scopes.length > 0) {
+          for (const scope of scopes) {
+            const scopedKey = `${normalizedDate}|${scope}|${routeId}`;
+            existingKeys.add(scopedKey);
+            this.addIndexEntry(dedupIndex.exactKeyToIds, scopedKey, rowIndex);
+          }
+          for (const aSlug of areaSlugs) {
+            this.addIndexEntry(
+              dedupIndex.areaKeyToIds,
+              `${normalizedDate}|area:${aSlug}|${routeId}`,
+              rowIndex,
+            );
+          }
+          for (const cSlug of cragSlugs) {
+            if (!this.isGenericCragSlug(cSlug)) {
+              this.addIndexEntry(
+                dedupIndex.cragKeyToIds,
+                `${normalizedDate}|crag:${cSlug}|${routeId}`,
+                rowIndex,
+              );
+            }
+          }
+        } else {
+          existingKeys.add(`${normalizedDate}|${routeId}`);
         }
       }
     }
 
     this.existingAscentKeysCache = existingKeys;
+    this.existingAscentIndexCache = dedupIndex;
     this.existingAscentKeysCacheRange = range || null;
     return existingKeys;
   }
 
   resetCache(): void {
     this.existingAscentKeysCache = null;
+    this.existingAscentIndexCache = null;
     this.existingAscentKeysCacheRange = null;
+  }
+
+  private createEmptyDedupIndex(): ExistingAscentDedupIndex {
+    return {
+      exactKeyToIds: new Map<string, Set<number>>(),
+      areaKeyToIds: new Map<string, Set<number>>(),
+      cragKeyToIds: new Map<string, Set<number>>(),
+    };
+  }
+
+  private addIndexEntry(
+    map: Map<string, Set<number>>,
+    key: string,
+    id: number,
+  ): void {
+    let set = map.get(key);
+    if (!set) {
+      set = new Set<number>();
+      map.set(key, set);
+    }
+    set.add(id);
+  }
+
+  private resolveDedupIndex(
+    existingKeys: Set<string>,
+  ): ExistingAscentDedupIndex {
+    if (
+      existingKeys === this.existingAscentKeysCache &&
+      this.existingAscentIndexCache
+    ) {
+      return this.existingAscentIndexCache;
+    }
+
+    const index = this.createEmptyDedupIndex();
+    let syntheticId = 0;
+    for (const key of existingKeys) {
+      const parts = key.split('|');
+      if (parts.length !== 4) continue;
+      const [date, areaSlug, cragSlug, routeId] = parts;
+      if (!date || !areaSlug || !cragSlug || !routeId) continue;
+
+      const id = syntheticId++;
+      this.addIndexEntry(index.exactKeyToIds, key, id);
+      this.addIndexEntry(
+        index.areaKeyToIds,
+        `${date}|area:${areaSlug}|${routeId}`,
+        id,
+      );
+      if (!this.isGenericCragSlug(cragSlug)) {
+        this.addIndexEntry(
+          index.cragKeyToIds,
+          `${date}|crag:${cragSlug}|${routeId}`,
+          id,
+        );
+      }
+    }
+    return index;
+  }
+
+  private runTwoPassDeduplication<
+    T extends {
+      normalizedDate: string;
+      areaSlugs: string[];
+      cragSlugs: string[];
+      routeIds: string[];
+      scopedKeys: string[];
+      unscopedKeys: string[];
+      allowMovedRouteFallback: boolean;
+    },
+  >(
+    items: T[],
+    existingKeys: ReadonlySet<string>,
+    dedupIndex: ExistingAscentDedupIndex,
+  ): { kept: T[]; skipped: number } {
+    const consumedDbIds = new Set<number>();
+    const seenInBatch = new Set<string>();
+    const matchedInPass1 = new Array<boolean>(items.length).fill(false);
+    let skipped = 0;
+
+    // Pass 1: exact (date, area, crag, route) and unscoped legacy keys.
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const matchesUnscoped = item.unscopedKeys.some((k) =>
+        existingKeys.has(k),
+      );
+      const matchesSeen = item.scopedKeys.some((k) => seenInBatch.has(k));
+
+      let matchedDbId: number | null = null;
+      for (const k of item.scopedKeys) {
+        const ids = dedupIndex.exactKeyToIds.get(k);
+        if (ids && ids.size > 0) {
+          matchedDbId = this.pickUnconsumedId(ids, consumedDbIds);
+          if (matchedDbId === null) {
+            matchedDbId = ids.values().next().value ?? null;
+          }
+          break;
+        }
+        if (existingKeys.has(k)) {
+          matchedDbId = -1;
+          break;
+        }
+      }
+
+      if (matchesSeen || matchesUnscoped || matchedDbId !== null) {
+        if (matchedDbId !== null && matchedDbId >= 0) {
+          consumedDbIds.add(matchedDbId);
+        }
+        for (const k of item.scopedKeys) {
+          seenInBatch.add(k);
+        }
+        matchedInPass1[i] = true;
+        skipped++;
+      }
+    }
+
+    // Pass 2: fallback for routes moved to another sector in the same area,
+    // or sectors moved to another area (excluding generic sector names).
+    const kept: T[] = [];
+    for (let i = 0; i < items.length; i++) {
+      if (matchedInPass1[i]) continue;
+      const item = items[i];
+
+      if (item.scopedKeys.some((k) => seenInBatch.has(k))) {
+        skipped++;
+        continue;
+      }
+
+      let matchedFallbackId: number | null = null;
+      if (item.allowMovedRouteFallback && item.normalizedDate) {
+        for (const routeId of item.routeIds) {
+          for (const aSlug of item.areaSlugs) {
+            const ids = dedupIndex.areaKeyToIds.get(
+              `${item.normalizedDate}|area:${aSlug}|${routeId}`,
+            );
+            if (ids) {
+              matchedFallbackId = this.pickUnconsumedId(ids, consumedDbIds);
+              if (matchedFallbackId !== null) break;
+            }
+          }
+          if (matchedFallbackId !== null) break;
+
+          for (const cSlug of item.cragSlugs) {
+            if (this.isGenericCragSlug(cSlug)) continue;
+            const ids = dedupIndex.cragKeyToIds.get(
+              `${item.normalizedDate}|crag:${cSlug}|${routeId}`,
+            );
+            if (ids) {
+              matchedFallbackId = this.pickUnconsumedId(ids, consumedDbIds);
+              if (matchedFallbackId !== null) break;
+            }
+          }
+          if (matchedFallbackId !== null) break;
+        }
+      }
+
+      if (matchedFallbackId !== null) {
+        consumedDbIds.add(matchedFallbackId);
+        for (const k of item.scopedKeys) {
+          seenInBatch.add(k);
+        }
+        skipped++;
+        continue;
+      }
+
+      for (const k of item.scopedKeys) {
+        seenInBatch.add(k);
+      }
+      kept.push(item);
+    }
+
+    return { kept, skipped };
+  }
+
+  private pickUnconsumedId(
+    ids: ReadonlySet<number>,
+    consumed: ReadonlySet<number>,
+  ): number | null {
+    for (const id of ids) {
+      if (!consumed.has(id)) return id;
+    }
+    return null;
+  }
+
+  private isGenericCragSlug(slug: string): boolean {
+    return (
+      !slug ||
+      slug === 'general' ||
+      slug === 'principal' ||
+      slug === 'unknown-sector' ||
+      slug.startsWith('unknown-sector-')
+    );
+  }
+
+  private buildRouteIdentifier(
+    slug: string | null | undefined,
+    is8aSlug = false,
+  ): string | null {
+    if (!slug) return null;
+    if (is8aSlug) return `8a:${slug}`;
+    const normalized = slugify(slug);
+    return normalized || null;
   }
 
   private normalizeDate(date: string | null | undefined): string {
@@ -1085,29 +1319,6 @@ export class RouteMatcherService {
       if (k.split('|').length === 2) return true;
     }
     return false;
-  }
-
-  private buildScopedAscentDedupKey(
-    date: string | null | undefined,
-    scope: string,
-    slug: string | null | undefined,
-    is8aSlug = false,
-  ): string | null {
-    const normalizedDate = this.normalizeDate(date);
-    if (!normalizedDate || !slug || !scope) return null;
-    const identifier = is8aSlug ? `8a:${slug}` : slugify(slug);
-    return `${normalizedDate}|${scope}|${identifier}`;
-  }
-
-  private buildAscentDedupKey(
-    date: string | null | undefined,
-    slug: string | null | undefined,
-    is8aSlug = false,
-  ): string | null {
-    const normalizedDate = this.normalizeDate(date);
-    if (!normalizedDate || !slug) return null;
-    const identifier = is8aSlug ? `8a:${slug}` : slugify(slug);
-    return `${normalizedDate}|${identifier}`;
   }
 
   private getCsvDateRange(
