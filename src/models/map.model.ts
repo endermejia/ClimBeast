@@ -1,4 +1,5 @@
 import { ClimbingKind } from './app-enums.model';
+import { AreaCragSummary, AreaTopoSummary } from './area.model';
 import { AmountByEveryGrade } from './grade.model';
 
 export interface MapAreaItem {
@@ -12,7 +13,9 @@ export interface MapAreaItem {
   liked?: boolean;
   grades?: AmountByEveryGrade;
   crags_count?: number;
+  crags?: AreaCragSummary[];
   topos_count?: number;
+  topos?: AreaTopoSummary[];
   climbing_kind?: ClimbingKind[];
   shade_morning?: boolean;
   shade_afternoon?: boolean;

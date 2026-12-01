@@ -33,7 +33,27 @@ describe('PlaceCardComponent', () => {
     name: 'El Chorro',
     slug: 'el-chorro',
     crags_count: 12,
-    topos_count: 3,
+    crags: [
+      { id: 1, name: 'Amptrax', slug: 'amptrax' },
+      { id: 2, name: 'Escalera Árabe', slug: 'escalera-arabe' },
+      { id: 3, name: 'Frontales', slug: 'frontales' },
+      { id: 4, name: 'Makinodromo', slug: 'makinodromo' },
+    ],
+    topos_count: 2,
+    topos: [
+      {
+        id: 10,
+        name: 'Frontales Izquierda',
+        slug: 'frontales-izq',
+        crag_slug: 'frontales',
+      },
+      {
+        id: 11,
+        name: 'Amptrax Central',
+        slug: 'amptrax-central',
+        crag_slug: 'amptrax',
+      },
+    ],
     liked: true,
     grades: { 16: 5, 18: 10 }, // 6a: 5, 6b: 10
   };
@@ -131,36 +151,89 @@ describe('PlaceCardComponent', () => {
       expect(component.appearance()).toBe('flat');
     });
 
-    it('should render area stats with routes count from grades in chart', () => {
+    it('should render up to 3 sectors and showMore link instead of counts in area mode', () => {
       componentRef.setInput('item', mockArea);
       fixture.detectChanges();
 
       const text = fixture.nativeElement.textContent as string;
       expect(text).toContain('15'); // sum of grades (routes across sectors in chart)
-      expect(text).toContain('12');
-      expect(text).toContain('3');
+      expect(text).toContain('Amptrax');
+      expect(text).toContain('Escalera Árabe');
+      expect(text).toContain('Frontales');
+      expect(text).not.toContain('Makinodromo');
+      expect(text).toContain('showMore');
+      expect(text).not.toContain('12 crags');
+      expect(text).not.toContain('2 topos');
     });
 
-    it('should link area stats to their segmented tabs', () => {
+    it('should not render showMore when area has 3 or fewer sectors', () => {
+      componentRef.setInput('item', {
+        ...mockArea,
+        crags: [
+          { id: 1, name: 'Amptrax', slug: 'amptrax' },
+          { id: 2, name: 'Frontales', slug: 'frontales' },
+        ],
+      });
+      fixture.detectChanges();
+
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).toContain('Amptrax');
+      expect(text).toContain('Frontales');
+      expect(text).not.toContain('showMore');
+      expect(linksOf(fixture)).not.toContain('/area/el-chorro?tab=crags');
+    });
+
+    it('should link area sectors, showMore and topo chips to their routes', () => {
       componentRef.setInput('item', mockArea);
       fixture.detectChanges();
 
       const hrefs = linksOf(fixture);
       expect(hrefs).toContain('/area/el-chorro?tab=routes');
+      expect(hrefs).toContain('/area/el-chorro/amptrax');
+      expect(hrefs).toContain('/area/el-chorro/escalera-arabe');
+      expect(hrefs).toContain('/area/el-chorro/frontales');
       expect(hrefs).toContain('/area/el-chorro?tab=crags');
-      expect(hrefs).toContain('/area/el-chorro?tab=topos');
+      expect(hrefs).toContain('/area/el-chorro/frontales/topo/10');
+      expect(hrefs).toContain('/area/el-chorro/amptrax/topo/11');
+      expect(hrefs).not.toContain('/area/el-chorro?tab=topos');
     });
 
-    it('should render icons for crags and topos in area mode', () => {
+    it('should render topo chips with appearance="info" capped at 3 in area mode', () => {
+      componentRef.setInput('item', {
+        ...mockArea,
+        topos: [
+          { id: 10, name: 'Topo 1', slug: 'topo-1', crag_slug: 'frontales' },
+          { id: 11, name: 'Topo 2', slug: 'topo-2', crag_slug: 'amptrax' },
+          { id: 12, name: 'Topo 3', slug: 'topo-3', crag_slug: 'frontales' },
+          { id: 13, name: 'Topo 4', slug: 'topo-4', crag_slug: 'amptrax' },
+        ],
+      });
+      fixture.detectChanges();
+
+      const topoChips = Array.from(
+        fixture.nativeElement.querySelectorAll(
+          'a:has(tui-icon[icon="/image/topo.svg"])',
+        ),
+      ) as HTMLElement[];
+      expect(topoChips.length).toBe(3);
+      expect(topoChips.map((el) => el.textContent?.trim())).toEqual([
+        'Topo 1',
+        'Topo 2',
+        'Topo 3',
+      ]);
+      expect(linksOf(fixture)).toContain('/area/el-chorro?tab=topos');
+    });
+
+    it('should render sectors as a list without repeating icons', () => {
       componentRef.setInput('item', mockArea);
       fixture.detectChanges();
 
-      const icons = Array.from(
-        fixture.nativeElement.querySelectorAll('tui-icon'),
-      ) as HTMLElement[];
-      const iconNames = icons.map((i) => i.getAttribute('icon'));
-      expect(iconNames).toContain('@tui.layout-grid');
-      expect(fixture.nativeElement.querySelector('.bg-current')).toBeTruthy(); // topo mask icon
+      const listItems = fixture.nativeElement.querySelectorAll('ul li');
+      expect(listItems.length).toBe(3);
+      const gridIcons = fixture.nativeElement.querySelectorAll(
+        'tui-icon[icon="@tui.layout-grid"]',
+      );
+      expect(gridIcons.length).toBe(0);
     });
 
     it('should show the liked heart when item is liked', () => {
@@ -229,13 +302,39 @@ describe('PlaceCardComponent', () => {
       expect(linksOf(fixture)).not.toContain('/area/el-chorro');
     });
 
-    it('should link crag stats to their segmented tabs', () => {
+    it('should render crag topo chips with appearance="info" capped at 3 and link routes tab', () => {
       componentRef.setInput('kind', 'crag');
-      componentRef.setInput('item', mockCrag);
+      componentRef.setInput('item', {
+        ...mockCrag,
+        topos: [
+          { id: 1, name: 'Placa 1', slug: 'placa-1' },
+          { id: 2, name: 'Placa 2', slug: 'placa-2' },
+          { id: 3, name: 'Placa 3', slug: 'placa-3' },
+          { id: 4, name: 'Placa 4', slug: 'placa-4' },
+        ],
+      });
       fixture.detectChanges();
+
+      const text = fixture.nativeElement.textContent as string;
+      expect(text).not.toContain('4 topos');
+
+      const topoChips = Array.from(
+        fixture.nativeElement.querySelectorAll(
+          'a:has(tui-icon[icon="/image/topo.svg"])',
+        ),
+      ) as HTMLElement[];
+      expect(topoChips.length).toBe(3);
+      expect(topoChips.map((el) => el.textContent?.trim())).toEqual([
+        'Placa 1',
+        'Placa 2',
+        'Placa 3',
+      ]);
 
       const hrefs = linksOf(fixture);
       expect(hrefs).toContain('/area/el-chorro/la-ceja?tab=routes');
+      expect(hrefs).toContain('/area/el-chorro/la-ceja/topo/1');
+      expect(hrefs).toContain('/area/el-chorro/la-ceja/topo/2');
+      expect(hrefs).toContain('/area/el-chorro/la-ceja/topo/3');
       expect(hrefs).toContain('/area/el-chorro/la-ceja?tab=topos');
     });
 
@@ -256,17 +355,41 @@ describe('PlaceCardComponent', () => {
       expect(fixture.nativeElement.querySelector('.bg-current')).toBeNull();
     });
 
-    it('should render indoor stats and link routes/topos tabs and city search', () => {
+    it('should render indoor topo chips with appearance="info" capped at 3 and link routes and city search', () => {
       componentRef.setInput('kind', 'indoor');
-      componentRef.setInput('item', mockIndoor);
+      componentRef.setInput('item', {
+        ...mockIndoor,
+        topos: [
+          { id: 't1', name: 'Sala 1', slug: 'sala-1' },
+          { id: 't2', name: 'Sala 2', slug: 'sala-2' },
+          { id: 't3', name: 'Sala 3', slug: 'sala-3' },
+          { id: 't4', name: 'Sala 4', slug: 'sala-4' },
+        ],
+      });
       fixture.detectChanges();
 
       const text = fixture.nativeElement.textContent as string;
       expect(text).toContain('40');
       expect(text).toContain('(Madrid)');
+      expect(text).not.toContain('4 topos');
+
+      const topoChips = Array.from(
+        fixture.nativeElement.querySelectorAll(
+          'a:has(tui-icon[icon="/image/topo.svg"])',
+        ),
+      ) as HTMLElement[];
+      expect(topoChips.length).toBe(3);
+      expect(topoChips.map((el) => el.textContent?.trim())).toEqual([
+        'Sala 1',
+        'Sala 2',
+        'Sala 3',
+      ]);
 
       const hrefs = linksOf(fixture);
       expect(hrefs).toContain('/indoor/boulder-bloc?tab=routes');
+      expect(hrefs).toContain('/indoor/boulder-bloc/topo/t1');
+      expect(hrefs).toContain('/indoor/boulder-bloc/topo/t2');
+      expect(hrefs).toContain('/indoor/boulder-bloc/topo/t3');
       expect(hrefs).toContain('/indoor/boulder-bloc?tab=topos');
       expect(hrefs).toContain('/indoor?q=Madrid');
     });

@@ -1,8 +1,7 @@
-import { LowerCasePipe } from '@angular/common';
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { TuiButton, TuiIcon, TuiLink, TuiTitle } from '@taiga-ui/core';
+import { TuiIcon, TuiLink, TuiTitle } from '@taiga-ui/core';
 import { TuiCardLarge, TuiHeader } from '@taiga-ui/layout';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -13,7 +12,12 @@ import { ChartRoutesByGradeComponent } from '../charts/chart-routes-by-grade';
 
 import { AmountByEveryGrade } from '../../models';
 
+import { TopoChipComponent } from './topo-chip';
+
 export type PlaceCardKind = 'area' | 'crag' | 'indoor';
+
+const MAX_VISIBLE_AREA_CRAGS = 3;
+const MAX_VISIBLE_TOPOS = 3;
 
 export interface PlaceCardItem {
   id?: string | number;
@@ -23,8 +27,16 @@ export interface PlaceCardItem {
   grades?: AmountByEveryGrade | null;
   routes_count?: number;
   crags_count?: number;
+  crags?: { id: string | number; name: string; slug: string }[] | null;
   topos_count?: number;
-  topos?: { id: string | number; name: string; slug: string }[] | null;
+  topos?:
+    | {
+        id: string | number;
+        name: string;
+        slug?: string;
+        crag_slug?: string;
+      }[]
+    | null;
   area_name?: string;
   area_slug?: string;
   approach?: number;
@@ -35,10 +47,9 @@ export interface PlaceCardItem {
   selector: 'app-place-card',
   imports: [
     ChartRoutesByGradeComponent,
-    LowerCasePipe,
     RouterLink,
+    TopoChipComponent,
     TranslatePipe,
-    TuiButton,
     TuiCardLarge,
     TuiHeader,
     TuiIcon,
@@ -111,77 +122,68 @@ export interface PlaceCardItem {
           <div class="flex flex-col justify-center min-w-0">
             @if (place(); as p) {
               <div class="flex flex-col gap-1">
-                @if (p.kind === 'area') {
-                  <a
-                    tuiLink
-                    [routerLink]="titleLink()"
-                    [queryParams]="{ tab: 'crags' }"
-                    class="flex items-center gap-1.5 sm:gap-2 text-base! sm:text-xl! text-(--tui-text-primary)! whitespace-nowrap!"
-                  >
-                    <tui-icon
-                      icon="@tui.layout-grid"
-                      class="text-base sm:text-xl shrink-0"
-                    />
-                    <span class="truncate">
-                      {{ p.data.crags_count ?? 0 }}
-                      {{
-                        ((p.data.crags_count ?? 0) === 1 ? 'crag' : 'crags')
-                          | translate
-                          | lowercase
-                      }}
-                    </span>
-                  </a>
-                }
-
-                @if (toposCount() > 0) {
-                  <a
-                    tuiLink
-                    [routerLink]="titleLink()"
-                    [queryParams]="{ tab: 'topos' }"
-                    class="flex items-center gap-1.5 sm:gap-2 text-base! sm:text-xl! text-(--tui-text-primary)! whitespace-nowrap!"
-                  >
-                    <div
-                      class="shrink-0 bg-current"
-                      style="width: 1.35em; height: 1.35em; mask: url(image/topo.svg) center/contain no-repeat; -webkit-mask: url(image/topo.svg) center/contain no-repeat"
-                    ></div>
-                    <span class="truncate">
-                      {{ toposCount() }} {{ 'topos' | translate | lowercase }}
-                    </span>
-                  </a>
-                }
-
-                @if (p.kind === 'crag') {
-                  @if (p.data.approach; as approachMinutes) {
-                    <div class="flex items-center gap-2 text-xs opacity-60">
-                      <tui-icon
-                        icon="@tui.footprints"
-                        [style.font-size.rem]="1"
-                      />
-                      <span>{{ approachMinutes }} min.</span>
-                    </div>
-                  }
-
-                  @if (p.data.topos?.length) {
-                    <div class="flex flex-wrap gap-2 pt-1">
-                      @for (topo of p.data.topos; track topo.id) {
-                        <button
-                          tuiButton
-                          size="xs"
-                          appearance="info"
-                          class="rounded-full!"
-                          [routerLink]="[
-                            '/area',
-                            p.data.area_slug ?? '',
-                            p.data.slug,
-                            'topo',
-                            topo.id,
-                          ]"
-                        >
-                          {{ topo.name }}
-                        </button>
+                @if (p.kind === 'area' && visibleCrags().length) {
+                  <div class="flex flex-col gap-0.5 min-w-0">
+                    <ul
+                      class="list-disc pl-4 m-0 flex flex-col gap-0.5 min-w-0"
+                    >
+                      @for (crag of visibleCrags(); track crag.id) {
+                        <li class="min-w-0">
+                          <a
+                            tuiLink
+                            [routerLink]="['/area', p.data.slug, crag.slug]"
+                            class="text-sm! text-(--tui-text-primary)! block truncate"
+                          >
+                            {{ crag.name }}
+                          </a>
+                        </li>
                       }
-                    </div>
-                  }
+                    </ul>
+                    @if (hasMoreCrags()) {
+                      <a
+                        tuiLink
+                        appearance="action-grayscale"
+                        [routerLink]="titleLink()"
+                        [queryParams]="{ tab: 'crags' }"
+                        class="text-xs! font-semibold! mt-0.5 w-fit"
+                      >
+                        {{ 'showMore' | translate }}
+                      </a>
+                    }
+                  </div>
+                }
+
+                @if (p.kind === 'crag' && p.data.approach) {
+                  <div class="flex items-center gap-2 text-xs opacity-60">
+                    <tui-icon
+                      icon="@tui.footprints"
+                      [style.font-size.rem]="1"
+                    />
+                    <span>{{ p.data.approach }} min.</span>
+                  </div>
+                }
+
+                @if (visibleTopos().length) {
+                  <div class="flex flex-wrap items-center gap-1.5 pt-2 min-w-0">
+                    @for (topo of visibleTopos(); track topo.id) {
+                      <app-topo-chip
+                        [name]="topo.name"
+                        [link]="topo.link"
+                        [queryParams]="topo.queryParams"
+                      />
+                    }
+                    @if (hasMoreTopos()) {
+                      <a
+                        tuiLink
+                        appearance="action-grayscale"
+                        [routerLink]="titleLink()"
+                        [queryParams]="{ tab: 'topos' }"
+                        class="text-xs! font-semibold!"
+                      >
+                        {{ 'showMore' | translate }}
+                      </a>
+                    }
+                  </div>
                 }
               </div>
             } @else {
@@ -272,9 +274,48 @@ export class PlaceCardComponent {
     this.item()?.area_slug ?? '',
   ]);
 
-  protected readonly toposCount = computed(() => {
+  protected readonly visibleCrags = computed(() =>
+    (this.item()?.crags ?? []).slice(0, MAX_VISIBLE_AREA_CRAGS),
+  );
+
+  protected readonly hasMoreCrags = computed(
+    () => (this.item()?.crags?.length ?? 0) > MAX_VISIBLE_AREA_CRAGS,
+  );
+
+  protected readonly visibleTopos = computed(() => {
     const data = this.item();
-    if (!data) return 0;
-    return data.topos?.length ?? data.topos_count ?? 0;
+    const kind = this.kind();
+    if (!data?.topos?.length || !kind) {
+      return [];
+    }
+    return data.topos.slice(0, MAX_VISIBLE_TOPOS).map((topo) => {
+      if (kind === 'indoor') {
+        return {
+          ...topo,
+          link: ['/indoor', data.slug, 'topo', topo.id] as (string | number)[],
+          queryParams: null as Record<string, string> | null,
+        };
+      }
+      if (kind === 'crag') {
+        return {
+          ...topo,
+          link: ['/area', data.area_slug ?? '', data.slug, 'topo', topo.id] as (
+            string | number
+          )[],
+          queryParams: null as Record<string, string> | null,
+        };
+      }
+      return {
+        ...topo,
+        link: (topo.crag_slug
+          ? ['/area', data.slug, topo.crag_slug, 'topo', topo.id]
+          : ['/area', data.slug]) as (string | number)[],
+        queryParams: topo.crag_slug ? null : { tab: 'topos' },
+      };
+    });
   });
+
+  protected readonly hasMoreTopos = computed(
+    () => (this.item()?.topos?.length ?? 0) > MAX_VISIBLE_TOPOS,
+  );
 }

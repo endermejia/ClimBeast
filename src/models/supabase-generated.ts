@@ -22,6 +22,7 @@ export type Database = {
           ip_address: string;
           payload: Json | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id: string;
@@ -41,10 +42,12 @@ export type Database = {
       custom_oauth_providers: {
         Row: {
           acceptable_client_ids: string[];
-          attribute_mapping: Json;
-          authorization_params: Json;
+          attribute_mapping: NonNullable<Json>;
+          authorization_params: NonNullable<Json>;
           authorization_url: string | null;
           cached_discovery: Json | null;
+          client_assertion_audience: string | null;
+          client_auth_method: string;
           client_id: string;
           client_secret: string;
           created_at: string;
@@ -66,12 +69,15 @@ export type Database = {
           updated_at: string;
           userinfo_url: string | null;
         };
+        ComputedFields: never;
         Insert: {
           acceptable_client_ids?: string[];
-          attribute_mapping?: Json;
-          authorization_params?: Json;
+          attribute_mapping?: NonNullable<Json>;
+          authorization_params?: NonNullable<Json>;
           authorization_url?: string | null;
           cached_discovery?: Json | null;
+          client_assertion_audience?: string | null;
+          client_auth_method?: string;
           client_id: string;
           client_secret: string;
           created_at?: string;
@@ -95,10 +101,12 @@ export type Database = {
         };
         Update: {
           acceptable_client_ids?: string[];
-          attribute_mapping?: Json;
-          authorization_params?: Json;
+          attribute_mapping?: NonNullable<Json>;
+          authorization_params?: NonNullable<Json>;
           authorization_url?: string | null;
           cached_discovery?: Json | null;
+          client_assertion_audience?: string | null;
+          client_auth_method?: string;
           client_id?: string;
           client_secret?: string;
           created_at?: string;
@@ -143,6 +151,7 @@ export type Database = {
           updated_at: string | null;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           auth_code?: string | null;
           auth_code_issued_at?: string | null;
@@ -190,18 +199,19 @@ export type Database = {
           created_at: string | null;
           email: string | null;
           id: string;
-          identity_data: Json;
+          identity_data: NonNullable<Json>;
           last_sign_in_at: string | null;
           provider: string;
           provider_id: string;
           updated_at: string | null;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
-          email?: string | null;
+          email?: never;
           id?: string;
-          identity_data: Json;
+          identity_data: NonNullable<Json>;
           last_sign_in_at?: string | null;
           provider: string;
           provider_id: string;
@@ -210,9 +220,9 @@ export type Database = {
         };
         Update: {
           created_at?: string | null;
-          email?: string | null;
+          email?: never;
           id?: string;
-          identity_data?: Json;
+          identity_data?: NonNullable<Json>;
           last_sign_in_at?: string | null;
           provider?: string;
           provider_id?: string;
@@ -237,6 +247,7 @@ export type Database = {
           updated_at: string | null;
           uuid: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id: string;
@@ -261,6 +272,7 @@ export type Database = {
           session_id: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           authentication_method: string;
           created_at: string;
@@ -295,6 +307,7 @@ export type Database = {
           verified_at: string | null;
           web_authn_session_data: Json | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at: string;
           factor_id: string;
@@ -339,6 +352,7 @@ export type Database = {
           web_authn_aaguid: string | null;
           web_authn_credential: Json | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at: string;
           factor_type: Database['auth']['Enums']['factor_type'];
@@ -389,6 +403,7 @@ export type Database = {
           user_id: string;
           verification_locked_until: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           failed_verification_count?: number;
@@ -432,6 +447,7 @@ export type Database = {
           id: string;
           mfa_recovery_code_set_id: string;
         };
+        ComputedFields: never;
         Insert: {
           code_hash: string;
           consumed_at?: string | null;
@@ -477,6 +493,7 @@ export type Database = {
           status: Database['auth']['Enums']['oauth_authorization_status'];
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           approved_at?: string | null;
           authorization_code?: string | null;
@@ -541,6 +558,7 @@ export type Database = {
           id: string;
           provider_type: string;
         };
+        ComputedFields: never;
         Insert: {
           code_verifier?: string | null;
           created_at: string;
@@ -571,6 +589,7 @@ export type Database = {
           token_endpoint_auth_method: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           client_name?: string | null;
           client_secret_hash?: string | null;
@@ -612,6 +631,7 @@ export type Database = {
           scopes: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           client_id: string;
           granted_at?: string;
@@ -657,6 +677,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           expires_at?: string | null;
@@ -701,6 +722,7 @@ export type Database = {
           updated_at: string | null;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id?: number;
@@ -746,6 +768,7 @@ export type Database = {
           sso_provider_id: string;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           attribute_mapping?: Json | null;
           created_at?: string | null;
@@ -791,6 +814,7 @@ export type Database = {
           sso_provider_id: string;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           flow_state_id?: string | null;
@@ -832,6 +856,7 @@ export type Database = {
         Row: {
           version: string;
         };
+        ComputedFields: never;
         Insert: {
           version: string;
         };
@@ -851,6 +876,7 @@ export type Database = {
           sso_provider_id: string;
           token_hash: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           expires_at?: string | null;
@@ -888,35 +914,36 @@ export type Database = {
           deleted_at: string | null;
           external_id: string | null;
           id: string;
-          resource: Json;
+          resource: NonNullable<Json>;
           sso_provider_id: string;
           updated_at: string;
           user_id: string | null;
           user_name: string;
         };
+        ComputedFields: never;
         Insert: {
-          active?: boolean;
+          active?: never;
           created_at?: string;
           deleted_at?: string | null;
-          external_id?: string | null;
+          external_id?: never;
           id: string;
-          resource: Json;
+          resource: NonNullable<Json>;
           sso_provider_id: string;
           updated_at?: string;
           user_id?: string | null;
-          user_name?: string;
+          user_name?: never;
         };
         Update: {
-          active?: boolean;
+          active?: never;
           created_at?: string;
           deleted_at?: string | null;
-          external_id?: string | null;
+          external_id?: never;
           id?: string;
-          resource?: Json;
+          resource?: NonNullable<Json>;
           sso_provider_id?: string;
           updated_at?: string;
           user_id?: string | null;
-          user_name?: string;
+          user_name?: never;
         };
         Relationships: [
           {
@@ -953,6 +980,7 @@ export type Database = {
           user_agent: string | null;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           aal?: Database['auth']['Enums']['aal_level'] | null;
           created_at?: string | null;
@@ -1012,6 +1040,7 @@ export type Database = {
           sso_provider_id: string;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           domain: string;
@@ -1044,6 +1073,7 @@ export type Database = {
           resource_id: string | null;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           disabled?: boolean | null;
@@ -1098,12 +1128,13 @@ export type Database = {
           role: string | null;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           aud?: string | null;
           banned_until?: string | null;
           confirmation_sent_at?: string | null;
           confirmation_token?: string | null;
-          confirmed_at?: string | null;
+          confirmed_at?: never;
           created_at?: string | null;
           deleted_at?: string | null;
           email?: string | null;
@@ -1140,7 +1171,7 @@ export type Database = {
           banned_until?: string | null;
           confirmation_sent_at?: string | null;
           confirmation_token?: string | null;
-          confirmed_at?: string | null;
+          confirmed_at?: never;
           created_at?: string | null;
           deleted_at?: string | null;
           email?: string | null;
@@ -1180,15 +1211,16 @@ export type Database = {
           created_at: string;
           expires_at: string;
           id: string;
-          session_data: Json;
+          session_data: NonNullable<Json>;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           challenge_type: string;
           created_at?: string;
           expires_at: string;
           id?: string;
-          session_data: Json;
+          session_data: NonNullable<Json>;
           user_id?: string | null;
         };
         Update: {
@@ -1196,7 +1228,7 @@ export type Database = {
           created_at?: string;
           expires_at?: string;
           id?: string;
-          session_data?: Json;
+          session_data?: NonNullable<Json>;
           user_id?: string | null;
         };
         Relationships: [
@@ -1222,10 +1254,11 @@ export type Database = {
           last_used_at: string | null;
           public_key: string;
           sign_count: number;
-          transports: Json;
+          transports: NonNullable<Json>;
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           aaguid?: string | null;
           attestation_type?: string;
@@ -1238,7 +1271,7 @@ export type Database = {
           last_used_at?: string | null;
           public_key: string;
           sign_count?: number;
-          transports?: Json;
+          transports?: NonNullable<Json>;
           updated_at?: string;
           user_id: string;
         };
@@ -1254,7 +1287,7 @@ export type Database = {
           last_used_at?: string | null;
           public_key?: string;
           sign_count?: number;
-          transports?: Json;
+          transports?: NonNullable<Json>;
           updated_at?: string;
           user_id?: string;
         };
@@ -1273,10 +1306,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      email: { Args: never; Returns: string };
-      jwt: { Args: never; Returns: Json };
-      role: { Args: never; Returns: string };
-      uid: { Args: never; Returns: string };
+      email: { Args: Record<PropertyKey, never>; Returns: string };
+      jwt: { Args: Record<PropertyKey, never>; Returns: Json };
+      role: { Args: Record<PropertyKey, never>; Returns: string };
+      uid: { Args: Record<PropertyKey, never>; Returns: string };
     };
     Enums: {
       aal_level: 'aal1' | 'aal2' | 'aal3';
@@ -1308,6 +1341,7 @@ export type Database = {
           id: number;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           area_id: number;
           created_at?: string;
@@ -1344,6 +1378,7 @@ export type Database = {
           id: number;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           area_id: number;
           created_at?: string | null;
@@ -1379,6 +1414,7 @@ export type Database = {
           stripe_session_id: string;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           anonymous?: boolean;
           area_id: number;
@@ -1427,6 +1463,7 @@ export type Database = {
           id: number;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           area_id: number;
           created_at?: string;
@@ -1458,6 +1495,7 @@ export type Database = {
           request_id: number;
           unit_price: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: never;
@@ -1505,6 +1543,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           area_id: number;
           created_at?: string;
@@ -1567,6 +1606,7 @@ export type Database = {
           stripe_session_id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           amount: number;
           area_id: number;
@@ -1612,6 +1652,7 @@ export type Database = {
           warning_en: string | null;
           warning_es: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           eight_anu_crag_slugs?: string[] | null;
@@ -1650,6 +1691,7 @@ export type Database = {
           updated_at: string | null;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id?: string;
@@ -1683,6 +1725,7 @@ export type Database = {
           sender_id: string | null;
           text: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id?: string;
@@ -1721,6 +1764,7 @@ export type Database = {
           room_id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           room_id: string;
           user_id: string;
@@ -1752,6 +1796,7 @@ export type Database = {
           id: string;
           last_message_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id?: string;
@@ -1771,6 +1816,7 @@ export type Database = {
           id: number;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           crag_id: number;
           created_at?: string;
@@ -1800,6 +1846,7 @@ export type Database = {
           id: number;
           parking_id: number;
         };
+        ComputedFields: never;
         Insert: {
           crag_id: number;
           created_at?: string;
@@ -1846,6 +1893,7 @@ export type Database = {
           warning_en: string | null;
           warning_es: string | null;
         };
+        ComputedFields: never;
         Insert: {
           approach?: number | null;
           area_id: number;
@@ -1896,6 +1944,7 @@ export type Database = {
           status: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           equipper_id: number;
@@ -1935,6 +1984,7 @@ export type Database = {
           name: string;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           description?: string | null;
@@ -1971,6 +2021,7 @@ export type Database = {
           url: string | null;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           code?: string | null;
           context?: string | null;
@@ -2003,6 +2054,7 @@ export type Database = {
           id: number;
           status: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           followed_id: string;
@@ -2040,6 +2092,7 @@ export type Database = {
           created_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           comment_id: string;
           created_at?: string;
@@ -2068,6 +2121,7 @@ export type Database = {
           id: string;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           ascent_id?: string | null;
           comment: string;
@@ -2098,6 +2152,7 @@ export type Database = {
           created_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           ascent_id: string;
           created_at?: string;
@@ -2138,6 +2193,7 @@ export type Database = {
           user_id: string | null;
           video_url: string | null;
         };
+        ComputedFields: never;
         Insert: {
           attempts?: number | null;
           created_at?: string;
@@ -2200,6 +2256,7 @@ export type Database = {
           id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           center_id: string;
           created_at?: string;
@@ -2237,6 +2294,7 @@ export type Database = {
           role: string | null;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           center_id?: string | null;
           created_at?: string;
@@ -2268,6 +2326,7 @@ export type Database = {
           id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           center_id: string;
           created_at?: string;
@@ -2297,6 +2356,7 @@ export type Database = {
           id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           center_id: string;
           created_at?: string;
@@ -2333,6 +2393,7 @@ export type Database = {
           id: string;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           center_id?: string | null;
           created_at?: string;
@@ -2369,11 +2430,12 @@ export type Database = {
           location: unknown;
           longitude: number | null;
           name: string;
-          permissions: Json;
+          permissions: NonNullable<Json>;
           schedule: Json | null;
           slug: string;
           warning: string | null;
         };
+        ComputedFields: never;
         Insert: {
           avatar_url?: string | null;
           city?: string | null;
@@ -2387,7 +2449,7 @@ export type Database = {
           location?: unknown;
           longitude?: number | null;
           name: string;
-          permissions?: Json;
+          permissions?: NonNullable<Json>;
           schedule?: Json | null;
           slug: string;
           warning?: string | null;
@@ -2405,7 +2467,7 @@ export type Database = {
           location?: unknown;
           longitude?: number | null;
           name?: string;
-          permissions?: Json;
+          permissions?: NonNullable<Json>;
           schedule?: Json | null;
           slug?: string;
           warning?: string | null;
@@ -2421,6 +2483,7 @@ export type Database = {
           price: number;
           stock_quantity: number;
         };
+        ComputedFields: never;
         Insert: {
           center_id: string;
           created_at?: string | null;
@@ -2454,6 +2517,7 @@ export type Database = {
           id: number;
           route_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           equipper_id: number;
@@ -2497,6 +2561,7 @@ export type Database = {
           topo_id: string | null;
           user_creator_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           center_id?: string | null;
           climbing_kind?: Database['public']['Enums']['climbing_kind'] | null;
@@ -2558,6 +2623,7 @@ export type Database = {
           payment_method: string;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           amount: number;
           category: string;
@@ -2596,6 +2662,7 @@ export type Database = {
           topo_id: string | null;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -2628,6 +2695,7 @@ export type Database = {
           topo_id: string;
           user_creator_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           number?: number | null;
           path?: Json | null;
@@ -2679,6 +2747,7 @@ export type Database = {
           start_date: string | null;
           user_creator_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           center_id?: string | null;
           climbing_kind?: Database['public']['Enums']['climbing_kind'] | null;
@@ -2731,6 +2800,7 @@ export type Database = {
           user_id: string;
           voucher_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           expiration_date: string;
@@ -2768,6 +2838,7 @@ export type Database = {
           purchase_id: string;
           usage_date: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id?: string;
@@ -2803,6 +2874,7 @@ export type Database = {
           price: number;
           sessions_count: number | null;
         };
+        ComputedFields: never;
         Insert: {
           active?: boolean | null;
           center_id: string;
@@ -2849,6 +2921,7 @@ export type Database = {
           unit: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           active?: boolean;
           created_at?: string;
@@ -2886,6 +2959,7 @@ export type Database = {
           name: string;
           price: number;
         };
+        ComputedFields: never;
         Insert: {
           active?: boolean | null;
           available_colors?: string[] | null;
@@ -2926,6 +3000,7 @@ export type Database = {
           stripe_session_id: string | null;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           amount: number;
           created_at?: string | null;
@@ -2971,6 +3046,7 @@ export type Database = {
           stock: number;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id?: string;
@@ -3007,6 +3083,7 @@ export type Database = {
           type: string;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           actor_id?: string | null;
           created_at?: string | null;
@@ -3055,6 +3132,7 @@ export type Database = {
           selected_size: string | null;
           unit_price: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id?: string;
@@ -3106,6 +3184,7 @@ export type Database = {
           updated_at: string | null;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           currency?: string | null;
@@ -3149,6 +3228,7 @@ export type Database = {
           name: string;
           size: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: number;
@@ -3171,19 +3251,20 @@ export type Database = {
         Row: {
           created_at: string | null;
           id: string;
-          subscription: Json;
+          subscription: NonNullable<Json>;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id?: string;
-          subscription: Json;
+          subscription: NonNullable<Json>;
           user_id: string;
         };
         Update: {
           created_at?: string | null;
           id?: string;
-          subscription?: Json;
+          subscription?: NonNullable<Json>;
           user_id?: string;
         };
         Relationships: [];
@@ -3194,6 +3275,7 @@ export type Database = {
           created_at: string | null;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           comment_id: number;
           created_at?: string | null;
@@ -3222,6 +3304,7 @@ export type Database = {
           route_ascent_id: number;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           comment: string;
           created_at?: string;
@@ -3253,6 +3336,7 @@ export type Database = {
           route_ascent_id: number;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: number;
@@ -3323,6 +3407,7 @@ export type Database = {
           video_url: string | null;
           with_kneepad: boolean | null;
         };
+        ComputedFields: never;
         Insert: {
           anchor_replaced_by_me?: boolean | null;
           athletic?: boolean | null;
@@ -3434,6 +3519,7 @@ export type Database = {
           id: number;
           route_id: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           equipper_id: number;
@@ -3470,6 +3556,7 @@ export type Database = {
           route_id: number;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: number;
@@ -3499,6 +3586,7 @@ export type Database = {
           route_id: number;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           id?: number;
@@ -3533,7 +3621,9 @@ export type Database = {
           name: string;
           slug: string;
           user_creator_id: string | null;
+          search_text: string | null;
         };
+        ComputedFields: 'search_text';
         Insert: {
           climbing_kind: Database['public']['Enums']['climbing_kind'];
           crag_id: number;
@@ -3576,6 +3666,7 @@ export type Database = {
           srid: number;
           srtext: string | null;
         };
+        ComputedFields: never;
         Insert: {
           auth_name?: string | null;
           auth_srid?: number | null;
@@ -3601,6 +3692,7 @@ export type Database = {
           route_id: number;
           topo_id: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: number;
@@ -3646,6 +3738,7 @@ export type Database = {
           shade_morning: boolean;
           slug: string;
         };
+        ComputedFields: never;
         Insert: {
           crag_id: number;
           created_at?: string;
@@ -3687,6 +3780,7 @@ export type Database = {
           created_at: string;
           id: number;
         };
+        ComputedFields: never;
         Insert: {
           block_ascents?: boolean;
           block_messages?: boolean;
@@ -3712,6 +3806,7 @@ export type Database = {
           id: number;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           followed_user_id: string;
@@ -3754,6 +3849,7 @@ export type Database = {
           theme: Database['public']['Enums']['theme'] | null;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           '8anu_user_slug'?: string | null;
           avatar?: string | null;
@@ -3821,6 +3917,7 @@ export type Database = {
           user_id: string;
           year: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -3861,6 +3958,7 @@ export type Database = {
           reporter_id: string;
           status: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           details?: string | null;
@@ -3908,6 +4006,7 @@ export type Database = {
           srid: number | null;
           type: string | null;
         };
+        ComputedFields: never;
         Relationships: [];
       };
       geometry_columns: {
@@ -3920,6 +4019,7 @@ export type Database = {
           srid: number | null;
           type: string | null;
         };
+        ComputedFields: never;
         Insert: {
           coord_dimension?: number | null;
           f_geometry_column?: unknown;
@@ -3950,8 +4050,14 @@ export type Database = {
         Args: { col: string; tbl: unknown };
         Returns: unknown;
       };
-      _postgis_pgsql_version: { Args: never; Returns: string };
-      _postgis_scripts_pgsql_version: { Args: never; Returns: string };
+      _postgis_pgsql_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      _postgis_scripts_pgsql_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       _postgis_selectivity: {
         Args: { att_name: string; geom: unknown; mode?: string; tbl: unknown };
         Returns: number;
@@ -4102,7 +4208,10 @@ export type Database = {
         Returns: number;
       };
       create_chat_room: { Args: { other_user_id: string }; Returns: string };
-      disablelongtransactions: { Args: never; Returns: string };
+      disablelongtransactions: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       dropgeometrycolumn:
         | {
             Args: {
@@ -4136,7 +4245,10 @@ export type Database = {
           }
         | { Args: { schema_name: string; table_name: string }; Returns: string }
         | { Args: { table_name: string }; Returns: string };
-      enablelongtransactions: { Args: never; Returns: string };
+      enablelongtransactions: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean };
       geometry: { Args: { '': string }; Returns: unknown };
       geometry_above: {
@@ -4237,7 +4349,7 @@ export type Database = {
       };
       geomfromewkt: { Args: { '': string }; Returns: unknown };
       get_admin_users: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: {
           avatar: string;
           email: string;
@@ -4247,6 +4359,15 @@ export type Database = {
         }[];
       };
       get_area_balance: { Args: { p_area_id: number }; Returns: Json };
+      get_area_cards_summary: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          area_id: number;
+          area_slug: string;
+          crags: Json;
+          topos: Json;
+        }[];
+      };
       get_area_public_timeline: { Args: { p_area_id: number }; Returns: Json };
       get_area_topos_preview: {
         Args: { p_area_slug: string; p_crag_slug?: string };
@@ -4264,7 +4385,7 @@ export type Database = {
         }[];
       };
       get_areas_list: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: {
           climbing_kind: Database['public']['Enums']['climbing_kind'][];
           crags_count: number;
@@ -4283,7 +4404,7 @@ export type Database = {
         }[];
       };
       get_crags_list: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: {
           area_id: number;
           area_name: string;
@@ -4333,7 +4454,7 @@ export type Database = {
           isSetofReturn: true;
         };
       };
-      gettransactionid: { Args: never; Returns: unknown };
+      gettransactionid: { Args: Record<PropertyKey, never>; Returns: unknown };
       has_ascent_blocking: {
         Args: { user_a: string; user_b: string };
         Returns: boolean;
@@ -4376,7 +4497,10 @@ export type Database = {
         Returns: boolean;
       };
       is_user_admin: { Args: { p_uid: string }; Returns: boolean };
-      longtransactionsenabled: { Args: never; Returns: boolean };
+      longtransactionsenabled: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
       populate_geometry_columns:
         | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }
         | { Args: { use_typmod?: boolean }; Returns: string };
@@ -4392,21 +4516,66 @@ export type Database = {
         Args: { geomcolumn: string; geomschema: string; geomtable: string };
         Returns: string;
       };
-      postgis_extensions_upgrade: { Args: never; Returns: string };
-      postgis_full_version: { Args: never; Returns: string };
-      postgis_geos_version: { Args: never; Returns: string };
-      postgis_lib_build_date: { Args: never; Returns: string };
-      postgis_lib_revision: { Args: never; Returns: string };
-      postgis_lib_version: { Args: never; Returns: string };
-      postgis_libjson_version: { Args: never; Returns: string };
-      postgis_liblwgeom_version: { Args: never; Returns: string };
-      postgis_libprotobuf_version: { Args: never; Returns: string };
-      postgis_libxml_version: { Args: never; Returns: string };
-      postgis_proj_version: { Args: never; Returns: string };
-      postgis_scripts_build_date: { Args: never; Returns: string };
-      postgis_scripts_installed: { Args: never; Returns: string };
-      postgis_scripts_released: { Args: never; Returns: string };
-      postgis_svn_version: { Args: never; Returns: string };
+      postgis_extensions_upgrade: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_full_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_geos_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_lib_build_date: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_lib_revision: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_lib_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_libjson_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_liblwgeom_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_libprotobuf_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_libxml_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_proj_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_scripts_build_date: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_scripts_installed: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_scripts_released: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      postgis_svn_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       postgis_type_name: {
         Args: {
           coord_dimension: number;
@@ -4415,15 +4584,23 @@ export type Database = {
         };
         Returns: string;
       };
-      postgis_version: { Args: never; Returns: string };
-      postgis_wagyu_version: { Args: never; Returns: string };
+      postgis_version: { Args: Record<PropertyKey, never>; Returns: string };
+      postgis_wagyu_version: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
       reject_follow_request: {
         Args: { p_request_id: number };
         Returns: undefined;
       };
       search_items_fuzzy: { Args: { p_query: string }; Returns: Json };
       search_text: {
-        Args: { r: Database['public']['Tables']['routes']['Row'] };
+        Args: {
+          r: Omit<
+            Database['public']['Tables']['routes']['Row'],
+            Database['public']['Tables']['routes']['ComputedFields']
+          >;
+        };
         Returns: string;
       };
       st_3dclosestpoint: {
@@ -5203,6 +5380,7 @@ export type Database = {
           next_run_at: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           bucket_id: string;
           claim_id?: string | null;
@@ -5260,6 +5438,7 @@ export type Database = {
           updated_at: string | null;
           versioning_status: string;
         };
+        ComputedFields: never;
         Insert: {
           allowed_mime_types?: string[] | null;
           avif_autodetection?: boolean | null;
@@ -5304,6 +5483,7 @@ export type Database = {
           type: Database['storage']['Enums']['buckettype'];
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           deleted_at?: string | null;
@@ -5331,6 +5511,7 @@ export type Database = {
           type: Database['storage']['Enums']['buckettype'];
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id: string;
@@ -5353,6 +5534,7 @@ export type Database = {
           name: string;
           version: string | null;
         };
+        ComputedFields: never;
         Insert: {
           attempted_at?: string;
           bucket_id: string;
@@ -5376,6 +5558,7 @@ export type Database = {
           id: number;
           name: string;
         };
+        ComputedFields: never;
         Insert: {
           executed_at?: string | null;
           hash: string;
@@ -5408,6 +5591,7 @@ export type Database = {
           user_metadata: Json | null;
           version: string | null;
         };
+        ComputedFields: never;
         Insert: {
           archived_at?: string | null;
           bucket_id?: string | null;
@@ -5420,7 +5604,7 @@ export type Database = {
           name?: string | null;
           owner?: string | null;
           owner_id?: string | null;
-          path_tokens?: string[] | null;
+          path_tokens?: never;
           updated_at?: string | null;
           user_metadata?: Json | null;
           version?: string | null;
@@ -5437,7 +5621,7 @@ export type Database = {
           name?: string | null;
           owner?: string | null;
           owner_id?: string | null;
-          path_tokens?: string[] | null;
+          path_tokens?: never;
           updated_at?: string | null;
           user_metadata?: Json | null;
           version?: string | null;
@@ -5465,6 +5649,7 @@ export type Database = {
           user_metadata: Json | null;
           version: string;
         };
+        ComputedFields: never;
         Insert: {
           bucket_id: string;
           created_at?: string;
@@ -5512,6 +5697,7 @@ export type Database = {
           upload_id: string;
           version: string;
         };
+        ComputedFields: never;
         Insert: {
           bucket_id: string;
           created_at?: string;
@@ -5565,6 +5751,7 @@ export type Database = {
           name: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           bucket_id: string;
           created_at?: string;
@@ -5679,7 +5866,7 @@ export type Database = {
           version: string;
         }[];
       };
-      operation: { Args: never; Returns: string };
+      operation: { Args: Record<PropertyKey, never>; Returns: string };
       reconcile_lifecycle_state: {
         Args: { policy_changed: boolean; target_bucket_id: string };
         Returns: undefined;

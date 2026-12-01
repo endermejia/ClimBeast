@@ -705,7 +705,7 @@ export class IndoorCenterFormComponent {
           gallery_urls: modelVal.gallery_urls,
           schedule: scheduleToJson(schedulePayload),
           location: this.effectiveCenterData()?.location ?? null,
-          permissions: modelVal.permissions as unknown as Json,
+          permissions: modelVal.permissions as unknown as NonNullable<Json>,
         };
 
         // 2. Save center and retrieve center ID

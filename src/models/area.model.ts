@@ -7,12 +7,28 @@ import { TableInsert, TableRow, TableUpdate } from './supabase-interfaces';
 export type AreaDto = TableRow<'areas'>;
 export type AreaInsertDto = TableInsert<'areas'>;
 export type AreaUpdateDto = TableUpdate<'areas'>;
+export interface AreaCragSummary {
+  id: number;
+  name: string;
+  slug: string;
+  ascents_count?: number;
+}
+
+export interface AreaTopoSummary {
+  id: number;
+  name: string;
+  slug: string;
+  crag_slug: string;
+}
+
 export interface AreaListItem extends Omit<
   Database['public']['Functions']['get_areas_list']['Returns'][number],
   'grades'
 > {
   grades: AmountByEveryGrade;
   topos_count: number;
+  crags?: AreaCragSummary[];
+  topos?: AreaTopoSummary[];
   is_public?: boolean | null;
   price?: number | null;
   purchased?: boolean;

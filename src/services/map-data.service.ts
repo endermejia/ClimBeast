@@ -25,6 +25,7 @@ import {
 } from '../models';
 
 import { STORAGE_KEYS } from '../constants';
+import { AreaCardSummaryRow, enrichAreasWithCragsAndTopos } from '../utils';
 
 import { IS_BROWSER } from '../app/is-browser';
 
@@ -309,13 +310,18 @@ export class MapDataService {
           query = query.eq('liked.user_id', userId);
         }
 
-        const { data, error } = await query;
+        const [{ data, error }, { data: summaryRows }] = await Promise.all([
+          query,
+          this.supabase.client
+            .rpc('get_area_cards_summary')
+            .in('area_slug', slugs),
+        ]);
 
         if (error) {
           return [];
         }
 
-        return (data || []).map((a) => {
+        const mappedAreas = (data || []).map((a) => {
           const grades: AmountByEveryGrade = {};
           let cragsCount = 0;
           let toposCount = 0;
@@ -359,6 +365,11 @@ export class MapDataService {
             area_type: 0,
           } as MapAreaItem;
         });
+
+        return enrichAreasWithCragsAndTopos(
+          mappedAreas,
+          summaryRows as AreaCardSummaryRow[] | null,
+        );
       } catch {
         return [];
       }

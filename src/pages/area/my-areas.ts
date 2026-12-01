@@ -1,4 +1,3 @@
-import { LowerCasePipe } from '@angular/common';
 import {
   Component,
   computed,
@@ -6,22 +5,18 @@ import {
   signal,
   WritableSignal,
 } from '@angular/core';
-import { Router } from '@angular/router';
 
 import {
-  TuiAppearance,
   TuiInput,
   TuiLoader,
   TuiNotification,
   TuiScrollbar,
-  TuiTitle,
 } from '@taiga-ui/core';
 import {
   TuiAvatar,
   TuiBadgedContent,
   TuiBadgeNotification,
 } from '@taiga-ui/kit';
-import { TuiHeader } from '@taiga-ui/layout';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -32,10 +27,10 @@ import { FiltersService } from '../../services/filters.service';
 import { OnlineStatusService } from '../../services/online-status.service';
 import { OutdoorDataService } from '../../services/outdoor-data.service';
 
-import { ChartRoutesByGradeComponent } from '../../components/charts/chart-routes-by-grade';
 import { EmptyStateComponent } from '../../components/ui/empty-state';
 import { FilterButtonComponent } from '../../components/ui/filter-button';
 import { OfflineNotCachedComponent } from '../../components/ui/offline-not-cached';
+import { PlaceCardComponent } from '../../components/ui/place-card';
 
 import { IconSrcPipe } from '../../pipes';
 import { filterAreas, hasActiveAreaFilters } from '../../utils';
@@ -43,23 +38,19 @@ import { filterAreas, hasActiveAreaFilters } from '../../utils';
 @Component({
   selector: 'app-my-areas',
   imports: [
-    ChartRoutesByGradeComponent,
     EmptyStateComponent,
     FilterButtonComponent,
     IconSrcPipe,
-    LowerCasePipe,
     OfflineNotCachedComponent,
+    PlaceCardComponent,
     TranslatePipe,
-    TuiAppearance,
     TuiAvatar,
     TuiBadgedContent,
     TuiBadgeNotification,
-    TuiHeader,
     TuiInput,
     TuiLoader,
     TuiNotification,
     TuiScrollbar,
-    TuiTitle,
   ],
   template: `
     <tui-scrollbar class="flex grow">
@@ -125,31 +116,7 @@ import { filterAreas, hasActiveAreaFilters } from '../../utils';
             class="grid gap-2 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
           >
             @for (a of filtered(); track a.id) {
-              <button
-                class="p-6 rounded-3xl"
-                [tuiAppearance]="a.liked ? 'outline-destructive' : 'outline'"
-                (click.zoneless)="router.navigate(['/area', a.slug])"
-              >
-                <div class="flex flex-col min-w-0 grow">
-                  <header tuiHeader>
-                    <h2 tuiTitle>{{ a.name }}</h2>
-                  </header>
-                  <section class="flex items-center justify-between gap-2">
-                    <div class="text-xl">
-                      {{ a.crags_count }}
-                      {{
-                        (a.crags_count === 1 ? 'crag' : 'crags')
-                          | translate
-                          | lowercase
-                      }}
-                    </div>
-                    <app-chart-routes-by-grade
-                      (click.zoneless)="$event.stopPropagation()"
-                      [grades]="a.grades"
-                    />
-                  </section>
-                </div>
-              </button>
+              <app-place-card kind="area" [item]="a" />
             } @empty {
               <div class="col-span-full">
                 @if (onlineStatus.isOffline()) {
@@ -173,7 +140,6 @@ import { filterAreas, hasActiveAreaFilters } from '../../utils';
 })
 export class MyAreasComponent {
   protected readonly authState = inject(AuthStateService);
-  protected readonly router = inject(Router);
   protected readonly areasService = inject(AreasService);
   protected readonly onlineStatus = inject(OnlineStatusService);
   protected readonly outdoorData = inject(OutdoorDataService);

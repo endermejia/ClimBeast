@@ -1,3 +1,4 @@
+export * from './area-enrichment';
 export * from './area-filters';
 export * from './array.utils';
 export * from './ascent-feed-helpers';

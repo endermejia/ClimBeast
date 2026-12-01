@@ -26,7 +26,9 @@ import {
 import { CACHE_KEYS } from '../constants';
 
 import {
+  AreaCardSummaryRow,
   createCachedResource,
+  enrichAreasWithCragsAndTopos,
   mapCragToDetail,
   mapRouteToExtras,
   RawRouteData,
@@ -112,11 +114,17 @@ export class OutdoorDataService {
       userId ? `${CACHE_KEYS.areasList}_${userId}` : CACHE_KEYS.areasList,
     fetcher: async () => {
       const client = await this.supabase.getClient();
-      const { data, error } = await client.rpc('get_areas_list');
+      const [{ data, error }, { data: summaryRows }] = await Promise.all([
+        client.rpc('get_areas_list'),
+        client.rpc('get_area_cards_summary'),
+      ]);
       if (error) {
         throw error;
       }
-      return ((data as AreaListItem[]) ?? []) as AreaListItem[];
+      return enrichAreasWithCragsAndTopos(
+        (data as AreaListItem[]) ?? [],
+        summaryRows as AreaCardSummaryRow[] | null,
+      );
     },
     cache: this.cache,
     fallbackValue: [],

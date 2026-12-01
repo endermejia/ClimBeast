@@ -1224,7 +1224,7 @@ describe('RoutesTableComponent focused edit mode', () => {
     expect(tableEl.classList.contains('table-fixed')).toBe(true);
 
     const topoLink = hostEl.querySelector(
-      'td[data-col="topo"] a[tuiButton]',
+      'td[data-col="topo"] app-topo-chip a',
     ) as HTMLAnchorElement;
     expect(topoLink).toBeTruthy();
     expect(topoLink.classList.contains('min-w-fit!')).toBe(false);
@@ -1399,7 +1399,7 @@ describe('RoutesTableComponent focused edit mode', () => {
 
     const hostEl = fixture.nativeElement as HTMLElement;
     const desktopLinks = Array.from(
-      hostEl.querySelectorAll('td[data-col="topo"] a[tuiButton]'),
+      hostEl.querySelectorAll('td[data-col="topo"] app-topo-chip a'),
     );
     expect(desktopLinks).toHaveLength(2);
     expect(desktopLinks[0].getAttribute('data-appearance')).toBe('info');
@@ -1418,7 +1418,7 @@ describe('RoutesTableComponent focused edit mode', () => {
       (a) => a.textContent?.includes('Topo Sin Linea'),
     );
     expect(mobileDrawn?.className).toContain('bg-(--tui-status-info-pale)');
-    expect(mobileDrawn?.className).toContain('text-(--tui-status-info)');
+    expect(mobileDrawn?.className).toContain('text-(--tui-text-primary)');
     expect(mobileMissing?.className).toContain(
       'bg-(--tui-status-warning-pale)',
     );

@@ -69,6 +69,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
 import { ButtonAscentTypeComponent } from '../ascent/button-ascent-type';
 import { GradeComponent } from '../ui/avatar-grade';
 import { EmptyStateComponent } from '../ui/empty-state';
+import { TopoChipComponent } from '../ui/topo-chip';
 import { RouteAscentActionMenuComponent } from './route-ascent-action-menu';
 import {
   blurActiveTableElement,
@@ -94,6 +95,7 @@ import {
     NgTemplateOutlet,
     RouteAscentActionMenuComponent,
     RouterLink,
+    TopoChipComponent,
     TranslatePipe,
     TuiBadge,
     TuiButton,
@@ -469,53 +471,21 @@ import {
                                           class="inline-flex flex-wrap items-center gap-1 min-w-0 max-w-full"
                                         >
                                           @for (t of item.topos; track t.id) {
-                                            @let missingPath =
-                                              t.has_path === false;
-                                            @if (isEditing() || !t.link) {
-                                              <span
-                                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] leading-[1.2] min-w-0 max-w-full"
-                                                [class]="
-                                                  missingPath
-                                                    ? 'bg-(--tui-status-warning-pale) text-(--tui-status-warning)'
-                                                    : 'bg-(--tui-status-info-pale) text-(--tui-status-info)'
-                                                "
-                                              >
-                                                <tui-icon
-                                                  icon="/image/topo.svg"
-                                                  class="block! w-3! h-3! shrink-0 opacity-80"
-                                                  [style.font-size.rem]="0.75"
-                                                  aria-hidden="true"
-                                                />
-                                                <span
-                                                  class="truncate leading-[1.2]"
-                                                  >{{ t.name }}</span
-                                                >
-                                              </span>
-                                            } @else {
-                                              <a
-                                                [routerLink]="t.link"
-                                                [queryParams]="{
-                                                  route: item.id,
-                                                }"
-                                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[11px] leading-[1.2] min-w-0 max-w-full no-underline"
-                                                [class]="
-                                                  missingPath
-                                                    ? 'bg-(--tui-status-warning-pale) hover:bg-(--tui-status-warning-pale-hover) text-(--tui-status-warning)'
-                                                    : 'bg-(--tui-status-info-pale) hover:bg-(--tui-status-info-pale-hover) text-(--tui-status-info)'
-                                                "
-                                              >
-                                                <tui-icon
-                                                  icon="/image/topo.svg"
-                                                  class="block! w-3! h-3! shrink-0 opacity-80"
-                                                  [style.font-size.rem]="0.75"
-                                                  aria-hidden="true"
-                                                />
-                                                <span
-                                                  class="truncate leading-[1.2]"
-                                                  >{{ t.name }}</span
-                                                >
-                                              </a>
-                                            }
+                                            <app-topo-chip
+                                              size="xs"
+                                              [name]="t.name"
+                                              [appearance]="
+                                                t.has_path === false
+                                                  ? 'warning'
+                                                  : 'info'
+                                              "
+                                              [link]="
+                                                isEditing() || !t.link
+                                                  ? null
+                                                  : t.link
+                                              "
+                                              [queryParams]="{ route: item.id }"
+                                            />
                                           }
                                         </span>
                                       }
@@ -778,37 +748,18 @@ import {
                               >
                                 @if (displayTopos.length > 0) {
                                   @for (t of displayTopos; track t.id) {
-                                    @let topoAppearance =
-                                      t.has_path === false ? 'warning' : 'info';
-                                    @if (isEditing() || !t.link) {
-                                      <button
-                                        type="button"
-                                        tuiButton
-                                        [appearance]="topoAppearance"
-                                        class="max-w-full min-w-0 pointer-events-none"
-                                        size="xs"
-                                        tabindex="-1"
-                                        [title]="t.name"
-                                      >
-                                        <span class="truncate">{{
-                                          t.name
-                                        }}</span>
-                                      </button>
-                                    } @else {
-                                      <a
-                                        tuiButton
-                                        [appearance]="topoAppearance"
-                                        class="max-w-full min-w-0"
-                                        size="xs"
-                                        [routerLink]="t.link"
-                                        [queryParams]="{ route: item.id }"
-                                        [title]="t.name"
-                                      >
-                                        <span class="truncate">{{
-                                          t.name
-                                        }}</span>
-                                      </a>
-                                    }
+                                    <app-topo-chip
+                                      [name]="t.name"
+                                      [appearance]="
+                                        t.has_path === false
+                                          ? 'warning'
+                                          : 'info'
+                                      "
+                                      [link]="
+                                        isEditing() || !t.link ? null : t.link
+                                      "
+                                      [queryParams]="{ route: item.id }"
+                                    />
                                   }
                                 } @else {
                                   <span class="opacity-50 text-xs">-</span>

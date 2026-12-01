@@ -14,7 +14,12 @@ import {
   VERTICAL_LIFE_GRADES,
 } from '../models';
 
-import { mapRouteToExtras, RawRouteData } from '../utils/route-mapper';
+import {
+  AreaCardSummaryRow,
+  enrichAreasWithCragsAndTopos,
+  mapRouteToExtras,
+  RawRouteData,
+} from '../utils';
 
 import { IS_BROWSER } from '../app/is-browser';
 
@@ -48,20 +53,28 @@ export class FavoritesService {
       return [];
     }
 
-    const { data: purchases } = await this.supabase.client
-      .from('area_purchases')
-      .select('area_id')
-      .eq('user_id', userId);
+    const [{ data: purchases }, { data: summaryRows }] = await Promise.all([
+      this.supabase.client
+        .from('area_purchases')
+        .select('area_id')
+        .eq('user_id', userId),
+      this.supabase.client.rpc('get_area_cards_summary').in('area_id', areaIds),
+    ]);
 
     const purchasedIds = new Set(purchases?.map((p) => p.area_id) || []);
 
-    return (likedAreas || [])
+    const areas = (likedAreas || [])
       .filter((a) => !purchasedIds.has(a.id))
       .map((a) => ({
         ...(a as unknown as AreaListRpcRow),
         grades: (a as unknown as AreaListRpcRow).grades as AmountByEveryGrade,
         liked: true,
       })) as unknown as AreaListItem[];
+
+    return enrichAreasWithCragsAndTopos(
+      areas,
+      summaryRows as AreaCardSummaryRow[] | null,
+    );
   }
 
   async getLikedCrags(userId: string): Promise<CragListItem[]> {
