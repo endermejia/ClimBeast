@@ -1350,9 +1350,7 @@ export class TopoFormComponent {
       }
       if (result.routeIds) {
         const sorted = result.routeIds
-          .map((id) =>
-            currentRoutes.find((r) => r.id === id || r.id === String(id)),
-          )
+          .map((id) => currentRoutes.find((r) => String(r.id) === String(id)))
           .filter((r): r is SelectedRoute => r !== undefined);
         this.model.update((m) => ({ ...m, selectedRoutes: sorted }));
       }

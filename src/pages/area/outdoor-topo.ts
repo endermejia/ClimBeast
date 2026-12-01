@@ -338,6 +338,7 @@ export class OutdoorTopoComponent extends TopoPageBase {
       topoName: topo.name,
       topoId: topo.id,
       cragId: topo.crag_id,
+      standalone: true,
       isIndoor: false,
     });
 

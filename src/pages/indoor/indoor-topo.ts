@@ -462,6 +462,7 @@ export class IndoorTopoComponent extends TopoPageBase {
       topoRoutes: this.mapTopoRoutesForEditor(topo),
       topoName: topo.name,
       topoId: topo.id,
+      standalone: true,
       isIndoor: true,
       centerId: topo.center_id ? String(topo.center_id) : undefined,
       center: topo.indoor_center ?? undefined,

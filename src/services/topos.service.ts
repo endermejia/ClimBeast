@@ -307,13 +307,8 @@ export class ToposService {
       { defaultValue: false },
     ).then((result) => {
       // If standalone (saved directly) it returns true.
-      if (
-        result === true ||
-        (result && typeof result === 'object' && result.saved)
-      ) {
-        if (!data.isIndoor) {
-          this.outdoorData.topoDetailResource.reload();
-        }
+      if (result === true && !data.isIndoor) {
+        this.outdoorData.topoDetailResource.reload();
       }
 
       return result;

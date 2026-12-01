@@ -5,6 +5,7 @@ import {
   CdkDragPlaceholder,
   CdkDropList,
 } from '@angular/cdk/drag-drop';
+import { CdkScrollable } from '@angular/cdk/scrolling';
 import {
   afterNextRender,
   Component,
@@ -55,6 +56,7 @@ import { RoutePathMeta } from './topo-path-editor.utils';
     CdkDragHandle,
     CdkDragPlaceholder,
     CdkDropList,
+    CdkScrollable,
     FormsModule,
     GradeComponent,
     TranslateModule,
@@ -158,7 +160,7 @@ import { RoutePathMeta } from './topo-path-editor.utils';
         </div>
       }
 
-      <tui-scrollbar class="sidebar-scroll">
+      <tui-scrollbar class="sidebar-scroll" cdkScrollable>
         <!-- Selection guidance: changes once a route is selected -->
         <div
           class="mx-3 mt-1 flex items-center gap-2 rounded-xl bg-(--tui-background-neutral-2) px-3 py-2 text-xs leading-snug font-semibold text-(--tui-text-secondary)"
@@ -185,7 +187,7 @@ import { RoutePathMeta } from './topo-path-editor.utils';
           [cdkDropListDisabled]="!canReorderRoutes()"
           (cdkDropListDropped)="routeDrop.emit($event)"
         >
-          @for (item of routeItems(); track item.index) {
+          @for (item of routeItems(); track item.tr.route_id) {
             <div
               cdkDrag
               class="route-item tui-interactive"
@@ -484,7 +486,10 @@ import { RoutePathMeta } from './topo-path-editor.utils';
       border-radius: 1rem;
       text-align: left;
       width: 100%;
-      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      transition:
+        background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+        box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+        border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
       cursor: pointer;
       border: 1px solid transparent;
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
@@ -499,6 +504,14 @@ import { RoutePathMeta } from './topo-path-editor.utils';
     .route-item[data-appearance='accent'] {
       border-color: transparent;
       box-shadow: 0 4px 15px var(--tui-background-accent-2-half);
+    }
+
+    .cdk-drag-animating {
+      transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
+    }
+
+    .route-list.cdk-drop-list-dragging .route-item:not(.cdk-drag-placeholder) {
+      transition: transform 250ms cubic-bezier(0, 0, 0.2, 1);
     }
 
     .route-item--placeholder {

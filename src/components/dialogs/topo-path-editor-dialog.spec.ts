@@ -1,3 +1,4 @@
+import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import { PLATFORM_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
@@ -35,6 +36,7 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     bulkUpdateRoutePaths: ReturnType<typeof vi.fn>;
   };
   let mockDialogs: { open: ReturnType<typeof vi.fn> };
+  let mockUpsert: ReturnType<typeof vi.fn>;
   let completeWith: ReturnType<typeof vi.fn>;
 
   function createRoute(routeId: number, hasPath: boolean): TopoRouteWithRoute {
@@ -72,6 +74,7 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
       bulkUpdateRoutePaths: vi.fn().mockResolvedValue(undefined),
     };
     mockDialogs = { open: vi.fn().mockReturnValue(of(true)) };
+    mockUpsert = vi.fn().mockResolvedValue({ data: null, error: null });
     completeWith = vi.fn();
 
     await TestBed.configureTestingModule({
@@ -141,6 +144,7 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
                       .mockResolvedValue({ data: null, error: null }),
                   }),
                 }),
+                upsert: mockUpsert,
               }),
             },
           },
@@ -231,5 +235,80 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
       [{ routeId: 1, path: null }],
       false,
     );
+  });
+
+  it('persists route order in outdoor standalone mode when reordered without drawing', async () => {
+    const tr1 = createRoute(1, false);
+    const tr2 = createRoute(2, false);
+    const component = await setup({
+      imageUrl: 'https://example.com/topo.jpg',
+      topoRoutes: [tr1, tr2],
+      topoId: 10,
+      standalone: true,
+      isIndoor: false,
+      cragId: 5,
+    });
+
+    component.dropRoute({
+      previousIndex: 0,
+      currentIndex: 1,
+    } as CdkDragDrop<TopoRouteWithRoute[]>);
+    await component.saveAll();
+
+    expect(mockToposService.updateRouteOrder).toHaveBeenNthCalledWith(
+      1,
+      10,
+      2,
+      0,
+      false,
+    );
+    expect(mockToposService.updateRouteOrder).toHaveBeenNthCalledWith(
+      2,
+      10,
+      1,
+      1,
+      false,
+    );
+    expect(completeWith).toHaveBeenCalledWith(true);
+  });
+
+  it('persists route order in indoor standalone mode when reordered without drawing', async () => {
+    const tr1 = createRoute(1, false);
+    const tr2 = createRoute(2, false);
+    const component = await setup({
+      imageUrl: 'https://example.com/topo.jpg',
+      topoRoutes: [tr1, tr2],
+      topoId: 'topo-10',
+      standalone: true,
+      isIndoor: true,
+      centerId: 'center-1',
+    });
+
+    component.dropRoute({
+      previousIndex: 0,
+      currentIndex: 1,
+    } as CdkDragDrop<TopoRouteWithRoute[]>);
+    await component.saveAll();
+
+    expect(mockUpsert).toHaveBeenCalledTimes(2);
+    expect(mockUpsert).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        topo_id: 'topo-10',
+        route_id: '2',
+        number: 0,
+        path: null,
+      }),
+    );
+    expect(mockUpsert).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        topo_id: 'topo-10',
+        route_id: '1',
+        number: 1,
+        path: null,
+      }),
+    );
+    expect(completeWith).toHaveBeenCalledWith(true);
   });
 });

@@ -980,7 +980,7 @@
   "messages.toasts.parkingLinked": "Pàrquing vinculat",
   "messages.toasts.parkingUnlinked": "Pàrquing desvinculat",
   "messages.toasts.parkingUpdated": "Pàrquing actualitzat",
-  "messages.toasts.pathsSaved": "Camins guardats correctament",
+  "messages.toasts.pathsSaved": "Línies guardades correctament",
   "messages.toasts.pathsSaveError": "Error en guardar els camins del croquis",
   "messages.toasts.projectAdded": "Marcada com a projecte",
   "messages.toasts.projectRemoved": "Projecte eliminat",

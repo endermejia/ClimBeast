@@ -1,5 +1,7 @@
+import { CdkScrollable } from '@angular/cdk/scrolling';
 import { ComponentRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
 import { provideEventPlugins } from '@taiga-ui/event-plugins';
 
@@ -174,5 +176,35 @@ describe('TopoPathEditorSidebarComponent', () => {
       expect.objectContaining({ route: route1 }),
     );
     expect(removeSpy).toHaveBeenCalledWith(route1);
+  });
+
+  it('registers the sidebar scroll container with CdkScrollable so drag-and-drop tracks scroll offset', () => {
+    const scrollableDebugEl = fixture.debugElement.query(
+      By.directive(CdkScrollable),
+    );
+    expect(scrollableDebugEl).not.toBeNull();
+    expect(
+      (scrollableDebugEl.nativeElement as HTMLElement).classList.contains(
+        'sidebar-scroll',
+      ),
+    ).toBe(true);
+  });
+
+  it('preserves route DOM identity by route_id when routes are reordered', () => {
+    const firstBefore = fixture.nativeElement.querySelector(
+      '.route-item[data-route-id="1"]',
+    ) as HTMLElement;
+    const secondBefore = fixture.nativeElement.querySelector(
+      '.route-item[data-route-id="2"]',
+    ) as HTMLElement;
+
+    componentRef.setInput('topoRoutes', [route2, route1]);
+    fixture.detectChanges();
+
+    const itemsAfter = Array.from(
+      fixture.nativeElement.querySelectorAll('.route-item'),
+    ) as HTMLElement[];
+    expect(itemsAfter[0]).toBe(secondBefore);
+    expect(itemsAfter[1]).toBe(firstBefore);
   });
 });
