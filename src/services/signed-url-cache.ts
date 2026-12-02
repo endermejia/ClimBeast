@@ -35,6 +35,15 @@ export class SignedUrlCache {
     }
   }
 
+  /** Remove a cached signed URL entry (e.g. after a load failure). */
+  invalidate(cacheKey: string): void {
+    try {
+      this.storage.removeItem(cacheKey);
+    } catch {
+      // best effort
+    }
+  }
+
   /** Build a deterministic cache key. */
   static key(prefix: string, path: string, extra?: string): string {
     return extra ? `${prefix}:${path}:${extra}` : `${prefix}:${path}`;

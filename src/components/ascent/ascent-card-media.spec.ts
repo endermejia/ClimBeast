@@ -205,4 +205,46 @@ describe('AscentCardMediaComponent (YouTube consent gating & progressive photo l
       'https://example.com/legacy-photo.webp',
     );
   });
+
+  it('invalidates cached signed URL and retries once on image load error', async () => {
+    const mockSupabase = TestBed.inject(SupabaseService);
+    const getSignedSpy = vi
+      .spyOn(mockSupabase, 'getAscentSignedUrl')
+      .mockResolvedValueOnce('https://example.com/stale-photo.webp?token=old')
+      .mockResolvedValueOnce('https://example.com/fresh-photo.webp?token=new');
+    const invalidateSpy = vi.spyOn(mockSupabase, 'invalidateAscentSignedUrl');
+
+    const fixture = TestBed.createComponent(AscentCardMediaComponent);
+    fixture.componentRef.setInput('ascentId', 30001);
+    fixture.componentRef.setInput('photoPath', 'user-1/30001.webp');
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const imgBefore = el.querySelector('img') as HTMLImageElement;
+    expect(imgBefore.getAttribute('src')).toBe(
+      'https://example.com/stale-photo.webp?token=old',
+    );
+
+    // First error triggers cache invalidation + single retry
+    imgBefore.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(invalidateSpy).toHaveBeenCalledWith('user-1/30001.webp');
+    expect(getSignedSpy).toHaveBeenCalledTimes(2);
+    const imgAfter = el.querySelector('img') as HTMLImageElement;
+    expect(imgAfter.getAttribute('src')).toBe(
+      'https://example.com/fresh-photo.webp?token=new&retry=1',
+    );
+
+    // Second error does NOT loop
+    imgAfter.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(getSignedSpy).toHaveBeenCalledTimes(2);
+  });
 });

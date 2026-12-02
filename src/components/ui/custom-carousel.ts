@@ -252,6 +252,7 @@ export class CustomCarouselComponent {
 
   imageClick = output<string | SafeResourceUrl>();
   imageLoaded = output<CarouselImageLoadedEvent>();
+  imageError = output<string>();
   loadVideoOnce = output<void>();
   enableExternalMedia = output<void>();
 
@@ -324,6 +325,7 @@ export class CustomCarouselComponent {
       ...prev,
       [urlStr]: true,
     }));
+    this.imageError.emit(urlStr);
   }
 
   next(): void {

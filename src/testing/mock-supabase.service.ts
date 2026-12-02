@@ -211,6 +211,14 @@ export class MockSupabaseService {
   async getTopoSignedUrl(path: string | null | undefined): Promise<string> {
     return path ? `https://mock.url/signed/${path}` : '';
   }
+  async prefetchAscentSignedUrls(
+    _paths: readonly (string | null | undefined)[],
+  ): Promise<void> {
+    return;
+  }
+  invalidateAscentSignedUrl(_path: string | null | undefined): void {
+    return;
+  }
   async getAscentSignedUrl(path: string | null | undefined): Promise<string> {
     return path ? `https://mock.url/signed/${path}` : '';
   }

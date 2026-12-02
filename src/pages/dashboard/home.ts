@@ -490,15 +490,15 @@ export class HomeComponent {
       ];
 
       if (combinedSeed.length > 0) {
-        this.ascents.set(
-          deduplicateFeedItems(combinedSeed).sort((a, b) => {
-            const dateA = a.date ? new Date(a.date).getTime() : 0;
-            const dateB = b.date ? new Date(b.date).getTime() : 0;
-            return dateB - dateA;
-          }),
-        );
+        const seeded = deduplicateFeedItems(combinedSeed).sort((a, b) => {
+          const dateA = a.date ? new Date(a.date).getTime() : 0;
+          const dateB = b.date ? new Date(b.date).getTime() : 0;
+          return dateB - dateA;
+        });
+        this.ascents.set(seeded);
         this.isLoading.set(false);
         this.feedSeeded = true;
+        this.prefetchAscentPhotos(seeded);
       }
 
       const seedFollowedIds = this.cache.get<string[] | undefined>(
@@ -1282,6 +1282,7 @@ export class HomeComponent {
       if (!anchorDate) {
         this.storage.setItem(cacheKey, JSON.stringify(result));
       }
+      this.prefetchAscentPhotos(result);
       return result;
     } catch (e: unknown) {
       console.warn('[Home] fetchIndoorAscents error/offline, trying cache', e);
@@ -1418,10 +1419,21 @@ export class HomeComponent {
       if (!anchorDate) {
         this.storage.setItem(cacheKey, JSON.stringify(result));
       }
+      this.prefetchAscentPhotos(result);
       return result;
     } catch (e: unknown) {
       console.warn('[Home] fetchAscents error/offline, trying cache', e);
       return this.readCachedAscents(cacheKey, anchorDate, 'Outdoor');
+    }
+  }
+
+  private prefetchAscentPhotos(items: readonly FeedItem[]): void {
+    const paths = items
+      .filter((item): item is RouteAscentFeedItem => item.kind === 'ascent')
+      .map((item) => item.photo_path)
+      .filter((p): p is string => Boolean(p));
+    if (paths.length > 0) {
+      void this.supabase.prefetchAscentSignedUrls(paths);
     }
   }
 

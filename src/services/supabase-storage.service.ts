@@ -9,10 +9,25 @@ import { ENV_STORAGE_URL, ENV_SUPABASE_URL } from '../environments/environment';
 import { SignedUrlCache } from './signed-url-cache';
 import { SUPABASE_URL } from './supabase-config.service';
 
+export interface AscentSignedUrlOptions {
+  transform?: {
+    width?: number;
+    height?: number;
+    resize?: 'cover' | 'contain' | 'fill';
+    quality?: number;
+    format?: 'origin';
+  };
+}
+
+const ASCENT_SIGNED_URL_TTL_SECONDS = 604800; // 7 days
+const ASCENT_SIGNED_URL_CACHE_BUFFER_MS = 3600 * 1000; // refresh 1h before expiry
+const SIGN_BATCH_LIMIT = 50;
+
 @Injectable({ providedIn: 'root' })
 export class SupabaseStorageService {
   private readonly url = inject(SUPABASE_URL, { optional: true });
   private readonly signedUrlCache = inject(SignedUrlCache);
+  private readonly inFlightAscentUrls = new Map<string, Promise<string>>();
 
   private get storageBaseUrl(): string {
     const customUrl = this.url;
@@ -176,19 +191,120 @@ export class SupabaseStorageService {
     return finalUrl;
   }
 
+  private getAscentBucket(path: string): string {
+    return path.startsWith('centers/')
+      ? 'indoor-assets'
+      : 'route-ascent-photos';
+  }
+
+  invalidateAscentSignedUrl(
+    path: string | null | undefined,
+    options?: AscentSignedUrlOptions,
+  ): void {
+    if (!path || path.startsWith('http')) return;
+    const cacheKey = SignedUrlCache.key(
+      'ascent-url',
+      path,
+      options ? JSON.stringify(options) : undefined,
+    );
+    this.signedUrlCache.invalidate(cacheKey);
+    this.inFlightAscentUrls.delete(cacheKey);
+  }
+
+  async prefetchAscentSignedUrls(
+    client: SupabaseClient<Database> | null,
+    whenReady: () => Promise<void>,
+    paths: readonly (string | null | undefined)[],
+  ): Promise<void> {
+    const byBucket = new Map<string, string[]>();
+    const seen = new Set<string>();
+
+    for (const rawPath of paths) {
+      if (!rawPath || rawPath.startsWith('http') || seen.has(rawPath)) continue;
+      seen.add(rawPath);
+
+      const cacheKey = SignedUrlCache.key('ascent-url', rawPath);
+      const cached = this.signedUrlCache.get(cacheKey);
+      if (cached && !this.isLegacySignedUrl(cached.url)) continue;
+      if (this.inFlightAscentUrls.has(cacheKey)) continue;
+
+      const bucket = this.getAscentBucket(rawPath);
+      const list = byBucket.get(bucket) ?? [];
+      list.push(rawPath);
+      byBucket.set(bucket, list);
+    }
+
+    if (byBucket.size === 0) return;
+
+    const batchPromises: Promise<void>[] = [];
+
+    for (const [bucket, bucketPaths] of byBucket.entries()) {
+      for (let i = 0; i < bucketPaths.length; i += SIGN_BATCH_LIMIT) {
+        const chunk = bucketPaths.slice(i, i + SIGN_BATCH_LIMIT);
+        const batchPromise = (async (): Promise<Map<string, string>> => {
+          const urlMap = new Map<string, string>();
+          try {
+            await whenReady();
+            const activeClient = this.getClient(client);
+            const { data, error } = await activeClient.storage
+              .from(bucket)
+              .createSignedUrls(chunk, ASCENT_SIGNED_URL_TTL_SECONDS);
+
+            if (error || !data) {
+              if (error) {
+                console.warn(
+                  '[SupabaseStorageService] prefetchAscentSignedUrls error',
+                  error,
+                );
+              }
+              return urlMap;
+            }
+
+            const expiresAt =
+              Date.now() +
+              ASCENT_SIGNED_URL_TTL_SECONDS * 1000 -
+              ASCENT_SIGNED_URL_CACHE_BUFFER_MS;
+
+            for (const item of data) {
+              if (!item.path || !item.signedUrl || item.error) continue;
+              const finalUrl = this.rewriteStorageUrl(item.signedUrl);
+              const cacheKey = SignedUrlCache.key('ascent-url', item.path);
+              this.signedUrlCache.set(cacheKey, { url: finalUrl, expiresAt });
+              urlMap.set(item.path, finalUrl);
+            }
+          } catch (e: unknown) {
+            console.warn(
+              '[SupabaseStorageService] prefetchAscentSignedUrls failed',
+              e,
+            );
+          }
+          return urlMap;
+        })();
+
+        for (const p of chunk) {
+          const cacheKey = SignedUrlCache.key('ascent-url', p);
+          const itemPromise = batchPromise
+            .then((urlMap) => urlMap.get(p) ?? '')
+            .finally(() => {
+              if (this.inFlightAscentUrls.get(cacheKey) === itemPromise) {
+                this.inFlightAscentUrls.delete(cacheKey);
+              }
+            });
+          this.inFlightAscentUrls.set(cacheKey, itemPromise);
+        }
+
+        batchPromises.push(batchPromise.then(() => undefined));
+      }
+    }
+
+    await Promise.all(batchPromises);
+  }
+
   async getAscentSignedUrl(
     client: SupabaseClient<Database> | null,
     whenReady: () => Promise<void>,
     path: string | null | undefined,
-    options?: {
-      transform?: {
-        width?: number;
-        height?: number;
-        resize?: 'cover' | 'contain' | 'fill';
-        quality?: number;
-        format?: 'origin';
-      };
-    },
+    options?: AscentSignedUrlOptions,
   ): Promise<string> {
     if (!path) return '';
     if (path.startsWith('http')) return this.rewriteStorageUrl(path);
@@ -203,33 +319,51 @@ export class SupabaseStorageService {
       return cached.url;
     }
 
-    await whenReady();
-    const activeClient = this.getClient(client);
-
-    const bucket = path.startsWith('centers/')
-      ? 'indoor-assets'
-      : 'route-ascent-photos';
-    const { data, error } = await activeClient.storage
-      .from(bucket)
-      .createSignedUrl(path, 3600, options); // 1 hour
-
-    if (error) {
-      console.warn('[SupabaseStorageService] getAscentSignedUrl error', error);
-      const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
-      if (isOffline) {
-        const fallbackCached = this.signedUrlCache.get(cacheKey);
-        if (fallbackCached && !this.isLegacySignedUrl(fallbackCached.url)) {
-          return fallbackCached.url;
-        }
-      }
-      return '';
+    const inFlight = this.inFlightAscentUrls.get(cacheKey);
+    if (inFlight) {
+      return inFlight;
     }
 
-    const finalUrl = this.rewriteStorageUrl(data.signedUrl);
-    const expiresAt = Date.now() + 3600 * 1000 - 300000;
-    this.signedUrlCache.set(cacheKey, { url: finalUrl, expiresAt });
+    const requestPromise = (async (): Promise<string> => {
+      await whenReady();
+      const activeClient = this.getClient(client);
 
-    return finalUrl;
+      const bucket = this.getAscentBucket(path);
+      const { data, error } = await activeClient.storage
+        .from(bucket)
+        .createSignedUrl(path, ASCENT_SIGNED_URL_TTL_SECONDS, options);
+
+      if (error) {
+        console.warn(
+          '[SupabaseStorageService] getAscentSignedUrl error',
+          error,
+        );
+        const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+        if (isOffline) {
+          const fallbackCached = this.signedUrlCache.get(cacheKey);
+          if (fallbackCached && !this.isLegacySignedUrl(fallbackCached.url)) {
+            return fallbackCached.url;
+          }
+        }
+        return '';
+      }
+
+      const finalUrl = this.rewriteStorageUrl(data.signedUrl);
+      const expiresAt =
+        Date.now() +
+        ASCENT_SIGNED_URL_TTL_SECONDS * 1000 -
+        ASCENT_SIGNED_URL_CACHE_BUFFER_MS;
+      this.signedUrlCache.set(cacheKey, { url: finalUrl, expiresAt });
+
+      return finalUrl;
+    })().finally(() => {
+      if (this.inFlightAscentUrls.get(cacheKey) === requestPromise) {
+        this.inFlightAscentUrls.delete(cacheKey);
+      }
+    });
+
+    this.inFlightAscentUrls.set(cacheKey, requestPromise);
+    return requestPromise;
   }
 
   async uploadAvatar(

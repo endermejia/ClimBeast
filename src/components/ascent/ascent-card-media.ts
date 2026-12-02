@@ -40,6 +40,7 @@ import {
             [videoConsentGranted]="canLoadVideo()"
             (imageClick)="showEnlargedPhoto($event)"
             (imageLoaded)="onImageLoaded($event)"
+            (imageError)="onImageError()"
             (loadVideoOnce)="allowVideoOnce.set(true)"
             (enableExternalMedia)="enableExternalMedia()"
           />
@@ -69,6 +70,7 @@ export class AscentCardMediaComponent {
   protected index = signal(0);
   protected readonly allowVideoOnce = signal(false);
   protected readonly localBackfilled = signal<PhotoMetadata | null>(null);
+  private readonly retriedPath = signal<string | null>(null);
   protected readonly canLoadVideo = computed(
     () => this.consent.externalMediaAllowed() || this.allowVideoOnce(),
   );
@@ -78,13 +80,26 @@ export class AscentCardMediaComponent {
   }
 
   protected readonly ascentPhotoResource = resource({
-    params: () => this.photoPath() || null,
-    loader: async ({ params: path }) => {
+    params: () => {
+      const path = this.photoPath();
       if (!path) return null;
+      return { path, retry: this.retriedPath() === path ? 1 : 0 };
+    },
+    loader: async ({ params }) => {
+      if (!params) return null;
       await this.supabase.whenReady();
-      return this.supabase.getAscentSignedUrl(path);
+      const signed = await this.supabase.getAscentSignedUrl(params.path);
+      if (!signed || params.retry === 0) return signed;
+      return `${signed}${signed.includes('?') ? '&' : '?'}retry=${params.retry}`;
     },
   });
+
+  protected onImageError(): void {
+    const path = this.photoPath();
+    if (!path || this.retriedPath() === path) return;
+    this.supabase.invalidateAscentSignedUrl(path);
+    this.retriedPath.set(path);
+  }
 
   protected readonly mediaItems = computed(() => {
     const items: CarouselItem[] = [];

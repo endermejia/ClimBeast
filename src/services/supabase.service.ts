@@ -20,7 +20,10 @@ import {
   SupabaseConfig,
   SupabaseConfigService,
 } from './supabase-config.service';
-import { SupabaseStorageService } from './supabase-storage.service';
+import {
+  AscentSignedUrlOptions,
+  SupabaseStorageService,
+} from './supabase-storage.service';
 
 export type { SupabaseConfig };
 export { provideSupabaseConfig, SUPABASE_ANON_KEY, SUPABASE_URL };
@@ -384,17 +387,26 @@ export class SupabaseService {
     );
   }
 
+  async prefetchAscentSignedUrls(
+    paths: readonly (string | null | undefined)[],
+  ): Promise<void> {
+    return this.storageService.prefetchAscentSignedUrls(
+      this._client,
+      () => this.whenReady(),
+      paths,
+    );
+  }
+
+  invalidateAscentSignedUrl(
+    path: string | null | undefined,
+    options?: AscentSignedUrlOptions,
+  ): void {
+    this.storageService.invalidateAscentSignedUrl(path, options);
+  }
+
   async getAscentSignedUrl(
     path: string | null | undefined,
-    options?: {
-      transform?: {
-        width?: number;
-        height?: number;
-        resize?: 'cover' | 'contain' | 'fill';
-        quality?: number;
-        format?: 'origin';
-      };
-    },
+    options?: AscentSignedUrlOptions,
   ): Promise<string> {
     return this.storageService.getAscentSignedUrl(
       this._client,
