@@ -73,7 +73,7 @@ export class ErrorLogService {
 
     const { message, code, stack } = this.unwrapError(error);
 
-    // Ignore empty/blank error messages or empty JSON that have no actionable information
+    // Ignore empty/blank error messages, empty JSON, or third-party browser script noise
     const trimmed = message.trim();
     if (
       !trimmed ||
@@ -82,7 +82,9 @@ export class ErrorLogService {
       trimmed === 'null' ||
       trimmed === 'undefined' ||
       trimmed === '[object Object]' ||
-      /Supabase client is not initialized/i.test(trimmed)
+      /Supabase client is not initialized/i.test(trimmed) ||
+      /^Script error\.?$/i.test(trimmed) ||
+      /\b__firefox__\b|window\.ethereum\b/i.test(trimmed)
     ) {
       return;
     }

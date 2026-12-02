@@ -171,7 +171,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                 <div class="mb-2">
                   <app-section-header
                     [title]="c.name"
-                    [showLike]="true"
+                    [showLike]="canLikeCenter()"
                     [liked]="isLiked()"
                     (toggleLike)="onToggleLike()"
                     [actions]="headerActions()"
@@ -576,16 +576,24 @@ export class IndoorCenterComponent {
   private readonly isBrowser = inject(IS_BROWSER);
   private readonly visitedCentersService = inject(VisitedIndoorCentersService);
 
+  protected readonly canLikeCenter = computed(() =>
+    Boolean(this.supabase.authUserId()),
+  );
+
   protected readonly isLiked = computed(() => {
     const centerId = this.center()?.id;
     if (!centerId) return false;
     return this.favoritesData.likedIndoorCenterIds().includes(centerId);
   });
 
-  onToggleLike(): void {
+  async onToggleLike(): Promise<void> {
     const c = this.center();
     if (!c) return;
-    void this.indoor.toggleIndoorCenterLike(c.id);
+    try {
+      await this.indoor.toggleIndoorCenterLike(c.id);
+    } catch (e) {
+      handleErrorToast(e, this.toast);
+    }
   }
 
   protected readonly activeTabIndex = signal(0);

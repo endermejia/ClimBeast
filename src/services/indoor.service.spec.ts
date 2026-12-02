@@ -506,7 +506,17 @@ describe('IndoorService - Admin Requests', () => {
       expect(await svc.toggleIndoorCenterLike('center-1')).toBeNull();
     });
 
+    it('returns null when there is no active session', async () => {
+      const rpcSpy = vi.spyOn(mockSupabase.client, 'rpc');
+      expect(await service.toggleIndoorCenterLike('center-1')).toBeNull();
+      expect(rpcSpy).not.toHaveBeenCalled();
+    });
+
     it('toggles like successfully via RPC on browser', async () => {
+      vi.spyOn(mockSupabase.client.auth, 'getSession').mockResolvedValue({
+        data: { session: { user: { id: 'u-1' } } },
+        error: null,
+      } as never);
       vi.spyOn(mockSupabase.client, 'rpc').mockResolvedValue({
         data: true,
         error: null,
@@ -520,6 +530,10 @@ describe('IndoorService - Admin Requests', () => {
     });
 
     it('unlikes successfully and shows undo toast on browser', async () => {
+      vi.spyOn(mockSupabase.client.auth, 'getSession').mockResolvedValue({
+        data: { session: { user: { id: 'u-1' } } },
+        error: null,
+      } as never);
       vi.spyOn(mockSupabase.client, 'rpc').mockResolvedValue({
         data: false,
         error: null,
@@ -531,6 +545,29 @@ describe('IndoorService - Admin Requests', () => {
         'messages.toasts.favoriteRemoved',
         expect.any(Function),
       );
+    });
+
+    it('ignores concurrent toggle calls for the same centerId', async () => {
+      vi.spyOn(mockSupabase.client.auth, 'getSession').mockResolvedValue({
+        data: { session: { user: { id: 'u-1' } } },
+        error: null,
+      } as never);
+      let resolveRpc!: (value: unknown) => void;
+      const rpcSpy = vi.spyOn(mockSupabase.client, 'rpc').mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveRpc = resolve;
+          }) as never,
+      );
+
+      const first = service.toggleIndoorCenterLike('center-1');
+      const second = await service.toggleIndoorCenterLike('center-1');
+      expect(second).toBeNull();
+
+      await vi.waitFor(() => expect(resolveRpc).toBeTypeOf('function'));
+      resolveRpc({ data: true, error: null });
+      expect(await first).toBe(true);
+      expect(rpcSpy).toHaveBeenCalledTimes(1);
     });
   });
 

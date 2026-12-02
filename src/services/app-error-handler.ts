@@ -44,6 +44,14 @@ export class AppErrorHandler implements ErrorHandler {
       return;
     }
 
+    // 1b. Third-party / browser-injected script noise (extensions, Firefox iOS WKWebView, crypto wallets)
+    if (
+      /^Script error\.?$/i.test(trimmed) ||
+      /\b__firefox__\b|window\.ethereum\b/i.test(msg)
+    ) {
+      return;
+    }
+
     // 2. Aborted requests/cancellations & network drops (user offline or temporary loss of connection)
     if (
       isNetworkError(error) ||
@@ -59,9 +67,9 @@ export class AppErrorHandler implements ErrorHandler {
       return;
     }
 
-    // 3. Dynamic import chunk loading errors (stale bundle after redeployment/dev rebuild)
+    // 3. Dynamic import chunk loading errors (stale bundle after redeployment/dev rebuild, or @defer NG0750)
     if (
-      /Failed to fetch dynamically imported module|error loading dynamically imported module|Loading chunk [\d]+ failed/i.test(
+      /Failed to fetch dynamically imported module|error loading dynamically imported module|Loading chunk [\d]+ failed|\bNG0750\b/i.test(
         msg,
       )
     ) {

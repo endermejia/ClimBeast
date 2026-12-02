@@ -74,18 +74,26 @@ export class IndoorService {
   private readonly toast = inject(ToastService);
 
   private readonly isBrowser = inject(IS_BROWSER);
+  private readonly pendingLikes = new Set<string>();
   loading = signal(false);
 
   /** Toggle like for an indoor center using Supabase RPC toggle_indoor_center_like */
   async toggleIndoorCenterLike(centerId: string): Promise<boolean | null> {
     if (!this.isBrowser) return null;
-    await this.supabase.whenReady();
+    if (!centerId) {
+      throw new Error(
+        `[IndoorService] toggleIndoorCenterLike invalid centerId: ${String(centerId)}`,
+      );
+    }
+    if (this.pendingLikes.has(centerId)) return null;
+    this.pendingLikes.add(centerId);
     try {
-      if (!centerId) {
-        throw new Error(
-          `[IndoorService] toggleIndoorCenterLike invalid centerId: ${String(centerId)}`,
-        );
-      }
+      await this.supabase.whenReady();
+      const {
+        data: { session },
+      } = await this.supabase.client.auth.getSession();
+      if (!session) return null;
+
       const params = { p_center_id: centerId } as const;
       const { data, error } = await this.supabase.client.rpc(
         'toggle_indoor_center_like',
@@ -121,6 +129,8 @@ export class IndoorService {
     } catch (e) {
       console.error('[IndoorService] toggleIndoorCenterLike error', e);
       throw e;
+    } finally {
+      this.pendingLikes.delete(centerId);
     }
   }
 

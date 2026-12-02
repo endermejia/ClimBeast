@@ -348,6 +348,8 @@ import { TourHintComponent } from './tour-hint';
                 </span>
               </button>
             </div>
+          } @error {
+            <!-- Silently degrade if deferred search chunk fails to load -->
           }
 
           <!-- Profile Menu Button -->
@@ -437,6 +439,8 @@ import { TourHintComponent } from './tour-hint';
           (next)="onTourNext()"
           (skip)="tourService.finish()"
         />
+      } @error {
+        <!-- Silently degrade if deferred tour chunk fails to load -->
       }
     </ng-template>
   `,

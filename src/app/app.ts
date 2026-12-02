@@ -74,6 +74,8 @@ import { IS_BROWSER } from './is-browser';
             (checkout)="onCheckout()"
           />
         }
+      } @error {
+        <!-- Silently degrade if deferred cart chunk fails to load -->
       }
     </tui-root>
   `,
