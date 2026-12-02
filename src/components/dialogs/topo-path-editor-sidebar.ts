@@ -116,12 +116,13 @@ import { RoutePathMeta } from './topo-path-editor.utils';
           <tui-textfield
             multi
             tuiChevron
+            [rows]="3"
             [stringify]="stringifyRoute"
             [disabledItemHandler]="strings"
             [identityMatcher]="routeIdentityMatcher"
             [tuiTextfieldCleaner]="true"
             size="s"
-            class="w-full"
+            class="w-full route-selector-field"
           >
             <label tuiLabel for="topo-multiselect-routes">{{
               'topos.manageRoutes' | translate
@@ -465,6 +466,17 @@ import { RoutePathMeta } from './topo-path-editor.utils';
       flex: 1 1 0%;
       min-height: 0;
       height: 0;
+    }
+
+    tui-textfield.route-selector-field {
+      --t-item-height: 1.75rem;
+      max-block-size: min(
+        calc(
+          var(--t-vertical, 0.125rem) * 2 + var(--t-item-height, 1.75rem) *
+            var(--t-rows, 3)
+        ),
+        25dvh
+      );
     }
 
     .route-list {

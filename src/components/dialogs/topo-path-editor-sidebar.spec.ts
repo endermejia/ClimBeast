@@ -207,4 +207,15 @@ describe('TopoPathEditorSidebarComponent', () => {
     expect(itemsAfter[0]).toBe(secondBefore);
     expect(itemsAfter[1]).toBe(firstBefore);
   });
+
+  it('caps the route selector multiselect height to 3 rows when open', () => {
+    componentRef.setInput('showRouteSelector', true);
+    fixture.detectChanges();
+
+    const textfield = fixture.nativeElement.querySelector(
+      'tui-textfield.route-selector-field',
+    ) as HTMLElement | null;
+    expect(textfield).not.toBeNull();
+    expect(textfield?.style.getPropertyValue('--t-rows')).toBe('3');
+  });
 });
