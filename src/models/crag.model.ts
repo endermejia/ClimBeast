@@ -68,10 +68,22 @@ export interface CragWithJoins extends CragDto {
     purchased: { id: string }[];
   } | null;
   crag_parkings: { parking: ParkingDto }[] | null;
-  topos:
+  topos?:
     | (TopoDto & {
         topo_routes: { route_id: number; route: { grade: number } | null }[];
       })[]
+    | null;
+  topo_crags?:
+    | {
+        topo:
+          | (TopoDto & {
+              topo_routes: {
+                route_id: number;
+                route: { grade: number } | null;
+              }[];
+            })
+          | null;
+      }[]
     | null;
   liked: { id: number }[];
 }

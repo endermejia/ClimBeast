@@ -1,4 +1,4 @@
-import { PLATFORM_ID } from '@angular/core';
+import { PLATFORM_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -8,12 +8,17 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { BreadcrumbsService } from '../../services/breadcrumbs.service';
 import { SupabaseService } from '../../services/supabase.service';
 
+import { BreadcrumbItem } from '../../models';
+
 import { IS_BROWSER } from '../../app/is-browser';
 import { MockSupabaseService } from '../../testing';
 import { SectionHeaderComponent } from './section-header';
 
 describe('SectionHeaderComponent', () => {
+  const breadcrumbsSignal = signal<BreadcrumbItem[]>([]);
+
   beforeEach(async () => {
+    breadcrumbsSignal.set([]);
     await TestBed.configureTestingModule({
       imports: [SectionHeaderComponent, TranslateModule.forRoot()],
       providers: [
@@ -23,7 +28,7 @@ describe('SectionHeaderComponent', () => {
         { provide: SupabaseService, useClass: MockSupabaseService },
         {
           provide: BreadcrumbsService,
-          useValue: { slicedBreadcrumbs: () => [] },
+          useValue: { slicedBreadcrumbs: breadcrumbsSignal },
         },
       ],
     }).compileComponents();
@@ -38,5 +43,35 @@ describe('SectionHeaderComponent', () => {
     const fixture = TestBed.createComponent(SectionHeaderComponent);
     fixture.componentRef.setInput('title', 'Test Title');
     expect(fixture.componentInstance.title()).toBe('Test Title');
+  });
+
+  it('renders a dropdown button for breadcrumb items with multiple crag options', async () => {
+    breadcrumbsSignal.set([
+      { caption: 'areas', routerLink: ['/area'] },
+      { caption: 'Chulilla', routerLink: ['/area', 'algarrobo'] },
+      {
+        caption: 'Oasis',
+        routerLink: ['/area', 'algarrobo', 'oasis'],
+        options: [
+          {
+            caption: 'Algarrobo',
+            routerLink: ['/area', 'algarrobo', 'algarrobo'],
+          },
+          { caption: 'Oasis', routerLink: ['/area', 'algarrobo', 'oasis'] },
+        ],
+      },
+    ]);
+
+    const fixture = TestBed.createComponent(SectionHeaderComponent);
+    fixture.componentRef.setInput('title', 'Paredes del pantano');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const hostEl = fixture.nativeElement as HTMLElement;
+    const dropdownBtn = hostEl.querySelector(
+      'tui-breadcrumbs button[tuiLink]',
+    ) as HTMLButtonElement | null;
+    expect(dropdownBtn).not.toBeNull();
+    expect(dropdownBtn?.textContent).toContain('Oasis');
   });
 });

@@ -278,4 +278,30 @@ describe('TopoRoutesTableComponent', () => {
     expect(gradeTh.classList.contains('w-14!')).toBe(false);
     expect(gradeTh.classList.contains('w-20!')).toBe(true);
   });
+
+  it('shows route crag name subtitle only when topo spans multiple crags', async () => {
+    const fixture = TestBed.createComponent(TestHostComponent);
+    const rowOasis = createMockTopoRouteRow(201, 'Via Uno');
+    rowOasis._ref.route.crag_id = 4653;
+    rowOasis._ref.route.crag_name = 'Oasis';
+    const rowAlgarrobo = createMockTopoRouteRow(202, 'Via Dos');
+    rowAlgarrobo._ref.route.crag_id = 4736;
+    rowAlgarrobo._ref.route.crag_name = 'Algarrobo';
+
+    // Single crag: crag name should not render
+    fixture.componentInstance.data.set([rowOasis]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+      'Oasis',
+    );
+
+    // Multiple crags: each row shows its crag name
+    fixture.componentInstance.data.set([rowOasis, rowAlgarrobo]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Oasis');
+    expect(text).toContain('Algarrobo');
+  });
 });

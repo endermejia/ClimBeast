@@ -76,7 +76,7 @@ export class MapDataService {
           id, name, slug, latitude, longitude,
           area:areas (name, slug),
           routes (grade, climbing_kind),
-          topos (id, name, slug, shade_morning, shade_afternoon),
+          topos!topo_crags (id, name, slug, shade_morning, shade_afternoon),
           liked:crag_likes(id)
         `,
       );
@@ -300,7 +300,7 @@ export class MapDataService {
             liked:area_likes(id),
             crags (
               routes (grade, climbing_kind),
-              topos (shade_morning, shade_afternoon)
+              topos!topo_crags (shade_morning, shade_afternoon)
             )
           `,
           )

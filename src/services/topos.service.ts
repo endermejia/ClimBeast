@@ -234,6 +234,53 @@ export class ToposService {
     }
   }
 
+  async syncTopoCrags(topoId: number, cragIds: number[]): Promise<void> {
+    if (!this.isBrowser || !cragIds.length) return;
+    await this.supabase.whenReady();
+    const desired = Array.from(new Set(cragIds));
+
+    const { data: existing, error: fetchError } = await this.supabase.client
+      .from('topo_crags')
+      .select('crag_id')
+      .eq('topo_id', topoId);
+    if (fetchError) {
+      console.error('[ToposService] syncTopoCrags fetch error', fetchError);
+      throw fetchError;
+    }
+
+    const existingIds = new Set((existing ?? []).map((row) => row.crag_id));
+    const desiredSet = new Set(desired);
+
+    const toInsert = desired
+      .filter((id) => !existingIds.has(id))
+      .map((crag_id) => ({ topo_id: topoId, crag_id }));
+    const toDelete = Array.from(existingIds).filter(
+      (id) => !desiredSet.has(id),
+    );
+
+    if (toInsert.length > 0) {
+      const { error } = await this.supabase.client
+        .from('topo_crags')
+        .insert(toInsert);
+      if (error) {
+        console.error('[ToposService] syncTopoCrags insert error', error);
+        throw error;
+      }
+    }
+
+    if (toDelete.length > 0) {
+      const { error } = await this.supabase.client
+        .from('topo_crags')
+        .delete()
+        .eq('topo_id', topoId)
+        .in('crag_id', toDelete);
+      if (error) {
+        console.error('[ToposService] syncTopoCrags delete error', error);
+        throw error;
+      }
+    }
+  }
+
   async uploadPhoto(topoId: string | number, file: File): Promise<void> {
     if (!this.isBrowser) return;
 

@@ -11,6 +11,9 @@ export interface RouteBasicDto extends Pick<
   height?: number | null;
   color?: string | null;
   user_creator_id?: string | null;
+  crag_id?: number;
+  crag_slug?: string;
+  crag_name?: string;
 }
 
 export interface RouteBasicWithOwnData extends RouteBasicDto {

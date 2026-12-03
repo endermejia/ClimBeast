@@ -43,9 +43,10 @@ import {
   template: `
     <!-- Normal view -->
     <div
-      class="relative w-full h-full bg-(--tui-background-neutral-1) md:rounded-xl md:border md:border-(--tui-border-normal) overflow-hidden cursor-grab active:cursor-grabbing touch-none"
+      class="relative w-full h-full bg-(--tui-background-neutral-1) md:rounded-xl md:border md:border-(--tui-border-normal) overflow-hidden cursor-grab active:cursor-grabbing touch-none select-none"
       data-swipe-block
       #scrollContainer
+      (dragstart.zoneless)="$event.preventDefault()"
       (wheel.zoneless)="onWheel($event)"
       (touchstart.zoneless)="onTouchStart($event)"
       (touchmove.zoneless)="onTouchMove($event)"
@@ -76,7 +77,7 @@ import {
             #topoImgNormal
             [src]="topoImage() || ('topo' | iconSrc)"
             [alt]="topoName()"
-            class="w-auto h-full max-w-none block object-cover"
+            class="w-auto h-full max-w-none block object-cover select-none"
             draggable="false"
             loading="lazy"
             decoding="async"
@@ -103,9 +104,10 @@ import {
     @if (isFullscreen()) {
       <div
         #fullscreenContainer
-        class="fixed inset-0 z-1000 flex items-center justify-center overflow-hidden touch-none bg-black/80 backdrop-blur-xl cursor-grab active:cursor-grabbing"
+        class="fixed inset-0 z-1000 flex items-center justify-center overflow-hidden touch-none select-none bg-black/80 backdrop-blur-xl cursor-grab active:cursor-grabbing"
         data-swipe-block
         tabindex="0"
+        (dragstart.zoneless)="$event.preventDefault()"
         (keydown.enter)="toggleFullscreen(false)"
         (click)="toggleFullscreen(false)"
         (wheel.zoneless)="onWheel($event)"
@@ -155,7 +157,7 @@ import {
             #topoImgFullscreen
             [src]="topoImage() || ('topo' | iconSrc)"
             [alt]="topoName()"
-            class="w-full h-auto block max-w-none"
+            class="w-full h-auto block max-w-none select-none"
             draggable="false"
             loading="lazy"
             decoding="async"
@@ -341,6 +343,9 @@ export class TopoViewerComponent {
   }
 
   protected onMouseDown(event: Event): void {
+    if (event instanceof MouseEvent && event.button === 0) {
+      event.preventDefault();
+    }
     this.zoomPan.onMouseDown(event);
   }
 

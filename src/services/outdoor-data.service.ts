@@ -312,15 +312,17 @@ export class OutdoorDataService {
           crag_parkings (
             parking: parkings (*)
           ),
-           topos (
-             *,
-             topo_routes (
-               route_id,
-               route: routes (
-                 grade
-               )
-             )
-           )
+          topo_crags (
+            topo: topos (
+              *,
+              topo_routes (
+                route_id,
+                route: routes (
+                  grade
+                )
+              )
+            )
+          )
         `,
         )
         .eq('slug', cragSlug)
@@ -508,16 +510,24 @@ export class OutdoorDataService {
       .select(
         `
         *,
-        crag: crags!inner (
+        crag: crags!Topo_crag_id_fkey!inner (
           id, name, slug, area_id, user_creator_id,
           area: areas!inner (
             id, name, slug, is_public, price, purchased:area_purchases(id)
           )
         ),
+        topo_crags (
+          crag: crags (
+            id, name, slug
+          )
+        ),
         topo_routes (
           *,
           route: routes (
-            id, name, slug, grade, height, climbing_kind,
+            id, name, slug, grade, height, climbing_kind, crag_id,
+            crag: crags (
+              id, name, slug
+            ),
             own_ascent: route_ascents!left (*),
             project: route_projects!left (id)
           )
@@ -562,6 +572,9 @@ export class OutdoorDataService {
             path: tr.path as TopoPath,
             route: {
               ...tr.route,
+              crag_id: tr.route.crag_id,
+              crag_slug: tr.route.crag?.slug,
+              crag_name: tr.route.crag?.name,
               own_ascent: bestAscent,
               project: !!tr.route.project?.[0],
             },
@@ -570,9 +583,29 @@ export class OutdoorDataService {
       }
     }
 
+    const linkedCragsMap = new Map<
+      number,
+      { id: number; name: string; slug: string }
+    >();
+    for (const tc of data.topo_crags ?? []) {
+      if (tc.crag) {
+        linkedCragsMap.set(tc.crag.id, tc.crag);
+      }
+    }
+    if (data.crag && !linkedCragsMap.has(data.crag.id)) {
+      linkedCragsMap.set(data.crag.id, {
+        id: data.crag.id,
+        name: data.crag.name,
+        slug: data.crag.slug,
+      });
+    }
+
     return {
       ...data,
       topo_routes,
+      crags: Array.from(linkedCragsMap.values()).sort((a, b) =>
+        a.name.localeCompare(b.name),
+      ),
       crag: data.crag
         ? {
             ...data.crag,

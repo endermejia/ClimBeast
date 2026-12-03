@@ -456,7 +456,7 @@ export class OutdoorTopoComponent extends TopoPageBase {
       this.mapTopoRouteToRow(tr, [
         '/area',
         this.areaSlug()!,
-        this.cragSlug()!,
+        tr.route.crag_slug || this.cragSlug()!,
         tr.route.slug,
       ]),
     );

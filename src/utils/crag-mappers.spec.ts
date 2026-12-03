@@ -271,4 +271,39 @@ describe('mapCragToDetail', () => {
     const result = mapCragToDetail(data as never);
     expect(result.topos[0].route_ids).toEqual([10, 20]);
   });
+
+  it('extracts and deduplicates multi-crag topos from topo_crags', () => {
+    const sharedTopo = {
+      id: 90,
+      name: 'Paredes del pantano',
+      slug: 'paredes-del-pantano',
+      photo: 'topos/90.webp',
+      shade_morning: true,
+      shade_afternoon: true,
+      shade_change_hour: null,
+      topo_routes: [{ route_id: 101, route: { grade: 21 } }],
+    };
+    const otherTopo = {
+      id: 12,
+      name: 'Algarrobo',
+      slug: 'algarrobo',
+      photo: 'topos/12.webp',
+      shade_morning: false,
+      shade_afternoon: true,
+      shade_change_hour: '14:00',
+      topo_routes: [{ route_id: 102, route: { grade: 23 } }],
+    };
+
+    const data = {
+      ...baseRawData,
+      topos: [sharedTopo],
+      topo_crags: [{ topo: sharedTopo }, { topo: otherTopo }],
+    };
+
+    const result = mapCragToDetail(data as never);
+    expect(result.topos_count).toBe(2);
+    expect(result.topos.map((t) => t.id)).toEqual([12, 90]);
+    expect(result.shade_all_day).toBe(true);
+    expect(result.shade_afternoon).toBe(true);
+  });
 });

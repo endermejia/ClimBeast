@@ -32,7 +32,7 @@ export interface RenderedRoute extends TopoRouteWithRoute {
       @let ratio = imageRatio();
       @let hScale = 1000 / ratio;
       <svg
-        class="absolute inset-0 w-full h-full pointer-events-none"
+        class="absolute inset-0 w-full h-full pointer-events-none select-none"
         [attr.viewBox]="'0 0 1000 ' + hScale"
         preserveAspectRatio="none"
       >

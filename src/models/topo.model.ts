@@ -87,6 +87,11 @@ export interface TopoDetail extends Omit<TopoDto, 'id'> {
       purchased?: boolean;
     };
   };
+  crags?: {
+    id: number;
+    name: string;
+    slug: string;
+  }[];
 }
 
 export interface TopoPathEditorResult {

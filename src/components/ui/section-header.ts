@@ -15,6 +15,7 @@ import {
   TuiButton,
   TuiDataList,
   TuiDropdown,
+  TuiIcon,
   TuiLink,
 } from '@taiga-ui/core';
 import { TuiBreadcrumbs } from '@taiga-ui/kit';
@@ -46,6 +47,7 @@ export interface SectionHeaderAction {
     TuiButton,
     TuiDataList,
     TuiDropdown,
+    TuiIcon,
     TuiItem,
     TuiLink,
   ],
@@ -63,14 +65,42 @@ export interface SectionHeaderAction {
             ngSkipHydration
           >
             @for (item of breadcrumbs; track item.routerLink) {
-              <a
-                *tuiItem
-                tuiLink
-                [routerLink]="item.routerLink"
-                class="text-xs opacity-60"
-              >
-                {{ item.caption | translate }}
-              </a>
+              @if (item.options?.length) {
+                <button
+                  *tuiItem
+                  tuiLink
+                  type="button"
+                  [tuiDropdown]="breadcrumbOptionsDropdown"
+                  [(tuiDropdownOpen)]="breadcrumbDropdownOpen"
+                  class="text-xs opacity-60 inline-flex items-center gap-0.5 cursor-pointer"
+                >
+                  {{ item.caption | translate }}
+                  <tui-icon icon="@tui.chevron-down" class="text-xs!" />
+                </button>
+                <ng-template #breadcrumbOptionsDropdown>
+                  <tui-data-list>
+                    @for (opt of item.options; track opt.caption) {
+                      <a
+                        tuiOption
+                        new
+                        [routerLink]="opt.routerLink"
+                        (click.zoneless)="breadcrumbDropdownOpen.set(false)"
+                      >
+                        {{ opt.caption | translate }}
+                      </a>
+                    }
+                  </tui-data-list>
+                </ng-template>
+              } @else {
+                <a
+                  *tuiItem
+                  tuiLink
+                  [routerLink]="item.routerLink"
+                  class="text-xs opacity-60"
+                >
+                  {{ item.caption | translate }}
+                </a>
+              }
             }
           </tui-breadcrumbs>
         }
@@ -176,6 +206,7 @@ export class SectionHeaderComponent {
 
   dropdownOpen = signal(false);
   actionsDropdownOpen = signal(false);
+  breadcrumbDropdownOpen = signal(false);
 
   toggleLike = output<void>();
 }

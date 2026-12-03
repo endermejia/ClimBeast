@@ -10,32 +10,49 @@ export function mapCragToDetail(rawData: CragWithJoins): CragDetail {
   const parkings =
     rawData.crag_parkings?.map((cp) => cp.parking).filter(Boolean) ?? [];
 
-  const topos: TopoListItem[] =
-    rawData.topos?.map((t) => {
-      const grades: AmountByEveryGrade = {};
-      t.topo_routes.forEach((tr) => {
-        const g = tr.route?.grade;
-        if (g !== undefined && g !== null) {
-          grades[g as VERTICAL_LIFE_GRADES] =
-            (grades[g as VERTICAL_LIFE_GRADES] ?? 0) + 1;
-        }
-      });
+  const rawToposMap = new Map<
+    number,
+    NonNullable<CragWithJoins['topos']>[number]
+  >();
+  for (const tc of rawData.topo_crags ?? []) {
+    if (tc.topo) {
+      rawToposMap.set(tc.topo.id, tc.topo);
+    }
+  }
+  for (const t of rawData.topos ?? []) {
+    if (t && !rawToposMap.has(t.id)) {
+      rawToposMap.set(t.id, t);
+    }
+  }
+  const rawTopos = Array.from(rawToposMap.values()).sort((a, b) =>
+    a.name.localeCompare(b.name),
+  );
 
-      return {
-        id: t.id,
-        name: t.name,
-        slug: t.slug,
-        photo: t.photo,
-        grades,
-        shade_afternoon: t.shade_afternoon,
-        shade_change_hour: t.shade_change_hour,
-        shade_morning: t.shade_morning,
-        route_ids: Array.from(new Set(t.topo_routes.map((tr) => tr.route_id))),
-      };
-    }) ?? [];
+  const topos: TopoListItem[] = rawTopos.map((t) => {
+    const grades: AmountByEveryGrade = {};
+    t.topo_routes.forEach((tr) => {
+      const g = tr.route?.grade;
+      if (g !== undefined && g !== null) {
+        grades[g as VERTICAL_LIFE_GRADES] =
+          (grades[g as VERTICAL_LIFE_GRADES] ?? 0) + 1;
+      }
+    });
+
+    return {
+      id: t.id,
+      name: t.name,
+      slug: t.slug,
+      photo: t.photo,
+      grades,
+      shade_afternoon: t.shade_afternoon,
+      shade_change_hour: t.shade_change_hour,
+      shade_morning: t.shade_morning,
+      route_ids: Array.from(new Set(t.topo_routes.map((tr) => tr.route_id))),
+    };
+  });
 
   const routes_count = new Set(
-    rawData.topos?.flatMap((t) => t.topo_routes.map((tr) => tr.route_id)) ?? [],
+    rawTopos.flatMap((t) => t.topo_routes.map((tr) => tr.route_id)),
   ).size;
   const topos_count = topos.length;
   const shade_morning = topos.some((t) => t.shade_morning);

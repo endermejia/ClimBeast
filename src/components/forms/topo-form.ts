@@ -336,6 +336,48 @@ import { GradeComponent } from '../ui/avatar-grade';
             </div>
           </section>
 
+          @if (!isIndoor() && availableCrags().length > 0) {
+            <div class="mt-2">
+              <tui-textfield
+                multi
+                tuiChevron
+                [stringify]="stringifyCrag"
+                [disabledItemHandler]="strings"
+                [identityMatcher]="cragIdentityMatcher"
+                [tuiTextfieldCleaner]="false"
+              >
+                <label tuiLabel for="crags-select">{{
+                  'crags' | translate
+                }}</label>
+                <input
+                  tuiInputChip
+                  id="crags-select"
+                  autocomplete="off"
+                  [ngModel]="model().selectedCrags"
+                  (ngModelChange)="onSelectedCragsChange($event)"
+                  name="selectedCrags"
+                  [placeholder]="'select' | translate"
+                />
+                <tui-input-chip *tuiItem />
+                <tui-data-list *tuiDropdown>
+                  <tui-opt-group
+                    [label]="'crags' | translate"
+                    tuiMultiSelectGroup
+                  >
+                    @for (
+                      cragOption of availableCrags() | tuiFilterByInput;
+                      track cragOption.id
+                    ) {
+                      <button type="button" new tuiOption [value]="cragOption">
+                        {{ cragOption.name }}
+                      </button>
+                    }
+                  </tui-opt-group>
+                </tui-data-list>
+              </tui-textfield>
+            </div>
+          }
+
           <div class="mt-4">
             <div class="flex items-center justify-between mb-2">
               <h3 class="text-lg font-semibold">
@@ -583,6 +625,7 @@ export class TopoFormComponent {
     shade_morning: boolean;
     shade_afternoon: boolean;
     shade_change_hour: string | null;
+    selectedCrags: { id: number; name: string; slug: string }[];
     selectedRoutes: SelectedRoute[];
     photoControl: File | null;
     legacy: boolean;
@@ -592,6 +635,7 @@ export class TopoFormComponent {
     shade_morning: false,
     shade_afternoon: false,
     shade_change_hour: null,
+    selectedCrags: [],
     selectedRoutes: [],
     photoControl: null,
     legacy: false,
@@ -661,9 +705,64 @@ export class TopoFormComponent {
     return morning !== afternoon;
   });
 
+  protected readonly availableCrags = computed<
+    { id: number; name: string; slug: string }[]
+  >(() => {
+    if (this.isIndoor()) return [];
+    return (this.outdoorDataService.cragsList?.() ?? []).map((c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+    }));
+  });
+
+  protected readonly stringifyCrag = (crag: {
+    id: number;
+    name: string;
+    slug: string;
+  }): string => crag.name;
+
+  protected readonly cragIdentityMatcher: TuiIdentityMatcher<{
+    id: number;
+    name: string;
+    slug: string;
+  }> = (a, b) => a.id === b.id;
+
+  protected readonly multiCragRoutes = resource({
+    params: () => {
+      if (this.isIndoor()) return null;
+      const selected = this.model().selectedCrags;
+      const currentCragId = this.outdoorDataService.cragDetail()?.id;
+      const ids = selected.map((c) => c.id);
+      if (ids.length === 0) return null;
+      if (ids.length === 1 && ids[0] === currentCragId) return null;
+      return ids.slice().sort((a, b) => a - b);
+    },
+    loader: async ({ params: cragIds }) => {
+      if (!cragIds?.length) return [];
+      await this.supabase.whenReady();
+      const { data, error } = await this.supabase.client
+        .from('routes')
+        .select('id, name, slug, grade, height, climbing_kind, crag_id')
+        .in('crag_id', cragIds)
+        .order('grade', { ascending: true })
+        .order('name', { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as SelectedRoute[];
+    },
+  });
+
   protected readonly availableRoutes = computed<SelectedRoute[]>(() => {
     if (this.isIndoor()) {
       return this.indoorRoutes.value() ?? [];
+    }
+    const selectedCrags = this.model().selectedCrags;
+    const currentCragId = this.outdoorDataService.cragDetail()?.id;
+    const needsMultiCrag =
+      selectedCrags.length > 1 ||
+      (selectedCrags.length === 1 && selectedCrags[0].id !== currentCragId);
+    if (needsMultiCrag) {
+      return this.multiCragRoutes.value() ?? [];
     }
     return this.cragRoutesData.cragRoutes() ?? [];
   });
@@ -735,6 +834,12 @@ export class TopoFormComponent {
     }
   }
 
+  onSelectedCragsChange(
+    crags: { id: number; name: string; slug: string }[],
+  ): void {
+    this.model.update((m) => ({ ...m, selectedCrags: crags }));
+  }
+
   onSelectedRoutesChange(routes: RouteDto[]): void {
     this.model.update((m) => ({ ...m, selectedRoutes: routes }));
   }
@@ -775,15 +880,41 @@ export class TopoFormComponent {
       () => {
         if (this.isIndoor()) return;
         const data = this.effectiveTopoData();
-        if (!data) return;
-        this.model.update((m) => ({
-          ...m,
-          name: data.name,
-          photo: data.photo,
-          shade_morning: data.shade_morning,
-          shade_afternoon: data.shade_afternoon,
-          shade_change_hour: data.shade_change_hour,
-        }));
+        const crags = this.availableCrags();
+        if (data) {
+          const initialCrags =
+            data.crags && data.crags.length > 0
+              ? data.crags
+              : data.crag
+                ? [
+                    {
+                      id: data.crag.id,
+                      name: data.crag.name,
+                      slug: data.crag.slug,
+                    },
+                  ]
+                : [];
+          this.model.update((m) => ({
+            ...m,
+            name: data.name,
+            photo: data.photo,
+            shade_morning: data.shade_morning,
+            shade_afternoon: data.shade_afternoon,
+            shade_change_hour: data.shade_change_hour,
+            selectedCrags:
+              m.selectedCrags.length > 0 ? m.selectedCrags : initialCrags,
+          }));
+          return;
+        }
+        const cragId = this.effectiveCragId();
+        if (cragId && crags.length > 0) {
+          const match = crags.find((c) => c.id === cragId);
+          if (match) {
+            this.model.update((m) =>
+              m.selectedCrags.length > 0 ? m : { ...m, selectedCrags: [match] },
+            );
+          }
+        }
       },
       { allowSignalWrites: true },
     );
@@ -806,23 +937,25 @@ export class TopoFormComponent {
       } else {
         const data = this.effectiveTopoData();
         if (data) {
-          const sortedIds = Array.from(
-            new Set(
-              (data.topo_routes || [])
-                .sort((a, b) => a.number - b.number)
-                .map((tr) => tr.route_id),
-            ),
+          const sortedTopoRoutes = [...(data.topo_routes || [])].sort(
+            (a, b) => a.number - b.number,
           );
-
-          let selected: RouteWithExtras[] = [];
-          if (sortedIds.length) {
-            const availableMap = new Map(available.map((r) => [r.id, r]));
-            selected = sortedIds
-              .map((id) => availableMap.get(id))
-              .filter((r): r is RouteWithExtras => !!r);
+          const seenIds = new Set<string | number>();
+          const availableMap = new Map(available.map((r) => [r.id, r]));
+          const selected: SelectedRoute[] = [];
+          for (const tr of sortedTopoRoutes) {
+            if (seenIds.has(tr.route_id)) continue;
+            seenIds.add(tr.route_id);
+            const found = availableMap.get(tr.route_id);
+            if (found) {
+              selected.push(found);
+            } else if (tr.route) {
+              selected.push(tr.route as unknown as SelectedRoute);
+            }
           }
 
-          this.model.set({
+          this.model.update((m) => ({
+            ...m,
             name: data.name,
             photo: data.photo,
             shade_morning: data.shade_morning,
@@ -831,7 +964,7 @@ export class TopoFormComponent {
             selectedRoutes: selected,
             photoControl: null,
             legacy: false,
-          });
+          }));
           this.isInitialized = true;
         }
 
@@ -996,7 +1129,15 @@ export class TopoFormComponent {
       }
 
       const crag_id = this.effectiveCragId();
-      if (!crag_id && !this.isEdit()) return;
+      const selectedCragIds = this.model().selectedCrags.map((c) => c.id);
+      const effectiveCragIds =
+        selectedCragIds.length > 0 ? selectedCragIds : crag_id ? [crag_id] : [];
+      const primaryCragId =
+        crag_id && effectiveCragIds.includes(crag_id)
+          ? crag_id
+          : effectiveCragIds[0];
+
+      if (!primaryCragId && !this.isEdit()) return;
 
       const { name, photo, shade_morning, shade_afternoon, shade_change_hour } =
         this.model();
@@ -1008,7 +1149,7 @@ export class TopoFormComponent {
           shade_morning,
           shade_afternoon,
           shade_change_hour,
-          crag_id: crag_id!,
+          crag_id: primaryCragId!,
         };
 
         try {
@@ -1016,9 +1157,14 @@ export class TopoFormComponent {
             this.effectiveTopoData()!.id,
             payload,
           );
+          if (topo && effectiveCragIds.length > 0) {
+            await this.topos.syncTopoCrags(topo.id, effectiveCragIds);
+          }
           await this.handlePhotoUpload(topo);
           await this.handleTopoRoutes(topo);
           await this.handleTopoPaths(topo);
+          this.outdoorDataService.cragsListResource.reload();
+          this.outdoorDataService.cragDetailResource.reload();
           if (this._dialogCtx) {
             this._dialogCtx.completeWith(topo?.slug || true);
           }
@@ -1032,7 +1178,7 @@ export class TopoFormComponent {
           shade_morning,
           shade_afternoon,
           shade_change_hour,
-          crag_id: crag_id!,
+          crag_id: primaryCragId!,
           slug:
             (this.outdoorDataService.selectedCragSlug() || '') +
             '-' +
@@ -1041,9 +1187,14 @@ export class TopoFormComponent {
 
         try {
           const topo = await this.topos.create(payload);
+          if (topo && effectiveCragIds.length > 0) {
+            await this.topos.syncTopoCrags(topo.id, effectiveCragIds);
+          }
           await this.handlePhotoUpload(topo);
           await this.handleTopoRoutes(topo);
           await this.handleTopoPaths(topo);
+          this.outdoorDataService.cragsListResource.reload();
+          this.outdoorDataService.cragDetailResource.reload();
           if (this._dialogCtx) {
             this._dialogCtx.completeWith(topo?.slug || true);
           }

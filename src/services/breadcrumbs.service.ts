@@ -84,9 +84,17 @@ export class BreadcrumbsService {
           routerLink: ['/area', area.slug],
         });
         if (crag) {
+          const cragOptions =
+            topo && topo.crags && topo.crags.length > 1
+              ? topo.crags.map((c) => ({
+                  caption: c.name,
+                  routerLink: ['/area', area.slug, c.slug],
+                }))
+              : undefined;
           items.push({
             caption: crag.name,
             routerLink: ['/area', area.slug, crag.slug],
+            ...(cragOptions ? { options: cragOptions } : {}),
           });
           if (topo) {
             items.push({
@@ -157,6 +165,10 @@ export class BreadcrumbsService {
     const topoDetail = this.outdoorData.topoDetail();
     if (topoDetail?.crag?.slug === slug) {
       return { name: topoDetail.crag.name, slug: topoDetail.crag.slug };
+    }
+    const topoLinkedCrag = topoDetail?.crags?.find((c) => c.slug === slug);
+    if (topoLinkedCrag) {
+      return { name: topoLinkedCrag.name, slug: topoLinkedCrag.slug };
     }
 
     const cragFromList = this.outdoorData

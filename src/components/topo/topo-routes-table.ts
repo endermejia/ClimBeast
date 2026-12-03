@@ -291,10 +291,23 @@ import type { TopoRouteRow } from './topo.types';
                                     !visibleCols.includes('moves') &&
                                     isIndoor() &&
                                     item.moves !== undefined;
-                                  @if (showHeight || showMoves) {
+                                  @let showCrag =
+                                    hasMultipleCrags() &&
+                                    !!item._ref.route.crag_name;
+                                  @if (showCrag || showHeight || showMoves) {
                                     <div
                                       class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs opacity-75 mt-0.5 min-w-0"
                                     >
+                                      @if (showCrag) {
+                                        <span class="truncate">{{
+                                          item._ref.route.crag_name
+                                        }}</span>
+                                      }
+                                      @if (
+                                        showCrag && (showHeight || showMoves)
+                                      ) {
+                                        <span class="opacity-50">·</span>
+                                      }
                                       @if (showHeight) {
                                         <span>{{ item.height }}m</span>
                                       }
@@ -437,6 +450,18 @@ export class TopoRoutesTableComponent {
   protected readonly visibleColumns = computed(() =>
     this.columns().filter((c) => c !== 'height' && c !== 'moves'),
   );
+  protected readonly hasMultipleCrags = computed(() => {
+    if (this.isIndoor()) return false;
+    const cragIds = new Set<number>();
+    for (const row of this.sortedTableData()) {
+      const cid = row._ref.route.crag_id;
+      if (cid !== undefined) {
+        cragIds.add(cid);
+        if (cragIds.size > 1) return true;
+      }
+    }
+    return false;
+  });
 
   private readonly scrollbar = viewChild('scrollbar', {
     read: ElementRef<HTMLElement>,
