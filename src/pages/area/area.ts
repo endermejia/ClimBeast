@@ -382,17 +382,17 @@ const PAGE_SIZE = 20;
                   @for (tabIdx of segmentedTabs(); track tabIdx) {
                     <button type="button">
                       @if (tabIdx === 0) {
-                        {{ allRoutes().length }}
+                        <span [appAscentCount]="allRoutes().length"></span>
                         {{ 'routes' | translate | lowercase }}
                       } @else if (tabIdx === 1) {
-                        {{ cragsCount() }}
+                        <span [appAscentCount]="cragsCount()"></span>
                         {{
                           (cragsCount() === 1 ? 'crag' : 'crags')
                             | translate
                             | lowercase
                         }}
                       } @else if (tabIdx === 2) {
-                        {{ areaToposCount() }}
+                        <span [appAscentCount]="areaToposCount()"></span>
                         {{ 'topos' | translate | lowercase }}
                       } @else {
                         <span [appAscentCount]="ascentsCount()"></span>

@@ -240,10 +240,10 @@ const PAGE_SIZE = 20;
                     @for (tabIdx of segmentedTabs(); track tabIdx) {
                       <button type="button">
                         @if (tabIdx === 0) {
-                          {{ routesCount() }}
+                          <span [appAscentCount]="routesCount()"></span>
                           {{ 'routes' | translate | lowercase }}
                         } @else if (tabIdx === 1) {
-                          {{ toposCount() }}
+                          <span [appAscentCount]="toposCount()"></span>
                           {{ 'topos' | translate | lowercase }}
                         } @else {
                           <span [appAscentCount]="ascentsCount()"></span>
@@ -713,49 +713,17 @@ export class CragComponent {
     this.ascentsPage.update((p) => p + 1);
   }
 
-  async viewOnMap(lat: number, lng: number): Promise<void> {
-    const area = this.outdoorData.selectedArea();
-    let minLat = lat;
-    let maxLat = lat;
-    let minLng = lng;
-    let maxLng = lng;
-
-    if (area) {
-      await this.supabase.whenReady();
-      const { data } = await this.supabase.client
-        .from('crags')
-        .select(
-          'latitude, longitude, crag_parkings(parking:parkings(latitude, longitude))',
-        )
-        .eq('area_id', area.id);
-
-      for (const c of data ?? []) {
-        if (c.latitude != null && c.longitude != null) {
-          if (c.latitude < minLat) minLat = c.latitude;
-          if (c.latitude > maxLat) maxLat = c.latitude;
-          if (c.longitude < minLng) minLng = c.longitude;
-          if (c.longitude > maxLng) maxLng = c.longitude;
-        }
-        for (const cp of c.crag_parkings ?? []) {
-          const p = cp.parking;
-          if (p && p.latitude != null && p.longitude != null) {
-            if (p.latitude < minLat) minLat = p.latitude;
-            if (p.latitude > maxLat) maxLat = p.latitude;
-            if (p.longitude < minLng) minLng = p.longitude;
-            if (p.longitude > maxLng) maxLng = p.longitude;
-          }
-        }
-      }
-    }
-
+  viewOnMap(lat: number, lng: number): void {
+    const pad = 0.0025;
     this.mapData.selectedMapCragItem.set(null);
     this.mapData.selectedMapParkingItem.set(null);
     this.mapData.selectedMapIndoorItem.set(null);
     this.mapData.mapBounds.set({
-      south_west_latitude: minLat,
-      south_west_longitude: minLng,
-      north_east_latitude: maxLat,
-      north_east_longitude: maxLng,
+      south_west_latitude: lat - pad,
+      south_west_longitude: lng - pad,
+      north_east_latitude: lat + pad,
+      north_east_longitude: lng + pad,
+      zoom: 17,
     });
     void this.router.navigateByUrl('/explore');
   }

@@ -25,10 +25,12 @@ import {
 import { computeGradeChartData } from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
+import { AscentCountDirective } from '../../directives/ascent-count.directive';
 
 @Component({
   selector: 'app-chart-routes-by-grade',
   imports: [
+    AscentCountDirective,
     LowerCasePipe,
     RouterLink,
     TranslatePipe,
@@ -74,7 +76,7 @@ import { IS_BROWSER } from '../../app/is-browser';
           >
             @if (c.hasActive) {
               <span class="group-hover:underline">
-                {{ c.activeBandTotal }}
+                <span [appAscentCount]="c.activeBandTotal"></span>
                 {{ 'routes' | translate | lowercase }}
               </span>
               <div [innerHtml]="c.breakdownText"></div>
@@ -82,7 +84,7 @@ import { IS_BROWSER } from '../../app/is-browser';
               <span
                 class="text-xl font-semibold text-(--tui-text-primary) group-hover:underline"
               >
-                {{ c.total }}
+                <span [appAscentCount]="c.total"></span>
                 {{ 'routes' | translate | lowercase }}
               </span>
               @if (c.gradeRange; as gradeRange) {
@@ -96,13 +98,13 @@ import { IS_BROWSER } from '../../app/is-browser';
           >
             @if (c.hasActive) {
               <span>
-                {{ c.activeBandTotal }}
+                <span [appAscentCount]="c.activeBandTotal"></span>
                 {{ 'routes' | translate | lowercase }}
               </span>
               <div [innerHtml]="c.breakdownText"></div>
             } @else {
               <span class="text-xl font-semibold text-(--tui-text-primary)">
-                {{ c.total }}
+                <span [appAscentCount]="c.total"></span>
                 {{ 'routes' | translate | lowercase }}
               </span>
               @if (c.gradeRange; as gradeRange) {
