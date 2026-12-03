@@ -68,6 +68,7 @@ import { ToposOfflineBarComponent } from '../../components/topo/topos-offline-ba
 import { GradeComponent } from '../../components/ui/avatar-grade';
 import { EmptyStateComponent } from '../../components/ui/empty-state';
 import { FilterButtonComponent } from '../../components/ui/filter-button';
+import { InfiniteScrollTriggerComponent } from '../../components/ui/infinite-scroll-trigger';
 import { MeteoButtonComponent } from '../../components/ui/meteo-button';
 import { OfflineNotCachedComponent } from '../../components/ui/offline-not-cached';
 import { ParkingButtonComponent } from '../../components/ui/parking-button';
@@ -104,10 +105,8 @@ import {
   handleErrorToast,
   hasActiveAreaFilters,
   hydrateOutdoorAscentsFeed,
-  mapRouteToExtras,
   matchesQuery,
   mergePaginatedItems,
-  RawRouteData,
   slugify,
 } from '../../utils';
 
@@ -129,6 +128,7 @@ const PAGE_SIZE = 20;
     GradeComponent,
     FormsModule,
     IconSrcPipe,
+    InfiniteScrollTriggerComponent,
     InitialsPipe,
     LowerCasePipe,
     OfflineNotCachedComponent,
@@ -253,20 +253,10 @@ const PAGE_SIZE = 20;
                       </div>
                     }
                   </div>
-                  @defer (on viewport; hydrate on viewport) {
-                    <app-chart-routes-by-grade
-                      class="ml-auto"
-                      [grades]="area.grades"
-                    />
-                  } @placeholder {
-                    <div class="h-20 flex items-center justify-center">
-                      <tui-loader size="s" />
-                    </div>
-                  } @error {
-                    <div class="p-4 text-center text-xs opacity-60">
-                      {{ 'errors.unexpected' | translate }}
-                    </div>
-                  }
+                  <app-chart-routes-by-grade
+                    class="ml-auto"
+                    [grades]="area.grades"
+                  />
                 </div>
 
                 @if (areaWarning(); as warn) {
@@ -620,10 +610,10 @@ const PAGE_SIZE = 20;
                       </div>
 
                       <div class="grid gap-2 grid-cols-1 xl:grid-cols-2">
-                        @for (crag of crags(); track crag.slug) {
+                        @for (crag of visibleCrags(); track crag.slug) {
                           <app-place-card
                             kind="crag"
-                            [item]="{ ...crag, area_slug: areaSlug() }"
+                            [item]="crag"
                             [showAreaName]="false"
                           />
                         } @empty {
@@ -631,6 +621,13 @@ const PAGE_SIZE = 20;
                             class="col-span-full"
                             icon="@tui.layout-grid"
                           />
+                        }
+                        @if (hasMoreCrags()) {
+                          <div class="col-span-full flex justify-center">
+                            <app-infinite-scroll-trigger
+                              (intersect)="showMoreCrags()"
+                            />
+                          </div>
                         }
                       </div>
                     </div>
@@ -662,7 +659,7 @@ const PAGE_SIZE = 20;
                         />
                       }
                       <div class="grid gap-2 grid-cols-1 xl:grid-cols-2">
-                        @for (t of outdoorData.areaTopos(); track t.id) {
+                        @for (t of visibleAreaTopos(); track t.id) {
                           <app-topo-card
                             [topo]="t"
                             (selected)="
@@ -674,6 +671,13 @@ const PAGE_SIZE = 20;
                             class="col-span-full"
                             icon="@tui.image"
                           />
+                        }
+                        @if (hasMoreAreaTopos()) {
+                          <div class="col-span-full flex justify-center">
+                            <app-infinite-scroll-trigger
+                              (intersect)="showMoreAreaTopos()"
+                            />
+                          </div>
                         }
                       </div>
                     } @else {
@@ -998,54 +1002,16 @@ export class AreaComponent {
     fetcher: async (p) => {
       if (!p || !this.isBrowser) return [];
       await this.supabase.whenReady();
-      const { data, error } = await this.supabase.client
-        .from('routes')
-        .select(
-          `*,
-          liked:route_likes(id, user_id),
-          project:route_projects(id, user_id),
-          ascents:route_ascents(rate, type),
-          own_ascent:route_ascents(*),
-          topo_routes(path, topo:topos(id, name, slug)),
-          route_equippers(equipper:equippers(*)),
-          crag:crags!inner(id, slug, name, area_id, area:areas(slug, name))
-        `,
-        )
-        .eq('crag.area_id', p.areaId)
-        .order('grade', { ascending: true });
+      const { data, error } = await this.supabase.client.rpc(
+        'get_outdoor_routes',
+        { p_area_id: p.areaId },
+      );
 
       if (error) {
         console.error('[AreaComponent] Error fetching routes:', error);
         throw error;
       }
-      if (!data) return [];
-
-      const userId = p.userId;
-      return data.map((r) => {
-        const userOwnAscents = userId
-          ? (r.own_ascent ?? []).filter((a) => a.user_id === userId)
-          : [];
-        const userLiked = userId
-          ? (r.liked ?? []).filter((l) => l.user_id === userId)
-          : [];
-        const userProject = userId
-          ? (r.project ?? []).filter((pr) => pr.user_id === userId)
-          : [];
-
-        return mapRouteToExtras(
-          {
-            ...r,
-            own_ascent: userOwnAscents,
-            liked: userLiked,
-            project: userProject,
-          } as RawRouteData,
-          {
-            areaIdSource: 'crag.area_id',
-            includeEquippers: true,
-            includeTopos: true,
-          },
-        );
-      }) as RouteItem[];
+      return (Array.isArray(data) ? data : []) as unknown as RouteItem[];
     },
     cache: this.cache,
     fallbackValue: [],
@@ -1117,25 +1083,13 @@ export class AreaComponent {
     fetcher: async (id) => {
       if (!id || !this.isBrowser) return 0;
       await this.supabase.whenReady();
-      const { data: routes, error: routesError } = await this.supabase.client
-        .from('routes')
-        .select('id, crag:crags!inner(area_id)')
-        .eq('crag.area_id', id);
-      if (routesError) {
-        console.error(
-          '[AreaComponent] Error fetching routes for ascents count:',
-          routesError,
-        );
-        throw routesError;
-      }
-      if (!routes?.length) return 0;
       const { count, error: countError } = await this.supabase.client
         .from('route_ascents')
-        .select('*', { count: 'exact', head: true })
-        .in(
-          'route_id',
-          routes.map((r) => r.id),
-        );
+        .select('id, route:routes!inner(crag:crags!inner(area_id))', {
+          count: 'exact',
+          head: true,
+        })
+        .eq('route.crag.area_id', id);
       if (countError) {
         console.error(
           '[AreaComponent] Error fetching ascents count:',
@@ -1212,6 +1166,34 @@ export class AreaComponent {
   });
 
   protected readonly crags = computed(() => this.filteredCrags());
+  protected readonly cragsWithAreaSlug = computed(() => {
+    const slug = this.areaSlug();
+    return this.filteredCrags().map((crag) => ({ ...crag, area_slug: slug }));
+  });
+  private readonly cragsPageSize = 16;
+  private readonly cragsVisibleLimit = signal(16);
+  protected readonly visibleCrags = computed(() =>
+    this.cragsWithAreaSlug().slice(0, this.cragsVisibleLimit()),
+  );
+  protected readonly hasMoreCrags = computed(
+    () => this.cragsWithAreaSlug().length > this.cragsVisibleLimit(),
+  );
+  protected showMoreCrags(): void {
+    this.cragsVisibleLimit.update((v) => v + this.cragsPageSize);
+  }
+
+  private readonly areaToposPageSize = 12;
+  private readonly areaToposVisibleLimit = signal(12);
+  protected readonly visibleAreaTopos = computed(() =>
+    this.outdoorData.areaTopos().slice(0, this.areaToposVisibleLimit()),
+  );
+  protected readonly hasMoreAreaTopos = computed(
+    () => this.outdoorData.areaTopos().length > this.areaToposVisibleLimit(),
+  );
+  protected showMoreAreaTopos(): void {
+    this.areaToposVisibleLimit.update((v) => v + this.areaToposPageSize);
+  }
+
   protected readonly cragsCount = computed(() => this.filteredCrags().length);
   protected readonly areaToposCount = computed(() =>
     this.outdoorData
@@ -1377,9 +1359,16 @@ export class AreaComponent {
       untracked(() => {
         this.ascentsPage.set(0);
         this.accumulatedAscents.set([]);
+        this.cragsVisibleLimit.set(this.cragsPageSize);
+        this.areaToposVisibleLimit.set(this.areaToposPageSize);
         const currentTab = this.segmentedTabs()[this.activeTabIndex()] ?? 0;
         this.loadedTabs.set(new Set([currentTab]));
       });
+    });
+
+    effect(() => {
+      this.filteredCrags();
+      untracked(() => this.cragsVisibleLimit.set(this.cragsPageSize));
     });
 
     effect(() => {

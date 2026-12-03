@@ -20,22 +20,26 @@ import { ORDERED_GRADE_VALUES } from '../../models';
 
 import { clamp } from '../../utils';
 
-export interface IndoorTopoFilterDialogData {
+export interface TopoFilterDialogData {
+  mode: 'indoor' | 'outdoor';
   gradeRange: [number, number];
-  movesRange: [number, number];
-  maxPossibleMoves: number;
+  movesRange?: [number, number];
+  maxPossibleMoves?: number;
+  heightRange?: [number, number];
+  maxPossibleHeight?: number;
   showClimbed: boolean;
 }
 
-export interface IndoorTopoFilterDialogResult {
+export interface TopoFilterDialogResult {
   gradeRange: [number, number];
   movesRange?: [number, number];
+  heightRange?: [number, number];
   showClimbed: boolean;
   cleared?: boolean;
 }
 
 @Component({
-  selector: 'app-indoor-topo-filter-dialog',
+  selector: 'app-topo-filter-dialog',
   imports: [
     ReactiveFormsModule,
     TranslatePipe,
@@ -62,7 +66,7 @@ export interface IndoorTopoFilterDialogResult {
               </span>
             </div>
             <tui-range
-              id="indoor-grade-range"
+              id="topo-grade-range"
               [style.--tui-thumb-size.rem]="0.75"
               [min]="minGradeIndex"
               [max]="maxGradeIndex"
@@ -89,38 +93,73 @@ export interface IndoorTopoFilterDialogResult {
             </div>
           </section>
 
-          <!-- Moves Range -->
-          @if (hasMovesData) {
-            <section
-              class="flex flex-col gap-2 pt-4 border-t border-(--tui-border-normal)"
-            >
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-semibold text-sm">{{
-                  'moves' | translate
-                }}</span>
-                <span
-                  class="text-xs font-semibold px-2 py-0.5 rounded-full bg-(--tui-background-neutral-1) tabular-nums"
-                >
-                  {{ selectedMinMoves() }} - {{ selectedMaxMoves() }}
-                </span>
-              </div>
-              <tui-range
-                id="indoor-moves-range"
-                [style.--tui-thumb-size.rem]="0.75"
-                [min]="0"
-                [max]="maxPossibleMoves"
-                [step]="1"
-                [segments]="movesSegments"
-                [attr.aria-label]="'moves' | translate"
-                formControlName="movesRange"
-              />
-              <div
-                class="flex justify-between text-xs opacity-50 px-0.5 tabular-nums"
+          <!-- Moves Range (indoor) / Height Range (outdoor) -->
+          @if (isIndoor) {
+            @if (hasMovesData) {
+              <section
+                class="flex flex-col gap-2 pt-4 border-t border-(--tui-border-normal)"
               >
-                <span>0</span>
-                <span>{{ maxPossibleMoves }}</span>
-              </div>
-            </section>
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-semibold text-sm">{{
+                    'moves' | translate
+                  }}</span>
+                  <span
+                    class="text-xs font-semibold px-2 py-0.5 rounded-full bg-(--tui-background-neutral-1) tabular-nums"
+                  >
+                    {{ selectedMinMoves() }} - {{ selectedMaxMoves() }}
+                  </span>
+                </div>
+                <tui-range
+                  id="topo-moves-range"
+                  [style.--tui-thumb-size.rem]="0.75"
+                  [min]="0"
+                  [max]="maxPossibleMoves"
+                  [step]="1"
+                  [segments]="movesSegments"
+                  [attr.aria-label]="'moves' | translate"
+                  formControlName="movesRange"
+                />
+                <div
+                  class="flex justify-between text-xs opacity-50 px-0.5 tabular-nums"
+                >
+                  <span>0</span>
+                  <span>{{ maxPossibleMoves }}</span>
+                </div>
+              </section>
+            }
+          } @else {
+            @if (hasHeightData) {
+              <section
+                class="flex flex-col gap-2 pt-4 border-t border-(--tui-border-normal)"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-semibold text-sm">{{
+                    'height' | translate
+                  }}</span>
+                  <span
+                    class="text-xs font-semibold px-2 py-0.5 rounded-full bg-(--tui-background-neutral-1) tabular-nums"
+                  >
+                    {{ selectedMinHeight() }}m - {{ selectedMaxHeight() }}m
+                  </span>
+                </div>
+                <tui-range
+                  id="topo-height-range"
+                  [style.--tui-thumb-size.rem]="0.75"
+                  [min]="0"
+                  [max]="maxPossibleHeight"
+                  [step]="1"
+                  [segments]="heightSegments"
+                  [attr.aria-label]="'height' | translate"
+                  formControlName="heightRange"
+                />
+                <div
+                  class="flex justify-between text-xs opacity-50 px-0.5 tabular-nums"
+                >
+                  <span>0m</span>
+                  <span>{{ maxPossibleHeight }}m</span>
+                </div>
+              </section>
+            }
           }
 
           <!-- Show Climbed -->
@@ -160,25 +199,38 @@ export interface IndoorTopoFilterDialogResult {
   `,
   host: { '(submit.prevent)': 'apply()' },
 })
-export class IndoorTopoFilterDialogComponent {
+export class TopoFilterDialogComponent {
   protected readonly context =
     injectContext<
-      TuiDialogContext<IndoorTopoFilterDialogResult, IndoorTopoFilterDialogData>
+      TuiDialogContext<TopoFilterDialogResult, TopoFilterDialogData>
     >();
+
+  protected readonly isIndoor =
+    (this.context.data?.mode ?? 'indoor') === 'indoor';
 
   protected readonly minGradeIndex = 0;
   protected readonly maxGradeIndex = ORDERED_GRADE_VALUES.length - 2;
   protected readonly gradeSegments = 8;
 
   protected readonly hasMovesData =
-    (this.context.data?.maxPossibleMoves ?? 0) > 0;
+    this.isIndoor && (this.context.data?.maxPossibleMoves ?? 0) > 0;
   protected readonly maxPossibleMoves = Math.max(
     this.context.data?.maxPossibleMoves ?? 0,
     1,
   );
-
   protected readonly movesSegments = Math.min(
     Math.max(this.maxPossibleMoves, 1),
+    10,
+  );
+
+  protected readonly hasHeightData =
+    !this.isIndoor && (this.context.data?.maxPossibleHeight ?? 0) > 0;
+  protected readonly maxPossibleHeight = Math.max(
+    this.context.data?.maxPossibleHeight ?? 0,
+    1,
+  );
+  protected readonly heightSegments = Math.min(
+    Math.max(this.maxPossibleHeight, 1),
     10,
   );
 
@@ -207,8 +259,16 @@ export class IndoorTopoFilterDialogComponent {
       { nonNullable: true },
     ),
     movesRange: new FormControl<[number, number]>(
-      this.sanitizeMovesRange(
+      this.sanitizeRange(
         this.context.data?.movesRange ?? [0, this.maxPossibleMoves],
+        this.maxPossibleMoves,
+      ),
+      { nonNullable: true },
+    ),
+    heightRange: new FormControl<[number, number]>(
+      this.sanitizeRange(
+        this.context.data?.heightRange ?? [0, this.maxPossibleHeight],
+        this.maxPossibleHeight,
       ),
       { nonNullable: true },
     ),
@@ -231,9 +291,27 @@ export class IndoorTopoFilterDialogComponent {
   protected readonly movesRangeSignal: Signal<[number, number]> = toSignal(
     this.form.controls.movesRange.valueChanges.pipe(
       startWith(this.form.controls.movesRange.value),
-      map((v) => this.sanitizeMovesRange(v ?? [0, this.maxPossibleMoves])),
+      map((v) =>
+        this.sanitizeRange(
+          v ?? [0, this.maxPossibleMoves],
+          this.maxPossibleMoves,
+        ),
+      ),
     ),
     { initialValue: this.form.controls.movesRange.value },
+  );
+
+  protected readonly heightRangeSignal: Signal<[number, number]> = toSignal(
+    this.form.controls.heightRange.valueChanges.pipe(
+      startWith(this.form.controls.heightRange.value),
+      map((v) =>
+        this.sanitizeRange(
+          v ?? [0, this.maxPossibleHeight],
+          this.maxPossibleHeight,
+        ),
+      ),
+    ),
+    { initialValue: this.form.controls.heightRange.value },
   );
 
   protected readonly selectedMinGradeLabel: Signal<string> = computed(() => {
@@ -254,6 +332,14 @@ export class IndoorTopoFilterDialogComponent {
     () => this.movesRangeSignal()[1],
   );
 
+  protected readonly selectedMinHeight: Signal<number> = computed(
+    () => this.heightRangeSignal()[0],
+  );
+
+  protected readonly selectedMaxHeight: Signal<number> = computed(
+    () => this.heightRangeSignal()[1],
+  );
+
   protected onGradeTickClick(targetIdx: number): void {
     const current = (this.form.controls.gradeRange.value ?? [
       this.minGradeIndex,
@@ -270,11 +356,13 @@ export class IndoorTopoFilterDialogComponent {
     this.form.reset({
       gradeRange: [this.minGradeIndex, this.maxGradeIndex],
       movesRange: [0, this.maxPossibleMoves],
+      heightRange: [0, this.maxPossibleHeight],
       showClimbed: true,
     });
     this.context.completeWith({
       gradeRange: [this.minGradeIndex, this.maxGradeIndex],
-      movesRange: [0, 100],
+      movesRange: this.isIndoor ? [0, 100] : undefined,
+      heightRange: !this.isIndoor ? [0, 1000] : undefined,
       showClimbed: true,
       cleared: true,
     });
@@ -284,7 +372,16 @@ export class IndoorTopoFilterDialogComponent {
     this.context.completeWith({
       gradeRange: this.sanitizeGradeRange(this.form.controls.gradeRange.value),
       movesRange: this.hasMovesData
-        ? this.sanitizeMovesRange(this.form.controls.movesRange.value)
+        ? this.sanitizeRange(
+            this.form.controls.movesRange.value,
+            this.maxPossibleMoves,
+          )
+        : undefined,
+      heightRange: this.hasHeightData
+        ? this.sanitizeRange(
+            this.form.controls.heightRange.value,
+            this.maxPossibleHeight,
+          )
         : undefined,
       showClimbed: this.form.controls.showClimbed.value,
     });
@@ -296,9 +393,12 @@ export class IndoorTopoFilterDialogComponent {
     return [Math.min(lo, hi), Math.max(lo, hi)];
   }
 
-  private sanitizeMovesRange([a, b]: [number, number]): [number, number] {
-    const lo = clamp(Math.round(a), 0, this.maxPossibleMoves);
-    const hi = clamp(Math.round(b), 0, this.maxPossibleMoves);
+  private sanitizeRange(
+    [a, b]: [number, number],
+    max: number,
+  ): [number, number] {
+    const lo = clamp(Math.round(a), 0, max);
+    const hi = clamp(Math.round(b), 0, max);
     return [Math.min(lo, hi), Math.max(lo, hi)];
   }
 }

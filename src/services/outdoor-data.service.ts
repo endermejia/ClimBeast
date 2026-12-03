@@ -164,9 +164,9 @@ export class OutdoorDataService {
     fetcher: async (areaSlug) => {
       if (!areaSlug) return [];
       const client = await this.supabase.getClient();
-      const { data, error } = await client
-        .rpc('get_crags_list')
-        .eq('area_slug', areaSlug);
+      const { data, error } = await client.rpc('get_crags_list_by_area', {
+        p_area_slug: areaSlug,
+      });
 
       if (error) {
         throw error;

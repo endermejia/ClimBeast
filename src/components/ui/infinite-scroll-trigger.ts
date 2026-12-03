@@ -19,11 +19,15 @@ export class InfiniteScrollTriggerComponent
   private observer?: IntersectionObserver;
 
   ngAfterViewInit() {
-    this.observer = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting) {
-        this.intersect.emit();
-      }
-    });
+    if (typeof IntersectionObserver === 'undefined') return;
+    this.observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          this.intersect.emit();
+        }
+      },
+      { rootMargin: '300px' },
+    );
     this.observer.observe(this.el.nativeElement);
   }
 

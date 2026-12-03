@@ -200,16 +200,10 @@ const PAGE_SIZE = 20;
                       </div>
                     }
                   </div>
-                  @defer (on viewport; hydrate on viewport) {
-                    <app-chart-routes-by-grade
-                      class="ml-auto"
-                      [grades]="c.grades"
-                    />
-                  } @placeholder {
-                    <div class="h-20 items-center justify-center">
-                      <tui-loader size="s" />
-                    </div>
-                  }
+                  <app-chart-routes-by-grade
+                    class="ml-auto"
+                    [grades]="c.grades"
+                  />
                 </div>
 
                 @if (areaWarning(); as areaWarn) {
@@ -453,25 +447,13 @@ export class CragComponent {
     fetcher: async (cragId) => {
       if (!cragId || !this.isBrowser) return 0;
       await this.supabase.whenReady();
-      const { data: routes, error: routesError } = await this.supabase.client
-        .from('routes')
-        .select('id')
-        .eq('crag_id', cragId);
-      if (routesError) {
-        console.error(
-          '[CragComponent] Error fetching routes for ascents count:',
-          routesError,
-        );
-        throw routesError;
-      }
-      if (!routes?.length) return 0;
       const { count, error: countError } = await this.supabase.client
         .from('route_ascents')
-        .select('*', { count: 'exact', head: true })
-        .in(
-          'route_id',
-          routes.map((r) => r.id),
-        );
+        .select('id, route:routes!inner(crag_id)', {
+          count: 'exact',
+          head: true,
+        })
+        .eq('route.crag_id', cragId);
       if (countError) {
         console.error(
           '[CragComponent] Error fetching ascents count:',

@@ -1,4 +1,4 @@
-import { DecimalPipe, NgTemplateOutlet } from '@angular/common';
+import { DecimalPipe, NgTemplateOutlet, SlicePipe } from '@angular/common';
 import {
   ChangeDetectorRef,
   Component,
@@ -69,6 +69,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
 import { ButtonAscentTypeComponent } from '../ascent/button-ascent-type';
 import { GradeComponent } from '../ui/avatar-grade';
 import { EmptyStateComponent } from '../ui/empty-state';
+import { InfiniteScrollTriggerComponent } from '../ui/infinite-scroll-trigger';
 import { TopoChipComponent } from '../ui/topo-chip';
 import { RouteAscentActionMenuComponent } from './route-ascent-action-menu';
 import {
@@ -92,9 +93,11 @@ import {
     EmptyStateComponent,
     FormsModule,
     GradeComponent,
+    InfiniteScrollTriggerComponent,
     NgTemplateOutlet,
     RouteAscentActionMenuComponent,
     RouterLink,
+    SlicePipe,
     TopoChipComponent,
     TranslatePipe,
     TuiBadge,
@@ -218,7 +221,10 @@ import {
             @let toposByRow = availableToposByRowKey();
             @let selectedToposMap = selectedToposByRowKey();
             <tbody tuiTbody>
-              @for (item of sortedData; track item.key) {
+              @for (
+                item of sortedData | slice: 0 : visibleLimit();
+                track item.key
+              ) {
                 @let canEditRoute = item.canEdit;
                 @let isRowSelected = isEditing() && sel?.rowKey === item.key;
                 @let rowBg =
@@ -898,6 +904,21 @@ import {
               }
             </tbody>
           </table>
+          @if (sortedData.length > visibleLimit()) {
+            <app-infinite-scroll-trigger (intersect)="loadMoreRows()" />
+            <div class="flex justify-center py-4">
+              <button
+                tuiButton
+                appearance="flat"
+                size="m"
+                type="button"
+                (click.zoneless)="loadMoreRows()"
+              >
+                {{ 'loadMore' | translate }} ({{ visibleLimit() }} /
+                {{ sortedData.length }})
+              </button>
+            </div>
+          }
         </div>
       } @else {
         <app-empty-state icon="@tui.list" />
@@ -1423,6 +1444,12 @@ export class RoutesTableComponent {
 
   protected readonly openDropdownId = signal<string | null>(null);
   protected readonly openActionId = signal<string | null>(null);
+  private readonly visibleRowsStep = 40;
+  protected readonly visibleLimit = signal(40);
+
+  protected loadMoreRows(): void {
+    this.visibleLimit.update((v) => v + this.visibleRowsStep);
+  }
 
   protected readonly visibleColumns = computed(() => {
     const cols = this.columns();
@@ -1477,6 +1504,13 @@ export class RoutesTableComponent {
     effect(() => {
       this.currentDirection = this.direction();
       this.currentSorter = this.sorters[this.activeCol()];
+    });
+
+    effect(() => {
+      this.data();
+      if (!this.isEditing()) {
+        this.visibleLimit.set(this.visibleRowsStep);
+      }
     });
 
     effect(() => {

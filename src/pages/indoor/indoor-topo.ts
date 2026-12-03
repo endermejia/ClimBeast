@@ -25,10 +25,10 @@ import { LayoutService } from '../../services/layout.service';
 import { TopoImageCacheService } from '../../services/topo-image-cache.service';
 
 import {
-  IndoorTopoFilterDialogComponent,
-  type IndoorTopoFilterDialogData,
-  type IndoorTopoFilterDialogResult,
-} from '../../components/dialogs/indoor-topo-filter-dialog';
+  TopoFilterDialogComponent,
+  type TopoFilterDialogData,
+  type TopoFilterDialogResult,
+} from '../../components/dialogs/topo-filter-dialog';
 import { TopoRoutesTableComponent } from '../../components/topo/topo-routes-table';
 import { TopoViewerComponent } from '../../components/topo/topo-viewer';
 import type { TopoRouteRow } from '../../components/topo/topo.types';
@@ -38,14 +38,7 @@ import {
   SectionHeaderComponent,
 } from '../../components/ui/section-header';
 
-import {
-  GRADE_NUMBER_TO_LABEL,
-  type IndoorTopoDto,
-  ORDERED_GRADE_VALUES,
-  PROJECT_GRADE_LABEL,
-  type TopoDetail,
-  type VERTICAL_LIFE_GRADES,
-} from '../../models';
+import { type IndoorTopoDto, type TopoDetail } from '../../models';
 
 import { TOPO_ROUTE_SORTERS } from '../../pipes';
 import { calculateRouteMoves, clamp } from '../../utils';
@@ -115,9 +108,11 @@ import { TopoPageBase } from '../area/topo-page-base';
           <div
             class="grid grid-cols-1 grid-rows-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-cols-3 lg:grid-rows-1 w-full flex-1 min-h-0 gap-0 lg:gap-4 overflow-hidden"
           >
-            <div class="relative w-full h-full lg:col-span-2 min-h-0">
+            <div
+              class="relative w-full h-full lg:col-span-2 min-w-0 min-h-0 overflow-hidden"
+            >
               <app-topo-viewer
-                class="relative block w-full h-full"
+                class="relative block w-full h-full min-w-0"
                 [topoImage]="topoImageResource.value()"
                 [topoName]="t.name"
                 [renderedRoutes]="filteredRenderedTopoRoutes()"
@@ -261,9 +256,6 @@ export class IndoorTopoComponent extends TopoPageBase {
     TOPO_ROUTE_SORTERS['moves'],
   );
 
-  protected readonly minGradeIndex = 0;
-  protected readonly maxGradeIndex = ORDERED_GRADE_VALUES.length - 2;
-
   protected readonly maxPossibleMoves = computed(() => {
     const routes = this.topo()?.topo_routes ?? [];
     let max = 0;
@@ -314,7 +306,8 @@ export class IndoorTopoComponent extends TopoPageBase {
 
   protected openFilters(): void {
     if (!this.isBrowser) return;
-    const data: IndoorTopoFilterDialogData = {
+    const data: TopoFilterDialogData = {
+      mode: 'indoor',
       gradeRange: this.currentGradeRange(),
       movesRange: this.currentMovesRange(),
       maxPossibleMoves: this.maxPossibleMoves(),
@@ -322,8 +315,8 @@ export class IndoorTopoComponent extends TopoPageBase {
     };
 
     void firstValueFrom(
-      this.dialogs.open<IndoorTopoFilterDialogResult>(
-        new PolymorpheusComponent(IndoorTopoFilterDialogComponent),
+      this.dialogs.open<TopoFilterDialogResult>(
+        new PolymorpheusComponent(TopoFilterDialogComponent),
         {
           label: this.translate.instant('filters'),
           size: 's',
@@ -369,34 +362,6 @@ export class IndoorTopoComponent extends TopoPageBase {
     );
   });
 
-  private matchesIndoorFilters(
-    climbed: boolean,
-    moves: number,
-    gradeNum: number | null | undefined,
-    gr: [number, number],
-    mr: [number, number],
-    maxMoves: number,
-    showClimbed: boolean,
-  ): boolean {
-    if (!showClimbed && climbed) {
-      return false;
-    }
-    if (mr && (mr[0] > 0 || mr[1] < maxMoves)) {
-      if (moves < mr[0] || moves > mr[1]) return false;
-    }
-    if (gr && (gr[0] > 0 || gr[1] < this.maxGradeIndex)) {
-      const gradeLabel =
-        GRADE_NUMBER_TO_LABEL[gradeNum as VERTICAL_LIFE_GRADES];
-      if (gradeLabel && gradeLabel !== PROJECT_GRADE_LABEL) {
-        const idx = ORDERED_GRADE_VALUES.indexOf(gradeLabel);
-        if (idx !== -1 && (idx < gr[0] || idx > gr[1])) {
-          return false;
-        }
-      }
-    }
-    return true;
-  }
-
   protected readonly filteredTableData = computed(() => {
     const data = this.tableData();
     const gr = this.currentGradeRange();
@@ -405,7 +370,7 @@ export class IndoorTopoComponent extends TopoPageBase {
     const showClimbed = this.showClimbed();
 
     return data.filter((item) =>
-      this.matchesIndoorFilters(
+      this.matchesTopoFilters(
         item.climbed,
         item.moves ?? 0,
         item._ref.route?.grade,
@@ -436,7 +401,7 @@ export class IndoorTopoComponent extends TopoPageBase {
     const showClimbed = this.showClimbed();
 
     return all.filter((tr) =>
-      this.matchesIndoorFilters(
+      this.matchesTopoFilters(
         !!tr.route?.own_ascent && tr.route.own_ascent.type !== 'attempt',
         calculateRouteMoves(tr.path),
         tr.route?.grade,

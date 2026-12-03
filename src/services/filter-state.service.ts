@@ -110,6 +110,21 @@ export class FilterStateService {
   indoorTopoMovesRange: WritableSignal<[number, number]> = signal([0, 100]);
   indoorTopoShowClimbed: WritableSignal<boolean> = signal(true);
 
+  // ---- Outdoor Topo Filters ----
+  private readonly outdoorTopoGradeRangeKey =
+    STORAGE_KEYS.outdoorTopoGradeRange;
+  private readonly outdoorTopoHeightRangeKey =
+    STORAGE_KEYS.outdoorTopoHeightRange;
+  private readonly outdoorTopoShowClimbedKey =
+    STORAGE_KEYS.outdoorTopoShowClimbed;
+
+  outdoorTopoGradeRange: WritableSignal<[number, number]> = signal([
+    0,
+    ORDERED_GRADE_VALUES.length - 2,
+  ]);
+  outdoorTopoHeightRange: WritableSignal<[number, number]> = signal([0, 1000]);
+  outdoorTopoShowClimbed: WritableSignal<boolean> = signal(true);
+
   readonly isOwnProfile = signal<boolean>(true);
 
   constructor() {
@@ -272,6 +287,26 @@ export class FilterStateService {
         String(this.indoorTopoShowClimbed()),
       );
     });
+
+    // Outdoor topo persistence
+    effect(() => {
+      this.localStorage.setItem(
+        this.outdoorTopoGradeRangeKey,
+        JSON.stringify(this.outdoorTopoGradeRange()),
+      );
+    });
+    effect(() => {
+      this.localStorage.setItem(
+        this.outdoorTopoHeightRangeKey,
+        JSON.stringify(this.outdoorTopoHeightRange()),
+      );
+    });
+    effect(() => {
+      this.localStorage.setItem(
+        this.outdoorTopoShowClimbedKey,
+        String(this.outdoorTopoShowClimbed()),
+      );
+    });
   }
 
   private hydrate(): void {
@@ -426,6 +461,34 @@ export class FilterStateService {
         this.indoorTopoShowClimbed.set(rawIndoorTopoShowClimbed === 'true');
       }
 
+      // Outdoor topo
+      const rawOutdoorTopoGradeRange = this.localStorage.getItem(
+        this.outdoorTopoGradeRangeKey,
+      );
+      if (rawOutdoorTopoGradeRange) {
+        const parsed = JSON.parse(rawOutdoorTopoGradeRange);
+        if (Array.isArray(parsed) && parsed.length === 2) {
+          this.outdoorTopoGradeRange.set(parsed as [number, number]);
+        }
+      }
+
+      const rawOutdoorTopoHeightRange = this.localStorage.getItem(
+        this.outdoorTopoHeightRangeKey,
+      );
+      if (rawOutdoorTopoHeightRange) {
+        const parsed = JSON.parse(rawOutdoorTopoHeightRange);
+        if (Array.isArray(parsed) && parsed.length === 2) {
+          this.outdoorTopoHeightRange.set(parsed as [number, number]);
+        }
+      }
+
+      const rawOutdoorTopoShowClimbed = this.localStorage.getItem(
+        this.outdoorTopoShowClimbedKey,
+      );
+      if (rawOutdoorTopoShowClimbed !== null) {
+        this.outdoorTopoShowClimbed.set(rawOutdoorTopoShowClimbed === 'true');
+      }
+
       // Profile ascents
       this.hydrateProfileFilters();
     } catch {
@@ -548,5 +611,23 @@ export class FilterStateService {
     this.resetIndoorTopoGradeRange();
     this.resetIndoorTopoMovesRange();
     this.resetIndoorTopoShowClimbed();
+  }
+
+  resetOutdoorTopoGradeRange(): void {
+    this.outdoorTopoGradeRange.set([0, ORDERED_GRADE_VALUES.length - 2]);
+  }
+
+  resetOutdoorTopoHeightRange(): void {
+    this.outdoorTopoHeightRange.set([0, 1000]);
+  }
+
+  resetOutdoorTopoShowClimbed(): void {
+    this.outdoorTopoShowClimbed.set(true);
+  }
+
+  resetOutdoorTopoFilters(): void {
+    this.resetOutdoorTopoGradeRange();
+    this.resetOutdoorTopoHeightRange();
+    this.resetOutdoorTopoShowClimbed();
   }
 }

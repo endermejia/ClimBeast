@@ -32,11 +32,15 @@ import { ToposService } from '../../services/topos.service';
 
 import type { SectionHeaderAction } from '../../components/ui/section-header';
 
-import type {
-  TopoDetail,
-  TopoListItem,
-  TopoRouteRow,
-  TopoRouteWithRoute,
+import {
+  GRADE_NUMBER_TO_LABEL,
+  ORDERED_GRADE_VALUES,
+  PROJECT_GRADE_LABEL,
+  type TopoDetail,
+  type TopoListItem,
+  type TopoRouteRow,
+  type TopoRouteWithRoute,
+  type VERTICAL_LIFE_GRADES,
 } from '../../models';
 
 import {
@@ -252,7 +256,43 @@ export abstract class TopoPageBase {
   }
 
   protected onRouteParamSelected(_routeId: string | number): void {
-    // Hook for subclasses (e.g. indoor topo filter reset)
+    // Hook for subclasses (e.g. topo filter reset)
+  }
+
+  protected readonly minGradeIndex = 0;
+  protected readonly maxGradeIndex = ORDERED_GRADE_VALUES.length - 2;
+
+  protected matchesTopoFilters(
+    climbed: boolean,
+    metricValue: number,
+    gradeNum: number | null | undefined,
+    gradeRange: [number, number],
+    metricRange: [number, number],
+    maxMetricValue: number,
+    showClimbed: boolean,
+  ): boolean {
+    if (!showClimbed && climbed) {
+      return false;
+    }
+    if (
+      maxMetricValue > 0 &&
+      (metricRange[0] > 0 || metricRange[1] < maxMetricValue)
+    ) {
+      if (metricValue < metricRange[0] || metricValue > metricRange[1]) {
+        return false;
+      }
+    }
+    if (gradeRange[0] > 0 || gradeRange[1] < this.maxGradeIndex) {
+      const gradeLabel =
+        GRADE_NUMBER_TO_LABEL[gradeNum as VERTICAL_LIFE_GRADES];
+      if (gradeLabel && gradeLabel !== PROJECT_GRADE_LABEL) {
+        const idx = ORDERED_GRADE_VALUES.indexOf(gradeLabel);
+        if (idx !== -1 && (idx < gradeRange[0] || idx > gradeRange[1])) {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   protected onSortChange(sort: TuiTableSortChange<TopoRouteRow>): void {

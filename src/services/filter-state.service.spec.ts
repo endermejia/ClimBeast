@@ -112,6 +112,30 @@ describe('FilterStateService', () => {
     expect(service.indoorTopoShowClimbed()).toBe(true);
   });
 
+  it('should have default outdoor topo filters and reset them', () => {
+    expect(service.outdoorTopoGradeRange()).toEqual([
+      0,
+      ORDERED_GRADE_VALUES.length - 2,
+    ]);
+    expect(service.outdoorTopoHeightRange()).toEqual([0, 1000]);
+    expect(service.outdoorTopoShowClimbed()).toBe(true);
+
+    service.outdoorTopoGradeRange.set([4, 18]);
+    service.outdoorTopoHeightRange.set([10, 35]);
+    service.outdoorTopoShowClimbed.set(false);
+    expect(service.outdoorTopoGradeRange()).toEqual([4, 18]);
+    expect(service.outdoorTopoHeightRange()).toEqual([10, 35]);
+    expect(service.outdoorTopoShowClimbed()).toBe(false);
+
+    service.resetOutdoorTopoFilters();
+    expect(service.outdoorTopoGradeRange()).toEqual([
+      0,
+      ORDERED_GRADE_VALUES.length - 2,
+    ]);
+    expect(service.outdoorTopoHeightRange()).toEqual([0, 1000]);
+    expect(service.outdoorTopoShowClimbed()).toBe(true);
+  });
+
   it('should set grade range', () => {
     service.areaListGradeRange.set([10, 25]);
     expect(service.areaListGradeRange()).toEqual([10, 25]);

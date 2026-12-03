@@ -4426,6 +4426,29 @@ export type Database = {
           user_creator_id: string;
         }[];
       };
+      get_crags_list_by_area: {
+        Args: { p_area_slug: string };
+        Returns: {
+          area_id: number;
+          area_name: string;
+          area_slug: string;
+          climbing_kind: Database['public']['Enums']['climbing_kind'][];
+          created_at: string;
+          grades: Json;
+          id: number;
+          liked: boolean;
+          name: string;
+          routes_count: number;
+          shade_afternoon: boolean;
+          shade_all_day: boolean;
+          shade_morning: boolean;
+          slug: string;
+          sun_all_day: boolean;
+          topos: Json;
+          topos_count: number;
+          user_creator_id: string;
+        }[];
+      };
       get_indoor_center_permission: {
         Args: { p_center_id: string; p_permission_key: string };
         Returns: string;
@@ -4443,6 +4466,10 @@ export type Database = {
           name: string;
           slug: string;
         }[];
+      };
+      get_outdoor_routes: {
+        Args: { p_area_id?: number; p_crag_id?: number };
+        Returns: Json;
       };
       get_user_statistics: {
         Args: { p_user_id: string };

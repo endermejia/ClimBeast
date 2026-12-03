@@ -1,20 +1,33 @@
 import { Component, computed, inject, resource } from '@angular/core';
 
 import {
+  TuiAppearance,
   TuiButton,
   TuiDataList,
   TuiHint,
   TuiIcon,
   TuiLoader,
 } from '@taiga-ui/core';
-import { TuiBadge } from '@taiga-ui/kit';
+import {
+  TuiBadge,
+  TuiBadgedContent,
+  TuiBadgeNotification,
+} from '@taiga-ui/kit';
+import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
 
 import { AuthStateService } from '../../services/auth-state.service';
+import { FilterStateService } from '../../services/filter-state.service';
 import { LayoutService } from '../../services/layout.service';
 import { TopoImageCacheService } from '../../services/topo-image-cache.service';
 
+import {
+  TopoFilterDialogComponent,
+  type TopoFilterDialogData,
+  type TopoFilterDialogResult,
+} from '../../components/dialogs/topo-filter-dialog';
 import { PaywallComponent } from '../../components/paywall/paywall';
 import { TopoRoutesTableComponent } from '../../components/topo/topo-routes-table';
 import { TopoViewerComponent } from '../../components/topo/topo-viewer';
@@ -28,6 +41,7 @@ import {
 import type { TopoDetail, TopoRouteWithRoute } from '../../models';
 
 import { ShadeInfoPipe } from '../../pipes';
+import { clamp } from '../../utils';
 
 import { TopoPageBase } from './topo-page-base';
 
@@ -41,7 +55,10 @@ import { TopoPageBase } from './topo-page-base';
     TopoViewerComponent,
     TopoRoutesTableComponent,
     TranslatePipe,
+    TuiAppearance,
     TuiBadge,
+    TuiBadgedContent,
+    TuiBadgeNotification,
     TuiButton,
     TuiDataList,
     TuiHint,
@@ -162,18 +179,44 @@ import { TopoPageBase } from './topo-page-base';
             <div
               class="grid grid-cols-1 grid-rows-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-cols-3 lg:grid-rows-1 w-full flex-1 min-h-0 gap-0 lg:gap-4 overflow-hidden"
             >
-              <app-topo-viewer
-                class="relative w-full h-full lg:col-span-2"
-                [topoImage]="topoImageResource.value()"
-                [topoName]="t.name"
-                [renderedRoutes]="renderedTopoRoutes()"
-                [hasAccess]="hasAccess"
-                [selectedRouteId]="selectedRouteId()"
-                [hoveredRouteId]="hoveredRouteId()"
-                (selectedRouteIdChange)="selectedRouteId.set($event)"
-                (hoveredRouteIdChange)="hoveredRouteId.set($event)"
-                (imageRatioChange)="imageRatio.set($event)"
-              />
+              <div
+                class="relative w-full h-full lg:col-span-2 min-w-0 min-h-0 overflow-hidden"
+              >
+                <app-topo-viewer
+                  class="relative block w-full h-full min-w-0"
+                  [topoImage]="topoImageResource.value()"
+                  [topoName]="t.name"
+                  [renderedRoutes]="filteredRenderedTopoRoutes()"
+                  [hasAccess]="hasAccess"
+                  [selectedRouteId]="selectedRouteId()"
+                  [hoveredRouteId]="hoveredRouteId()"
+                  (selectedRouteIdChange)="selectedRouteId.set($event)"
+                  (hoveredRouteIdChange)="hoveredRouteId.set($event)"
+                  (imageRatioChange)="imageRatio.set($event)"
+                />
+                <div class="absolute right-4 top-4 z-10 pointer-events-none">
+                  <tui-badged-content>
+                    @if (hasActiveFilters()) {
+                      <tui-badge-notification
+                        tuiAppearance="accent"
+                        size="s"
+                        tuiSlot="top"
+                      />
+                    }
+                    <button
+                      tuiIconButton
+                      type="button"
+                      size="s"
+                      appearance="primary-grayscale"
+                      iconStart="@tui.sliders-horizontal"
+                      class="pointer-events-auto"
+                      (click.zoneless)="openFilters()"
+                    >
+                      {{ 'filters' | translate }}
+                    </button>
+                  </tui-badged-content>
+                </div>
+              </div>
 
               <app-topo-routes-table
                 class="w-full h-full min-w-0 min-h-0 overflow-hidden"
@@ -213,10 +256,22 @@ import { TopoPageBase } from './topo-page-base';
 })
 export class OutdoorTopoComponent extends TopoPageBase {
   protected readonly authState = inject(AuthStateService);
+  protected readonly filterState = inject(FilterStateService);
   protected readonly layoutService = inject(LayoutService);
   protected readonly topoImageCache = inject(TopoImageCacheService);
 
   override isIndoor = computed(() => false);
+
+  protected override onRouteParamSelected(routeId: string | number): void {
+    const isVisible = this.filteredTableData().some(
+      (row) =>
+        row._ref.route_id === routeId ||
+        String(row._ref.route_id) === String(routeId),
+    );
+    if (!isVisible && this.hasActiveFilters()) {
+      this.filterState.resetOutdoorTopoFilters();
+    }
+  }
 
   protected readonly areaId = computed(
     () => this.topo()?.crag?.area?.id ?? null,
@@ -296,6 +351,104 @@ export class OutdoorTopoComponent extends TopoPageBase {
       : ['index', 'grade', 'name', 'height', 'actions'];
   });
 
+  protected readonly maxPossibleHeight = computed(() => {
+    const routes = this.topo()?.topo_routes ?? [];
+    let max = 0;
+    for (const tr of routes) {
+      const h = tr.route?.height ?? 0;
+      if (h > max) max = h;
+    }
+    return max;
+  });
+
+  protected readonly hasHeightData = computed(
+    () => this.maxPossibleHeight() > 0,
+  );
+
+  protected readonly currentGradeRange = computed<[number, number]>(() => {
+    const stored = this.filterState.outdoorTopoGradeRange();
+    const lo = clamp(stored[0], 0, this.maxGradeIndex);
+    const hi = clamp(stored[1], 0, this.maxGradeIndex);
+    return [Math.min(lo, hi), Math.max(lo, hi)];
+  });
+
+  protected readonly currentHeightRange = computed<[number, number]>(() => {
+    const stored = this.filterState.outdoorTopoHeightRange();
+    const maxHeight = this.maxPossibleHeight();
+    const lo = clamp(stored[0], 0, maxHeight);
+    const hi = stored[1] >= 1000 ? maxHeight : clamp(stored[1], 0, maxHeight);
+    return [Math.min(lo, hi), Math.max(lo, hi)];
+  });
+
+  protected readonly showClimbed = this.filterState.outdoorTopoShowClimbed;
+
+  protected readonly hasActiveGradeFilter = computed(() => {
+    const gr = this.currentGradeRange();
+    return gr[0] > 0 || gr[1] < this.maxGradeIndex;
+  });
+
+  protected readonly hasActiveHeightFilter = computed(() => {
+    const hr = this.currentHeightRange();
+    const maxHeight = this.maxPossibleHeight();
+    return hr[0] > 0 || hr[1] < maxHeight;
+  });
+
+  protected readonly hasActiveFilters = computed(
+    () =>
+      this.hasActiveGradeFilter() ||
+      (this.hasHeightData() && this.hasActiveHeightFilter()) ||
+      !this.showClimbed(),
+  );
+
+  protected openFilters(): void {
+    if (!this.isBrowser) return;
+    const data: TopoFilterDialogData = {
+      mode: 'outdoor',
+      gradeRange: this.currentGradeRange(),
+      heightRange: this.currentHeightRange(),
+      maxPossibleHeight: this.maxPossibleHeight(),
+      showClimbed: this.showClimbed(),
+    };
+
+    void firstValueFrom(
+      this.dialogs.open<TopoFilterDialogResult>(
+        new PolymorpheusComponent(TopoFilterDialogComponent),
+        {
+          label: this.translate.instant('filters'),
+          size: 's',
+          data,
+          dismissible: false,
+        },
+      ),
+      { defaultValue: null },
+    ).then((result) => {
+      if (!result) return;
+      if (result.cleared) {
+        this.filterState.resetOutdoorTopoFilters();
+        return;
+      }
+
+      const [gLo, gHi] = result.gradeRange;
+      this.filterState.outdoorTopoGradeRange.set([
+        clamp(Math.round(gLo), 0, this.maxGradeIndex),
+        clamp(Math.round(gHi), 0, this.maxGradeIndex),
+      ]);
+
+      if (result.heightRange && this.hasHeightData()) {
+        const maxHeight = this.maxPossibleHeight();
+        const lo = clamp(Math.round(result.heightRange[0]), 0, maxHeight);
+        const hi = clamp(Math.round(result.heightRange[1]), 0, maxHeight);
+        const savedHi = hi >= maxHeight ? 1000 : hi;
+        this.filterState.outdoorTopoHeightRange.set([
+          Math.min(lo, hi),
+          savedHi,
+        ]);
+      }
+
+      this.filterState.outdoorTopoShowClimbed.set(result.showClimbed);
+    });
+  }
+
   protected readonly tableData = computed<TopoRouteRow[]>(() => {
     const topo = this.topo();
     if (!topo) return [];
@@ -309,8 +462,28 @@ export class OutdoorTopoComponent extends TopoPageBase {
     );
   });
 
-  protected readonly sortedTableData = computed(() => {
+  protected readonly filteredTableData = computed(() => {
     const data = this.tableData();
+    const gr = this.currentGradeRange();
+    const hr = this.currentHeightRange();
+    const maxHeight = this.maxPossibleHeight();
+    const showClimbed = this.showClimbed();
+
+    return data.filter((item) =>
+      this.matchesTopoFilters(
+        item.climbed,
+        item.height ?? 0,
+        item._ref.route?.grade,
+        gr,
+        hr,
+        maxHeight,
+        showClimbed,
+      ),
+    );
+  });
+
+  protected readonly sortedTableData = computed(() => {
+    const data = this.filteredTableData();
     const sorter = this.sorter();
     const direction = this.direction();
     if (!sorter) return data;
@@ -318,6 +491,26 @@ export class OutdoorTopoComponent extends TopoPageBase {
       const result = sorter(a, b);
       return direction === 1 ? -result : result;
     });
+  });
+
+  protected readonly filteredRenderedTopoRoutes = computed(() => {
+    const all = this.renderedTopoRoutes();
+    const gr = this.currentGradeRange();
+    const hr = this.currentHeightRange();
+    const maxHeight = this.maxPossibleHeight();
+    const showClimbed = this.showClimbed();
+
+    return all.filter((tr) =>
+      this.matchesTopoFilters(
+        !!tr.route?.own_ascent && tr.route.own_ascent.type !== 'attempt',
+        tr.route?.height ?? 0,
+        tr.route?.grade,
+        gr,
+        hr,
+        maxHeight,
+        showClimbed,
+      ),
+    );
   });
 
   protected async openDrawTopo(topo: TopoDetail): Promise<void> {

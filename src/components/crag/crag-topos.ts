@@ -1,4 +1,11 @@
-import { Component, computed, inject, input } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import { TuiIcon } from '@taiga-ui/core';
@@ -14,11 +21,15 @@ import { CragDetail } from '../../models';
 import { TopoCardComponent } from '../topo/topo-card';
 import { ToposOfflineBarComponent } from '../topo/topos-offline-bar';
 import { EmptyStateComponent } from '../ui/empty-state';
+import { InfiniteScrollTriggerComponent } from '../ui/infinite-scroll-trigger';
+
+const TOPOS_PAGE_SIZE = 12;
 
 @Component({
   selector: 'app-crag-topos',
   imports: [
     EmptyStateComponent,
+    InfiniteScrollTriggerComponent,
     TopoCardComponent,
     ToposOfflineBarComponent,
     TranslatePipe,
@@ -40,7 +51,7 @@ import { EmptyStateComponent } from '../ui/empty-state';
             [scopeKey]="'crag:' + areaSlug() + ':' + cragSlug()"
           />
         }
-        @for (t of topos(); track t.id) {
+        @for (t of visibleTopos(); track t.id) {
           <app-topo-card
             [topo]="t"
             (selected)="
@@ -58,6 +69,11 @@ import { EmptyStateComponent } from '../ui/empty-state';
         } @empty {
           <div class="col-span-full">
             <app-empty-state icon="@tui.image" />
+          </div>
+        }
+        @if (hasMoreTopos()) {
+          <div class="col-span-full flex justify-center">
+            <app-infinite-scroll-trigger (intersect)="showMoreTopos()" />
           </div>
         }
       } @else {
@@ -98,6 +114,25 @@ export class CragToposComponent {
     if (!c) return [];
     return c.topos;
   });
+
+  private readonly visibleLimit = signal(TOPOS_PAGE_SIZE);
+  protected readonly visibleTopos = computed(() =>
+    this.topos().slice(0, this.visibleLimit()),
+  );
+  protected readonly hasMoreTopos = computed(
+    () => this.topos().length > this.visibleLimit(),
+  );
+
+  constructor() {
+    effect(() => {
+      this.cragSlug();
+      this.visibleLimit.set(TOPOS_PAGE_SIZE);
+    });
+  }
+
+  protected showMoreTopos(): void {
+    this.visibleLimit.update((v) => v + TOPOS_PAGE_SIZE);
+  }
 
   protected openDonationDialog(): void {
     const c = this.crag();

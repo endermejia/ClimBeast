@@ -57,11 +57,11 @@ import { IS_BROWSER } from '../../app/is-browser';
   ],
   template: `
     @let c = chart();
-    @if (isBrowser && c.total > 0) {
+    @if (isBrowser) {
       <div class="relative inline-flex items-center justify-center">
         <tui-ring-chart
           [tuiSkeleton]="tuiSkeleton()"
-          [value]="c.values"
+          [value]="c.total > 0 ? c.values : []"
           [activeItemIndex]="activeItemIndex()"
           (activeItemIndexChange)="onActiveItemIndexChange($event)"
         />

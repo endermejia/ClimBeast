@@ -3,7 +3,7 @@ import { inject, Injectable, Signal } from '@angular/core';
 import { RouteWithExtras } from '../models';
 
 import { CACHE_KEYS } from '../constants';
-import { createCachedResource, mapRouteToExtras, RawRouteData } from '../utils';
+import { createCachedResource } from '../utils';
 
 import { IS_BROWSER } from '../app/is-browser';
 
@@ -56,52 +56,26 @@ export class CragRoutesDataService {
     fetcher: async ({ cragId, filterTopos }) => {
       if (!cragId) return [];
       await this.supabase.whenReady();
-      const userId = this.supabase.authUser()?.id;
-      let query = this.supabase.client
-        .from('routes')
-        .select(
-          `
-          *,
-          liked:route_likes(id),
-          project:route_projects(id),
-          ascents:route_ascents(rate, type),
-          own_ascent:route_ascents(*),
-          topo_routes(path, topo:topos(id, name, slug)),
-          route_equippers(equipper:equippers(*)),
-          crag:crags(
-            slug,
-            name,
-            area_id,
-            area:areas(slug, name)
-          )
-        `,
-        )
-        .eq('crag_id', cragId);
-
-      if (userId) {
-        query = query
-          .eq('own_ascent.user_id', userId)
-          .eq('project.user_id', userId)
-          .eq('liked.user_id', userId);
-      }
-
-      const { data, error } = await query;
+      const { data, error } = await this.supabase.client.rpc(
+        'get_outdoor_routes',
+        { p_crag_id: cragId },
+      );
 
       if (error) {
         throw error;
       }
 
-      return (
-        data.map((r) =>
-          mapRouteToExtras(r as RawRouteData, {
-            areaIdSource: 'crag.area_id',
-            ratingFallback: filterTopos ? null : 0,
-            includeEquippers: true,
-            includeTopos: true,
-            filterTopos,
-          }),
-        ) ?? []
-      );
+      const routes = (Array.isArray(data)
+        ? data
+        : []) as unknown as RouteWithExtras[];
+      if (!filterTopos) {
+        return routes;
+      }
+      return routes.map((r) => ({
+        ...r,
+        rating: r.rating || null,
+        topos: [],
+      })) as RouteWithExtras[];
     },
     cache: this.cache,
     fallbackValue: [],
