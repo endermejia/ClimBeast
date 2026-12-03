@@ -50,9 +50,10 @@ export class TopoChipComponent {
   readonly queryParams = input<Record<string, string | number> | null>(null);
   readonly size = input<TopoChipSize>('s');
   readonly appearance = input<TopoChipAppearance>('info');
+  readonly interactive = input(false);
 
   protected readonly chipClasses = computed(() => {
-    const isLink = this.link() !== null;
+    const isInteractive = this.link() !== null || this.interactive();
     const isWarning = this.appearance() === 'warning';
     const isCompact = this.size() === 'xs';
 
@@ -61,11 +62,11 @@ export class TopoChipComponent {
       : 'gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold leading-tight';
 
     const colorClasses = isWarning
-      ? isLink
-        ? 'bg-(--tui-status-warning-pale) hover:bg-(--tui-status-warning-pale-hover) text-(--tui-status-warning)'
+      ? isInteractive
+        ? 'bg-(--tui-status-warning-pale) hover:bg-(--tui-status-warning-pale-hover) group-hover:bg-(--tui-status-warning-pale-hover) text-(--tui-status-warning)'
         : 'bg-(--tui-status-warning-pale) text-(--tui-status-warning)'
-      : isLink
-        ? 'bg-(--tui-status-info-pale) hover:bg-(--tui-status-info-pale-hover) text-(--tui-text-primary)'
+      : isInteractive
+        ? 'bg-(--tui-status-info-pale) hover:bg-(--tui-status-info-pale-hover) group-hover:bg-(--tui-status-info-pale-hover) text-(--tui-text-primary)'
         : 'bg-(--tui-status-info-pale) text-(--tui-text-primary)';
 
     return `inline-flex items-center min-w-0 max-w-full no-underline ${sizeClasses} ${colorClasses}`;

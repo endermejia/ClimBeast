@@ -2,6 +2,7 @@ import { AscentType } from './app-enums.model';
 import { CragDto } from './crag.model';
 import { IndoorRouteWithExtras } from './indoor.model';
 import { EquipperDto, RouteAscentDto, RouteDto } from './supabase-interfaces';
+import type { TopoPath } from './topo.model';
 
 export interface RouteBasicDto extends Pick<
   RouteDto,
@@ -35,7 +36,14 @@ export interface RouteWithExtras extends RouteDto {
   ascent_count?: number;
   climbed?: boolean;
   own_ascent?: RouteAscentDto | null;
-  topos?: { id: number; name: string; slug: string; has_path?: boolean }[];
+  topos?: {
+    id: number;
+    name: string;
+    slug: string;
+    photo?: string | null;
+    has_path?: boolean;
+    path?: TopoPath | null;
+  }[];
   equippers?: EquipperDto[];
 }
 

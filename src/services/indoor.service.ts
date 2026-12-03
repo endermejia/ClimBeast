@@ -809,7 +809,7 @@ export class IndoorService {
     const { data, error } = await this.supabase.client
       .from('indoor_routes')
       .select(
-        '*, center:indoor_centers!inner(name, slug), topo_routes:indoor_topo_routes(path, topo:indoor_topos(id, name, legacy))',
+        '*, center:indoor_centers!inner(name, slug), topo_routes:indoor_topo_routes(path, topo:indoor_topos(id, name, legacy, image_url))',
       )
       .eq('slug', routeSlug)
       .eq('center.slug', centerSlug)
@@ -822,7 +822,10 @@ export class IndoorService {
       center?: { name: string; slug: string } | null;
       topo_routes?: {
         path?: unknown;
-        topo: Pick<IndoorTopoDto, 'id' | 'name' | 'legacy'> | null;
+        topo: Pick<
+          IndoorTopoDto,
+          'id' | 'name' | 'legacy' | 'image_url'
+        > | null;
       }[];
     };
     const equippers = await this.getRouteEquippers(route.id);

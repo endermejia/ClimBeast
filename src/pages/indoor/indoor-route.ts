@@ -30,15 +30,18 @@ import { BreadcrumbsService } from '../../services/breadcrumbs.service';
 import { IndoorCentersDataService } from '../../services/indoor-centers-data.service';
 import { IndoorService } from '../../services/indoor.service';
 import { OnlineStatusService } from '../../services/online-status.service';
+import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
+import { TopoImageCacheService } from '../../services/topo-image-cache.service';
 
 import { AscentCardComponent } from '../../components/ascent/ascent-card';
 import { ChartAscentsByGradeComponent } from '../../components/charts/chart-ascents-by-grade';
 import { ChartAscentsByStyleComponent } from '../../components/charts/chart-ascents-by-style';
+import { RouteMetaLinksComponent } from '../../components/route/route-meta-links';
 import {
-  RouteMetaLinksComponent,
-  type RouteMetaTopoLink,
-} from '../../components/route/route-meta-links';
+  type RouteTopoPreviewItem,
+  RouteTopoPreviewsComponent,
+} from '../../components/topo/route-topo-previews';
 import { GradeComponent } from '../../components/ui/avatar-grade';
 import { EmptyStateComponent } from '../../components/ui/empty-state';
 import { OfflineNotCachedComponent } from '../../components/ui/offline-not-cached';
@@ -57,6 +60,8 @@ import {
   RouteAscentWithExtras,
   IndoorAscentWithExtras,
   IndoorCenterDto,
+  type RouteBasicWithOwnData,
+  type TopoPath,
 } from '../../models';
 
 import { inputValueOrUndefined, safeResourceValue } from '../../utils';
@@ -77,6 +82,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
     GradeComponent,
     OfflineNotCachedComponent,
     RouteMetaLinksComponent,
+    RouteTopoPreviewsComponent,
     SectionHeaderComponent,
     TranslatePipe,
     TuiAppearance,
@@ -261,10 +267,18 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                       }
                     </div>
 
-                    <app-route-meta-links
-                      [equippers]="metaEquippers()"
-                      [topos]="metaTopos()"
-                    />
+                    <app-route-meta-links [equippers]="metaEquippers()" />
+
+                    @if (
+                      topoPreviews().length > 0 && previewRoute();
+                      as pRoute
+                    ) {
+                      <app-route-topo-previews
+                        [previews]="topoPreviews()"
+                        [route]="pRoute"
+                        [isIndoor]="true"
+                      />
+                    }
                   </div>
                 </div>
 
@@ -349,6 +363,8 @@ export class IndoorRouteComponent {
   protected readonly indoorCentersData = inject(IndoorCentersDataService);
   protected readonly ascentsService = inject(AscentsService);
   protected readonly toast = inject(ToastService);
+  private readonly supabase = inject(SupabaseService);
+  private readonly topoImageCache = inject(TopoImageCacheService);
   private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
   private readonly isBrowser = inject(IS_BROWSER);
@@ -368,17 +384,74 @@ export class IndoorRouteComponent {
     () => this.route()?.equippers ?? [],
   );
 
-  protected readonly metaTopos = computed<RouteMetaTopoLink[]>(() => {
+  protected readonly photoTopos = computed(() => {
+    const topos = this.route()?.topos;
+    if (!topos?.length) return [];
+    return topos
+      .filter((t): t is typeof t & { image_url: string } => !!t.image_url)
+      .sort(
+        (a, b) =>
+          Number(!!(b.path as TopoPath | null | undefined)?.points?.length) -
+          Number(!!(a.path as TopoPath | null | undefined)?.points?.length),
+      );
+  });
+
+  protected readonly previewRoute = computed<RouteBasicWithOwnData | null>(
+    () => {
+      const r = this.route();
+      if (!r) return null;
+      return {
+        id: r.id,
+        name: r.name,
+        slug: r.slug,
+        grade: r.grade ?? 0,
+        climbing_kind: r.climbing_kind ?? 'boulder',
+        color: r.color,
+      };
+    },
+  );
+
+  protected readonly topoPreviewImagesResource = resource({
+    params: () => {
+      const topos = this.photoTopos();
+      if (!topos.length) return null;
+      return topos.map((t) => ({ id: t.id, image_url: t.image_url }));
+    },
+    loader: async ({ params }) => {
+      if (!params || !this.isBrowser) return new Map<string, string>();
+      const entries = await Promise.all(
+        params.map(async ({ id, image_url }) => {
+          const url = this.supabase.getPublicUrl('indoor-assets', image_url);
+          const resolved = await this.topoImageCache.resolve(url);
+          return [id, resolved] as const;
+        }),
+      );
+      return new Map(
+        entries.filter((e): e is readonly [string, string] => !!e[1]),
+      );
+    },
+  });
+
+  protected readonly topoPreviews = computed<RouteTopoPreviewItem[]>(() => {
     const r = this.route();
+    const images = this.topoPreviewImagesResource.value();
+    if (!r || !images?.size) return [];
     const cSlug = this.centerSlug();
-    if (!r?.topos?.length) return [];
-    return r.topos.map((t) => ({
-      id: t.id,
-      name: t.name,
-      link: ['/indoor', cSlug, 'topo', t.id],
-      queryParams: { route: r.id },
-      hasPath: t.has_path,
-    }));
+    const items: RouteTopoPreviewItem[] = [];
+    for (const t of this.photoTopos()) {
+      const imageUrl = images.get(t.id);
+      if (!imageUrl) continue;
+      items.push({
+        id: t.id,
+        name: t.name,
+        imageUrl,
+        link: ['/indoor', cSlug, 'topo', t.id],
+        queryParams: { route: r.id },
+        path: (t.path as TopoPath | null | undefined) ?? null,
+        hasPath: t.has_path,
+      });
+    }
+    return items;
   });
 
   /** Solo mostramos «no encontrado» cuando la consulta ya ha terminado. */

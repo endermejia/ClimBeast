@@ -37,15 +37,18 @@ import { OutdoorDataService } from '../../services/outdoor-data.service';
 import { ProfileDataService } from '../../services/profile-data.service';
 import { RoutesService } from '../../services/routes.service';
 import { SeoService } from '../../services/seo.service';
+import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
+import { TopoImageCacheService } from '../../services/topo-image-cache.service';
 
 import { AscentsFeedComponent } from '../../components/ascent/ascents-feed';
 import { ChartAscentsByGradeComponent } from '../../components/charts/chart-ascents-by-grade';
 import { ChartAscentsByStyleComponent } from '../../components/charts/chart-ascents-by-style';
+import { RouteMetaLinksComponent } from '../../components/route/route-meta-links';
 import {
-  RouteMetaLinksComponent,
-  type RouteMetaTopoLink,
-} from '../../components/route/route-meta-links';
+  type RouteTopoPreviewItem,
+  RouteTopoPreviewsComponent,
+} from '../../components/topo/route-topo-previews';
 import { GradeComponent } from '../../components/ui/avatar-grade';
 import { OfflineNotCachedComponent } from '../../components/ui/offline-not-cached';
 import {
@@ -81,6 +84,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
     NgTemplateOutlet,
     OfflineNotCachedComponent,
     RouteMetaLinksComponent,
+    RouteTopoPreviewsComponent,
     SectionHeaderComponent,
     TranslatePipe,
     TuiAvatar,
@@ -275,10 +279,15 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                       }
                     </div>
 
-                    <app-route-meta-links
-                      [equippers]="equippers()"
-                      [topos]="metaTopos()"
-                    />
+                    <app-route-meta-links [equippers]="equippers()" />
+
+                    @if (topoPreviews().length > 0) {
+                      <app-route-topo-previews
+                        [previews]="topoPreviews()"
+                        [route]="r"
+                        [isIndoor]="false"
+                      />
+                    }
                   </div>
                 </div>
 
@@ -352,6 +361,8 @@ export class OutdoorRouteComponent {
   private readonly appDialogs = inject(AppDialogsService);
   private readonly toast = inject(ToastService);
   private readonly seo = inject(SeoService);
+  private readonly supabase = inject(SupabaseService);
+  private readonly topoImageCache = inject(TopoImageCacheService);
 
   areaSlug: InputSignal<string> = input.required<string>();
   cragSlug: InputSignal<string> = input.required<string>();
@@ -376,18 +387,77 @@ export class OutdoorRouteComponent {
     () => this.equippersResource.value() ?? [],
   );
 
-  protected readonly metaTopos = computed<RouteMetaTopoLink[]>(() => {
+  protected readonly hasTopoAccess = computed(() => {
+    const crag = this.outdoorData.cragDetail();
+    if (!crag) return false;
+    const isPublic = crag.is_public;
+    const purchased = crag.purchased;
+    const isCreator = crag.user_creator_id === this.authState.userProfile()?.id;
+    const canEditAsAdmin = this.authState.canEditAsAdmin();
+    const canAreaAdmin = !!this.authState.areaAdminPermissions()[crag.area_id];
+    return isPublic || purchased || canEditAsAdmin || canAreaAdmin || isCreator;
+  });
+
+  protected readonly accessiblePhotoTopos = computed(() => {
+    if (!this.hasTopoAccess()) return [];
+    const topos = this.route()?.topos;
+    if (!topos?.length) return [];
+    return topos
+      .filter((t): t is typeof t & { photo: string } => !!t.photo)
+      .sort(
+        (a, b) =>
+          Number(!!b.path?.points?.length) - Number(!!a.path?.points?.length),
+      );
+  });
+
+  protected readonly topoPreviewImagesResource = resource({
+    params: () => {
+      const topos = this.accessiblePhotoTopos();
+      if (!topos.length) return null;
+      return {
+        items: topos.map((t) => ({ id: t.id, photo: t.photo })),
+        version: this.outdoorData.topoPhotoVersion(),
+      };
+    },
+    loader: async ({ params }) => {
+      if (!params || !this.isBrowser) return new Map<number, string>();
+      const entries = await Promise.all(
+        params.items.map(async ({ id, photo }) => {
+          const url = await this.supabase.getTopoSignedUrl(
+            photo,
+            params.version,
+          );
+          const resolved = await this.topoImageCache.resolve(url);
+          return [id, resolved] as const;
+        }),
+      );
+      return new Map(
+        entries.filter((e): e is readonly [number, string] => !!e[1]),
+      );
+    },
+  });
+
+  protected readonly topoPreviews = computed<RouteTopoPreviewItem[]>(() => {
     const r = this.route();
+    const images = this.topoPreviewImagesResource.value();
+    if (!r || !images?.size) return [];
     const aSlug = this.areaSlug();
     const cSlug = this.cragSlug();
-    if (!r?.topos?.length) return [];
-    return r.topos.map((t) => ({
-      id: t.id,
-      name: t.name,
-      link: ['/area', aSlug, cSlug, 'topo', t.id],
-      queryParams: { route: r.id },
-      hasPath: t.has_path,
-    }));
+    const items: RouteTopoPreviewItem[] = [];
+    for (const t of this.accessiblePhotoTopos()) {
+      const imageUrl = images.get(t.id);
+      if (!imageUrl) continue;
+      items.push({
+        id: t.id,
+        name: t.name,
+        imageUrl,
+        link: ['/area', aSlug, cSlug, 'topo', t.id],
+        queryParams: { route: r.id },
+        path: t.path ?? null,
+        hasPath: t.has_path,
+      });
+    }
+    return items;
   });
 
   protected readonly ascents = computed(

@@ -406,7 +406,7 @@ export class OutdoorDataService {
           ),
           ascents:route_ascents(rate, type),
           own_ascent:route_ascents(*),
-          topo_routes(path, topo:topos(id, name, slug))
+          topo_routes(path, topo:topos(id, name, slug, photo))
         `,
         )
         .eq('crag_id', cragId)

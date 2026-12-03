@@ -201,7 +201,14 @@ export interface IndoorRouteWithExtras extends IndoorRouteDto {
   center_name?: string;
   center_slug?: string;
   own_ascent?: { id: string; type: AscentType | null } | null;
-  topos?: { id: string; name: string; legacy?: boolean; has_path?: boolean }[];
+  topos?: {
+    id: string;
+    name: string;
+    legacy?: boolean;
+    image_url?: string | null;
+    has_path?: boolean;
+    path?: unknown;
+  }[];
   rating?: number | null;
   ascent_count?: number | null;
 }

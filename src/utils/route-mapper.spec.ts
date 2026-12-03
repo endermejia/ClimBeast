@@ -28,7 +28,13 @@ describe('hasTopoPath & mapRouteTopos', () => {
 
     expect(result).toEqual([
       { id: 1, name: 'Sin linea', slug: 'sin-linea', has_path: false },
-      { id: 2, name: 'Con linea', slug: 'con-linea', has_path: true },
+      {
+        id: 2,
+        name: 'Con linea',
+        slug: 'con-linea',
+        has_path: true,
+        path: { points: [{ x: 0.1, y: 0.9 }] },
+      },
       { id: 3, name: 'Legacy sin campo path', slug: 'legacy' },
     ]);
   });

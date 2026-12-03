@@ -14,14 +14,6 @@ export interface RouteMetaEquipper {
   avatar?: string | null;
 }
 
-export interface RouteMetaTopoLink {
-  id: string | number;
-  name: string;
-  link: (string | number)[];
-  queryParams?: Record<string, string | number>;
-  hasPath?: boolean | null;
-}
-
 @Component({
   selector: 'app-route-meta-links',
   imports: [AvatarUrlPipe, RouterLink, TranslatePipe, TuiAvatar, TuiButton],
@@ -53,30 +45,6 @@ export interface RouteMetaTopoLink {
         </div>
       </div>
     }
-
-    @if (topos().length > 0) {
-      <div class="flex flex-col items-center">
-        <span
-          class="text-xs uppercase opacity-60 font-semibold tracking-wider mb-2"
-        >
-          {{ (topos().length === 1 ? 'topo' : 'topos') | translate }}
-        </span>
-        <div class="flex flex-wrap gap-2 justify-center">
-          @for (t of topos(); track t.id) {
-            <a
-              tuiButton
-              [appearance]="t.hasPath === false ? 'warning' : 'info'"
-              size="s"
-              class="min-w-fit!"
-              [routerLink]="t.link"
-              [queryParams]="t.queryParams"
-            >
-              {{ t.name }}
-            </a>
-          }
-        </div>
-      </div>
-    }
   `,
   host: {
     class: 'flex flex-col gap-6',
@@ -85,9 +53,6 @@ export interface RouteMetaTopoLink {
 })
 export class RouteMetaLinksComponent {
   readonly equippers = input<readonly RouteMetaEquipper[]>([]);
-  readonly topos = input<readonly RouteMetaTopoLink[]>([]);
 
-  protected readonly hasContent = computed(
-    () => this.equippers().length > 0 || this.topos().length > 0,
-  );
+  protected readonly hasContent = computed(() => this.equippers().length > 0);
 }

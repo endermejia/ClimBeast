@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -5,6 +6,7 @@ import {
   model,
   output,
   signal,
+  TemplateRef,
 } from '@angular/core';
 import { SafeResourceUrl } from '@angular/platform-browser';
 
@@ -42,7 +44,7 @@ interface ProcessedCarouselSlide {
 
 @Component({
   selector: 'app-custom-carousel',
-  imports: [TranslatePipe, TuiButton, TuiIcon, TuiSkeleton],
+  imports: [NgTemplateOutlet, TranslatePipe, TuiButton, TuiIcon, TuiSkeleton],
   template: `
     <div
       class="relative w-full h-full overflow-hidden group rounded-inherit touch-pan-y"
@@ -61,11 +63,18 @@ interface ProcessedCarouselSlide {
         [class.ease-out]="!isDragging()"
         [style.transform]="trackTransform()"
       >
-        @for (slide of processedSlides(); track slide.key) {
+        @for (slide of processedSlides(); track slide.key; let i = $index) {
           <div
             class="w-full shrink-0 flex items-center justify-center min-h-[inherit]"
           >
-            @if (slide.item.type === 'image') {
+            @if (slideTemplate(); as tpl) {
+              <ng-container
+                *ngTemplateOutlet="
+                  tpl;
+                  context: { $implicit: slide.item, index: i }
+                "
+              />
+            } @else if (slide.item.type === 'image') {
               <div
                 class="relative w-full overflow-hidden flex items-center justify-center"
                 [class.h-full]="objectCover()"
@@ -248,6 +257,10 @@ export class CustomCarouselComponent {
   hideDotsUntilHover = input(false);
   priority = input(false);
   loading = input<'lazy' | 'eager'>('lazy');
+  slideTemplate = input<TemplateRef<{
+    $implicit: CarouselItem;
+    index: number;
+  }> | null>(null);
   videoConsentGranted = input(false);
 
   imageClick = output<string | SafeResourceUrl>();

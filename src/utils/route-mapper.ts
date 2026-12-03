@@ -39,7 +39,12 @@ export interface RawRouteData {
   route_equippers?: { equipper: EquipperDto }[];
   topo_routes?: {
     path?: unknown;
-    topo: { id: number; name: string; slug: string } | null;
+    topo: {
+      id: number;
+      name: string;
+      slug: string;
+      photo?: string | null;
+    } | null;
   }[];
 }
 
@@ -51,8 +56,11 @@ export function hasTopoPath(path: unknown): boolean {
 
 export function mapRouteTopos<T extends { id: string | number }>(
   entries: readonly { path?: unknown; topo: T | null }[] | null | undefined,
-): (T & { has_path?: boolean })[] {
-  const byId = new Map<string | number, T & { has_path?: boolean }>();
+): (T & { has_path?: boolean; path?: unknown })[] {
+  const byId = new Map<
+    string | number,
+    T & { has_path?: boolean; path?: unknown }
+  >();
   for (const entry of entries ?? []) {
     if (!entry?.topo) continue;
     const hasPathField = 'path' in entry && entry.path !== undefined;
@@ -62,11 +70,18 @@ export function mapRouteTopos<T extends { id: string | number }>(
       if (drawn !== undefined) {
         existing.has_path = existing.has_path === true || drawn;
       }
+      if (drawn && !existing.path) {
+        existing.path = entry.path;
+      }
     } else {
       byId.set(
         entry.topo.id,
         drawn !== undefined
-          ? { ...entry.topo, has_path: drawn }
+          ? {
+              ...entry.topo,
+              has_path: drawn,
+              ...(drawn ? { path: entry.path } : {}),
+            }
           : { ...entry.topo },
       );
     }
