@@ -422,9 +422,9 @@ import { RoutePathMeta } from './topo-path-editor.utils';
           <input
             tuiSlider
             type="range"
-            [min]="1"
-            [max]="15"
-            [step]="0.5"
+            [min]="0.3"
+            [max]="2"
+            [step]="0.1"
             [ngModel]="lineWidth()"
             (ngModelChange)="lineWidthChange.emit($event)"
           />
