@@ -64,6 +64,7 @@ import {
 } from '../../models';
 
 import { CACHE_KEYS } from '../../constants';
+import { LinkifySegmentsPipe } from '../../pipes';
 import {
   addLoadedTab,
   createCachedResource,
@@ -87,6 +88,7 @@ const PAGE_SIZE = 20;
     ChartRoutesByGradeComponent,
     CragRoutesComponent,
     CragToposComponent,
+    LinkifySegmentsPipe,
     LowerCasePipe,
     MeteoButtonComponent,
     OfflineNotCachedComponent,
@@ -208,13 +210,37 @@ const PAGE_SIZE = 20;
 
                 @if (areaWarning(); as areaWarn) {
                   <div tuiNotification appearance="warning">
-                    {{ areaWarn }}
+                    @for (seg of areaWarn | linkifySegments; track $index) {
+                      @if (seg.url) {
+                        <a
+                          [href]="seg.url"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="underline font-semibold"
+                          >{{ seg.text }}</a
+                        >
+                      } @else {
+                        {{ seg.text }}
+                      }
+                    }
                   </div>
                 }
 
                 @if (cragWarning(); as warn) {
                   <div tuiNotification appearance="warning">
-                    {{ warn }}
+                    @for (seg of warn | linkifySegments; track $index) {
+                      @if (seg.url) {
+                        <a
+                          [href]="seg.url"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="underline font-semibold"
+                          >{{ seg.text }}</a
+                        >
+                      } @else {
+                        {{ seg.text }}
+                      }
+                    }
                   </div>
                 }
 

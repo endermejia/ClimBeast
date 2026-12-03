@@ -25,10 +25,21 @@ import {
       class="self-center font-bold text-(--tui-text-primary-on-accent-1)! rounded-full! content-center"
       [style.background]="gradeColor()"
       [attr.aria-label]="'grade' | translate"
-      [tuiHint]="hint()"
+      [tuiHint]="hintTemplate"
     >
       <strong class="text-shadow-sm">{{ gradeLabel() }}</strong>
     </span>
+
+    <ng-template #hintTemplate>
+      <div class="flex flex-col items-center gap-1">
+        @if (kind(); as climbingKind) {
+          <span class="font-semibold">
+            {{ 'climbingKinds.' + climbingKind | translate }}
+          </span>
+        }
+        <span>{{ hint() }}</span>
+      </div>
+    </ng-template>
   `,
 })
 export class GradeComponent {

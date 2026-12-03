@@ -4,6 +4,7 @@ export * from './avatar-url.pipe';
 export * from './grade-label.pipe';
 export * from './icon-src.pipe';
 export * from './initials.pipe';
+export * from './linkify-segments.pipe';
 export * from './mention-link.pipe';
 export * from './sanitize-html.pipe';
 export * from './shade-info.pipe';

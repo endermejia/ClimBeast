@@ -96,7 +96,12 @@ import {
 } from '../../models';
 
 import { CACHE_KEYS } from '../../constants';
-import { AvatarUrlPipe, IconSrcPipe, InitialsPipe } from '../../pipes';
+import {
+  AvatarUrlPipe,
+  IconSrcPipe,
+  InitialsPipe,
+  LinkifySegmentsPipe,
+} from '../../pipes';
 import {
   addLoadedTab,
   createCachedResource,
@@ -130,6 +135,7 @@ const PAGE_SIZE = 20;
     IconSrcPipe,
     InfiniteScrollTriggerComponent,
     InitialsPipe,
+    LinkifySegmentsPipe,
     LowerCasePipe,
     OfflineNotCachedComponent,
     OutdoorRoutesTableComponent,
@@ -261,7 +267,19 @@ const PAGE_SIZE = 20;
 
                 @if (areaWarning(); as warn) {
                   <div tuiNotification appearance="warning">
-                    {{ warn }}
+                    @for (seg of warn | linkifySegments; track $index) {
+                      @if (seg.url) {
+                        <a
+                          [href]="seg.url"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="underline font-semibold"
+                          >{{ seg.text }}</a
+                        >
+                      } @else {
+                        {{ seg.text }}
+                      }
+                    }
                   </div>
                 }
 
