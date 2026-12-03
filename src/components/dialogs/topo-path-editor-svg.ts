@@ -10,7 +10,11 @@ import {
   TopoPointStateColorPipe,
   TopoPointStateLabelPipe,
 } from '../../pipes';
-import { getRouteStyleProperties } from '../../utils';
+import {
+  computeRouteRenderMetrics,
+  findNearestPolylineItem,
+  getRouteStyleProperties,
+} from '../../utils';
 
 import { EditorPathEntry } from './topo-path-editor.utils';
 
@@ -38,14 +42,14 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
         @let pathData = item.pathData;
         @let isSelected = item.isSelected;
         @let style = item.style;
-        @let strokeWidthFactor = item.strokeWidthFactor;
+        @let metrics = item.metrics;
+        @let strokeW = metrics.strokeW;
         <g
           class="path-group"
           (click)="onPathSelect($event, routeId, pathData)"
           (touchstart)="onPathSelect($event, routeId, pathData)"
         >
           @if (pathData.type === 'circle') {
-            @let strokeW = strokeWidthFactor * width();
             @let circleR = strokeW * 3.5;
             @let isTraverse = pathData.isTraverse;
             @for (pt of pathData.points; track $index) {
@@ -66,12 +70,10 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                 fill="none"
                 stroke="white"
                 [style.opacity]="style.isDashed ? 1 : 0.7"
-                [attr.stroke-width]="strokeW + (style.isDashed ? 2.5 : 1.5)"
-                [attr.stroke-dasharray]="
-                  style.isDashed
-                    ? width() * 0.008 + ' ' + width() * 0.008
-                    : 'none'
-                "
+                [attr.stroke-width]="metrics.haloW"
+                [attr.stroke-dasharray]="metrics.circleDash"
+                stroke-linejoin="round"
+                stroke-linecap="round"
               />
               <!-- Main circle -->
               <circle
@@ -83,11 +85,9 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                 [style.color]="style.stroke"
                 [style.opacity]="style.opacity"
                 [attr.stroke-width]="strokeW"
-                [attr.stroke-dasharray]="
-                  style.isDashed
-                    ? width() * 0.008 + ' ' + width() * 0.008
-                    : 'none'
-                "
+                [attr.stroke-dasharray]="metrics.circleDash"
+                stroke-linejoin="round"
+                stroke-linecap="round"
                 [class.selected-circle-pulse]="isSelected"
               />
               @if (isTraverse) {
@@ -127,7 +127,7 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
               [attr.points]="item.pointsString"
               fill="none"
               stroke="transparent"
-              [attr.stroke-width]="strokeWidthFactor * width() * 5"
+              [attr.stroke-width]="metrics.hitW"
               stroke-linejoin="round"
               stroke-linecap="round"
             />
@@ -137,12 +137,8 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
               fill="none"
               stroke="white"
               [style.opacity]="style.isDashed ? 1 : 0.7"
-              [attr.stroke-width]="
-                strokeWidthFactor * width() + (style.isDashed ? 2.5 : 1.5)
-              "
-              [attr.stroke-dasharray]="
-                style.isDashed ? width() * 0.01 + ' ' + width() * 0.01 : 'none'
-              "
+              [attr.stroke-width]="metrics.haloW"
+              [attr.stroke-dasharray]="metrics.lineDash"
               stroke-linejoin="round"
               stroke-linecap="round"
             />
@@ -153,10 +149,8 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
               [attr.stroke]="style.stroke"
               [style.color]="style.stroke"
               [style.opacity]="style.opacity"
-              [attr.stroke-width]="strokeWidthFactor * width()"
-              [attr.stroke-dasharray]="
-                style.isDashed ? width() * 0.01 + ' ' + width() * 0.01 : 'none'
-              "
+              [attr.stroke-width]="strokeW"
+              [attr.stroke-dasharray]="metrics.lineDash"
               stroke-linejoin="round"
               stroke-linecap="round"
             />
@@ -164,7 +158,6 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
             @if (!isSelected) {
               @if (isTraverse) {
                 @for (pt of pathData.points; track $index) {
-                  @let strokeW = strokeWidthFactor * width();
                   @let ptColor = pt.state | topoPointStateColor: style.stroke;
                   @let badge = pt.state | topoPointStateBadge;
                   @let ptR = strokeW * 1.8;
@@ -174,7 +167,7 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                     [attr.r]="ptR"
                     [attr.fill]="style.stroke"
                     stroke="white"
-                    stroke-width="1"
+                    [attr.stroke-width]="metrics.markerBorderW"
                   />
                   <text
                     [attr.x]="pt.x * width()"
@@ -213,7 +206,6 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                     pt.state &&
                     pt.state !== 'neutral'
                   ) {
-                    @let strokeW = strokeWidthFactor * width();
                     @let ptColor = pt.state | topoPointStateColor: style.stroke;
                     @let ptR = strokeW * 1.4;
                     <circle
@@ -222,7 +214,7 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                       [attr.r]="ptR"
                       fill="white"
                       [attr.stroke]="style.stroke"
-                      stroke-width="1.5"
+                      [attr.stroke-width]="metrics.markerBorderW"
                     />
                     <ng-container
                       *ngTemplateOutlet="
@@ -243,7 +235,6 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
 
                 <!-- End dot -->
                 @if (pathData.points[pathData.points.length - 1]; as last) {
-                  @let strokeW = strokeWidthFactor * width();
                   @let isTop = last.state === 'top';
                   @let endR = strokeW * (isTop ? 1.6 : 1.2);
                   <circle
@@ -253,7 +244,11 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                     [attr.fill]="isTop ? '#EF4444' : 'white'"
                     [style.opacity]="style.opacity"
                     [attr.stroke]="isTop ? 'white' : 'black'"
-                    [attr.stroke-width]="isTop ? 1 : 0.5"
+                    [attr.stroke-width]="
+                      isTop
+                        ? metrics.markerBorderW
+                        : metrics.markerBorderW * 0.5
+                    "
                   />
                   @if (isTop) {
                     <ng-container
@@ -280,7 +275,6 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
           <!-- Traverse route grade pill at start point -->
           @if (pathData.isTraverse && pathData.points.length > 0) {
             @if (pathData.points[0]; as first) {
-              @let strokeW = strokeWidthFactor * width();
               @let gradeStr = pathData._ref.route.grade | gradeLabel;
               @if (gradeStr) {
                 <g class="pointer-events-none" style="user-select: none">
@@ -292,7 +286,7 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                     [attr.rx]="strokeW * 0.9"
                     [attr.fill]="style.stroke"
                     stroke="white"
-                    stroke-width="1"
+                    [attr.stroke-width]="metrics.markerBorderW"
                   />
                   <text
                     [attr.x]="first.x * width()"
@@ -314,7 +308,6 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
 
         <!-- Control points (selected only) -->
         @if (isSelected) {
-          @let strokeW = strokeWidthFactor * width();
           @let isTraverse = pathData.isTraverse;
           @for (pt of pathData.points; track $index) {
             @let ptColor = pt.state | topoPointStateColor: style.stroke;
@@ -356,7 +349,7 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                     [attr.r]="strokeW * 0.9"
                     [attr.fill]="style.stroke"
                     stroke="white"
-                    stroke-width="1"
+                    [attr.stroke-width]="metrics.markerBorderW"
                   />
                 }
               } @else {
@@ -375,7 +368,7 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                   [attr.r]="ptR"
                   [attr.fill]="style.stroke"
                   stroke="white"
-                  stroke-width="1"
+                  [attr.stroke-width]="metrics.markerBorderW"
                 />
                 @if (isTraverse) {
                   <text
@@ -522,6 +515,7 @@ export class TopoPathEditorSvgComponent {
     const strokeWidthMap = this.routeStrokeWidthMap();
     const pointsMap = this.pointsStringMap();
     const fallbackStrokeWidth = this.lineWidth() / 1000;
+    const viewBoxW = this.width();
 
     return this.visiblePathsEntries().map(([routeId, pathData]) => {
       const key = String(routeId);
@@ -529,16 +523,24 @@ export class TopoPathEditorSvgComponent {
         selectedId !== null &&
         selectedId !== undefined &&
         String(selectedId) === key;
+      const style = styleMap[key] || {
+        stroke: '#22c55e',
+        opacity: 0.8,
+        isDashed: true,
+      };
+      const strokeWidthFactor = strokeWidthMap[key] ?? fallbackStrokeWidth;
+      const metrics = computeRouteRenderMetrics(
+        strokeWidthFactor,
+        style.isDashed,
+        viewBoxW,
+      );
       return {
         routeId,
         pathData,
         isSelected,
-        style: styleMap[key] || {
-          stroke: '#22c55e',
-          opacity: 0.8,
-          isDashed: true,
-        },
-        strokeWidthFactor: strokeWidthMap[key] ?? fallbackStrokeWidth,
+        style,
+        strokeWidthFactor,
+        metrics,
         pointsString: pointsMap[key] ?? '',
       };
     });
@@ -550,6 +552,26 @@ export class TopoPathEditorSvgComponent {
     pathData: EditorPathEntry,
   ): void {
     event.stopPropagation();
+    if (pathData.type !== 'circle') {
+      const candidates = this.renderedPaths().map((item) => ({
+        points: item.pathData.points,
+        isCircle: item.pathData.type === 'circle',
+        hitW: item.metrics.hitW,
+        value:
+          item.pathData._ref ||
+          ({ route_id: item.routeId } as TopoRouteWithRoute),
+      }));
+      const nearest = findNearestPolylineItem(
+        event,
+        candidates,
+        this.width(),
+        this.height(),
+      );
+      if (nearest) {
+        this.routeSelect.emit(nearest);
+        return;
+      }
+    }
     this.routeSelect.emit(
       pathData._ref || ({ route_id: routeId } as TopoRouteWithRoute),
     );

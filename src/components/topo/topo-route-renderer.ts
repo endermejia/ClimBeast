@@ -10,6 +10,10 @@ import {
   TopoPointStateColorPipe,
   TopoPointStateLabelPipe,
 } from '../../pipes';
+import {
+  computeRouteRenderMetrics,
+  findNearestPolylineItem,
+} from '../../utils';
 
 export interface RenderedRoute extends TopoRouteWithRoute {
   style: { stroke: string; opacity: number; isDashed: boolean };
@@ -422,29 +426,10 @@ export class TopoRouteRendererComponent {
   readonly unhoverRoute = output<void>();
 
   protected readonly routesWithMetrics = computed(() =>
-    this.renderedRoutes().map((tr) => {
-      const strokeW = tr.width * 1000;
-      const haloDelta = Math.min(
-        tr.style.isDashed ? 2.5 : 1.5,
-        strokeW * (tr.style.isDashed ? 0.85 : 0.55),
-      );
-      const dashLen = Math.max(1.2, Math.min(10, strokeW * 2.5));
-      const circleDashLen = Math.max(1.2, Math.min(6, strokeW * 1.8));
-      const hitW = Math.max(2.5, Math.min(25, strokeW * 4));
-      const markerBorderW = Math.min(1, Math.max(0.25, strokeW * 0.45));
-
-      return {
-        ...tr,
-        strokeW,
-        haloW: strokeW + haloDelta,
-        lineDash: tr.style.isDashed ? `${dashLen}, ${dashLen}` : 'none',
-        circleDash: tr.style.isDashed
-          ? `${circleDashLen}, ${circleDashLen}`
-          : 'none',
-        hitW,
-        markerBorderW,
-      };
-    }),
+    this.renderedRoutes().map((tr) => ({
+      ...tr,
+      ...computeRouteRenderMetrics(tr.width, tr.style.isDashed, 1000),
+    })),
   );
 
   protected onPathClick(
@@ -454,73 +439,17 @@ export class TopoRouteRendererComponent {
   ): void {
     const resolved = fromMarker
       ? route
-      : (this.findNearestPolylineRoute(event) ?? route);
+      : (findNearestPolylineItem(
+          event,
+          this.routesWithMetrics().map((tr) => ({
+            points: tr.path?.points,
+            isCircle: tr.path?.type === 'circle',
+            hitW: tr.hitW,
+            value: tr,
+          })),
+          1000,
+          1000 / this.imageRatio(),
+        ) ?? route);
     this.pathClick.emit({ event, route: resolved });
   }
-
-  private findNearestPolylineRoute(event: Event): TopoRouteWithRoute | null {
-    if (typeof MouseEvent === 'undefined' || !(event instanceof MouseEvent)) {
-      return null;
-    }
-    const target = event.currentTarget as SVGElement | null;
-    const svg = target?.ownerSVGElement;
-    if (!svg) return null;
-
-    const rect = svg.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-
-    const hScale = 1000 / this.imageRatio();
-    const vx = ((event.clientX - rect.left) / rect.width) * 1000;
-    const vy = ((event.clientY - rect.top) / rect.height) * hScale;
-
-    let best: TopoRouteWithRoute | null = null;
-    let bestDistSq = Infinity;
-
-    for (const tr of this.routesWithMetrics()) {
-      const pts = tr.path?.points;
-      if (!pts || pts.length < 2 || tr.path?.type === 'circle') continue;
-
-      const maxDist = Math.max(tr.hitW * 0.75, 2.5);
-      const maxDistSq = maxDist * maxDist;
-
-      for (let i = 0; i < pts.length - 1; i++) {
-        const ax = pts[i].x * 1000;
-        const ay = pts[i].y * hScale;
-        const bx = pts[i + 1].x * 1000;
-        const by = pts[i + 1].y * hScale;
-
-        const dSq = pointToSegmentDistSq(vx, vy, ax, ay, bx, by);
-        if (dSq <= maxDistSq && dSq < bestDistSq) {
-          bestDistSq = dSq;
-          best = tr;
-        }
-      }
-    }
-
-    return best;
-  }
-}
-
-function pointToSegmentDistSq(
-  px: number,
-  py: number,
-  ax: number,
-  ay: number,
-  bx: number,
-  by: number,
-): number {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq === 0) {
-    const ex = px - ax;
-    const ey = py - ay;
-    return ex * ex + ey * ey;
-  }
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
-  const projX = ax + t * dx;
-  const projY = ay + t * dy;
-  const ex = px - projX;
-  const ey = py - projY;
-  return ex * ex + ey * ey;
 }

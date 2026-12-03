@@ -252,3 +252,132 @@ export function calculateRouteMoves(path?: TopoPath | null): number {
     return acc + 1;
   }, 0);
 }
+
+export interface RouteRenderMetrics {
+  strokeW: number;
+  haloW: number;
+  lineDash: string;
+  circleDash: string;
+  hitW: number;
+  markerBorderW: number;
+}
+
+/**
+ * Computes proportional SVG stroke, halo, dasharray, hit-area, and marker
+ * border widths for both the topo viewer (viewBoxWidth = 1000) and the path
+ * editor (viewBoxWidth = image width). Keeps thin panoramic routes crisp with
+ * proportional dashes and tight hit areas.
+ */
+export function computeRouteRenderMetrics(
+  strokeWidthFactor: number,
+  isDashed: boolean,
+  viewBoxWidth = 1000,
+): RouteRenderMetrics {
+  const scale = viewBoxWidth / 1000;
+  const strokeW = strokeWidthFactor * viewBoxWidth;
+  const haloDelta = Math.min(
+    (isDashed ? 2.5 : 1.5) * scale,
+    strokeW * (isDashed ? 0.85 : 0.55),
+  );
+  const dashLen = Math.max(1.2 * scale, Math.min(10 * scale, strokeW * 2.5));
+  const circleDashLen = Math.max(
+    1.2 * scale,
+    Math.min(6 * scale, strokeW * 1.8),
+  );
+  const hitW = Math.max(2.5 * scale, Math.min(25 * scale, strokeW * 4));
+  const markerBorderW = Math.min(
+    1 * scale,
+    Math.max(0.25 * scale, strokeW * 0.45),
+  );
+
+  return {
+    strokeW,
+    haloW: strokeW + haloDelta,
+    lineDash: isDashed ? `${dashLen}, ${dashLen}` : 'none',
+    circleDash: isDashed ? `${circleDashLen}, ${circleDashLen}` : 'none',
+    hitW,
+    markerBorderW,
+  };
+}
+
+export interface PolylineCandidate<T> {
+  points: readonly { x: number; y: number }[] | undefined;
+  isCircle?: boolean;
+  hitW: number;
+  value: T;
+}
+
+/**
+ * Resolves the geometrically closest polyline candidate to a mouse click inside
+ * an SVG so neighboring lines on dense panoramic topos never steal clicks.
+ */
+export function findNearestPolylineItem<T>(
+  event: Event,
+  candidates: readonly PolylineCandidate<T>[],
+  viewBoxWidth: number,
+  viewBoxHeight: number,
+): T | null {
+  if (typeof MouseEvent === 'undefined' || !(event instanceof MouseEvent)) {
+    return null;
+  }
+  const target = event.currentTarget as SVGElement | null;
+  const svg = target?.ownerSVGElement;
+  if (!svg) return null;
+
+  const rect = svg.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return null;
+
+  const vx = ((event.clientX - rect.left) / rect.width) * viewBoxWidth;
+  const vy = ((event.clientY - rect.top) / rect.height) * viewBoxHeight;
+  const minDistFloor = 2.5 * (viewBoxWidth / 1000);
+
+  let best: T | null = null;
+  let bestDistSq = Infinity;
+
+  for (const item of candidates) {
+    const pts = item.points;
+    if (!pts || pts.length < 2 || item.isCircle) continue;
+
+    const maxDist = Math.max(item.hitW * 0.75, minDistFloor);
+    const maxDistSq = maxDist * maxDist;
+
+    for (let i = 0; i < pts.length - 1; i++) {
+      const ax = pts[i].x * viewBoxWidth;
+      const ay = pts[i].y * viewBoxHeight;
+      const bx = pts[i + 1].x * viewBoxWidth;
+      const by = pts[i + 1].y * viewBoxHeight;
+
+      const dSq = pointToSegmentDistSq(vx, vy, ax, ay, bx, by);
+      if (dSq <= maxDistSq && dSq < bestDistSq) {
+        bestDistSq = dSq;
+        best = item.value;
+      }
+    }
+  }
+
+  return best;
+}
+
+function pointToSegmentDistSq(
+  px: number,
+  py: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) {
+    const ex = px - ax;
+    const ey = py - ay;
+    return ex * ex + ey * ey;
+  }
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq));
+  const projX = ax + t * dx;
+  const projY = ay + t * dy;
+  const ex = px - projX;
+  const ey = py - projY;
+  return ex * ex + ey * ey;
+}

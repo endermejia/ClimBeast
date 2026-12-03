@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 
 import {
   calculateRouteMoves,
+  computeRouteRenderMetrics,
   computeTopoPointPillRect,
   cyclePointState,
   getPointStateBadge,
@@ -209,6 +210,46 @@ describe('topo-styles.utils', () => {
       expect(rect.textX).toBe(50);
       expect(rect.textY).toBeCloseTo(70.22 + 8.4 * 0.32);
       expect(rect.fontSize).toBeCloseTo(6);
+    });
+  });
+
+  describe('computeRouteRenderMetrics', () => {
+    it('scales proportionally between viewer (1000) and editor (custom image width)', () => {
+      const viewer = computeRouteRenderMetrics(0.0006, true, 1000);
+      const editor = computeRouteRenderMetrics(0.0006, true, 4000);
+
+      expect(editor.strokeW).toBeCloseTo(viewer.strokeW * 4);
+      expect(editor.haloW).toBeCloseTo(viewer.haloW * 4);
+      expect(editor.hitW).toBeCloseTo(viewer.hitW * 4);
+      expect(editor.markerBorderW).toBeCloseTo(viewer.markerBorderW * 4);
+
+      const viewerDash = Number(viewer.lineDash.split(',')[0]);
+      const editorDash = Number(editor.lineDash.split(',')[0]);
+      expect(editorDash).toBeCloseTo(viewerDash * 4);
+
+      const viewerCircleDash = Number(viewer.circleDash.split(',')[0]);
+      const editorCircleDash = Number(editor.circleDash.split(',')[0]);
+      expect(editorCircleDash).toBeCloseTo(viewerCircleDash * 4);
+    });
+
+    it('keeps halo and dashes tight for thin panoramic lines (0.3 - 0.5)', () => {
+      const metrics = computeRouteRenderMetrics(0.0004, true, 1000);
+
+      expect(metrics.strokeW).toBeCloseTo(0.4);
+      expect(metrics.haloW).toBeCloseTo(0.4 + 0.4 * 0.85);
+      expect(metrics.lineDash).toBe('1.2, 1.2');
+      expect(metrics.circleDash).toBe('1.2, 1.2');
+      expect(metrics.hitW).toBeCloseTo(2.5);
+      expect(metrics.markerBorderW).toBeCloseTo(0.25);
+    });
+
+    it('returns none for dasharrays when not dashed', () => {
+      const metrics = computeRouteRenderMetrics(0.0015, false, 2000);
+
+      expect(metrics.lineDash).toBe('none');
+      expect(metrics.circleDash).toBe('none');
+      expect(metrics.strokeW).toBeCloseTo(3);
+      expect(metrics.haloW).toBeCloseTo(3 + 3 * 0.55);
     });
   });
 });
