@@ -266,14 +266,14 @@ const PAGE_SIZE = 20;
                 </div>
 
                 @if (areaWarning(); as warn) {
-                  <div tuiNotification appearance="warning">
+                  <div tuiNotification appearance="warning" class="max-w-full">
                     @for (seg of warn | linkifySegments; track $index) {
                       @if (seg.url) {
                         <a
                           [href]="seg.url"
                           target="_blank"
                           rel="noopener noreferrer"
-                          class="underline font-semibold"
+                          class="inline-block max-w-full align-bottom overflow-hidden whitespace-nowrap underline font-semibold text-ellipsis"
                           >{{ seg.text }}</a
                         >
                       } @else {
