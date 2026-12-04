@@ -49,6 +49,7 @@ import { CachedTranslateLoader } from '../services/cached-translate-loader';
 import { errorInterceptor } from '../services/error.interceptor';
 import { LanguageService } from '../services/language.service';
 import { PushSubscriptionService } from '../services/push-subscription.service';
+import { PwaInstallService } from '../services/pwa-install.service';
 import { provideSupabaseConfig } from '../services/supabase.service';
 import { SwipeNavigationService } from '../services/swipe-navigation.service';
 import { ThemeService } from '../services/theme.service';
@@ -166,6 +167,8 @@ export const appConfig: ApplicationConfig = {
     provideAppInitializer(() => {
       if (inject(IS_BROWSER)) {
         inject(PushSubscriptionService);
+        // Escucha `beforeinstallprompt` desde el arranque para no perderlo.
+        inject(PwaInstallService);
       }
     }),
     provideServiceWorker('service-worker.js', {

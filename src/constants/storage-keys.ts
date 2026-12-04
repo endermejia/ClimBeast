@@ -16,6 +16,7 @@ export const STORAGE_KEYS = {
   unrecoverableReloadTs: 'lw_unrecoverable_reload_ts',
   userLocation: 'lw_user_location',
   exploreLastTab: 'lw_explore_last_tab',
+  installPromptDismissed: 'lw_install_prompt_dismissed',
 
   // Preferencias de UI
   theme: 'app_theme',

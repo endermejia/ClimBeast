@@ -23,6 +23,7 @@ import { ConsentService } from '../services/consent.service';
 import { LocalStorage } from '../services/local-storage';
 import { NotificationService } from '../services/notification.service';
 import { OfflineWarmupService } from '../services/offline-warmup.service';
+import { PwaInstallService } from '../services/pwa-install.service';
 import { RealtimeService } from '../services/realtime.service';
 import { ScrollService } from '../services/scroll.service';
 import { SeoService } from '../services/seo.service';
@@ -107,6 +108,8 @@ export class AppComponent implements OnDestroy {
   private readonly supabase = inject(SupabaseService);
   private readonly swUpdate = inject(SwUpdate);
   private readonly offlineWarmup = inject(OfflineWarmupService);
+  private readonly pwaInstall = inject(PwaInstallService);
+  private installPromptShown = false;
 
   /**
    * Ruta actual sin query/hash. El valor inicial sale de la URL de forma
@@ -158,6 +161,22 @@ export class AppComponent implements OnDestroy {
       );
       if (this.isBrowser && !isLegalPage && !this.consent.hasDecided()) {
         this.notifications.showGdpr();
+      }
+    });
+
+    // Oferta de instalación de la PWA: se muestra una sola vez por sesión,
+    // después de que el usuario haya decidido sobre las cookies, y solo si
+    // hay una acción útil (prompt nativo o pasos manuales en Safari/iOS).
+    effect(() => {
+      if (
+        this.isBrowser &&
+        this.showNavbar() &&
+        this.consent.hasDecided() &&
+        !this.installPromptShown &&
+        this.pwaInstall.shouldOfferInstall()
+      ) {
+        this.installPromptShown = true;
+        this.notifications.showInstallApp();
       }
     });
 

@@ -72,6 +72,7 @@ import { FollowRequestsDialogComponent } from '../../components/dialogs/follow-r
 import { Profile8aSectionComponent } from '../../components/user-profile/profile-8a-section';
 import { ProfileDangerZoneComponent } from '../../components/user-profile/profile-danger-zone';
 import { ProfileGeneralSectionComponent } from '../../components/user-profile/profile-general-section';
+import { ProfileInstallAppComponent } from '../../components/user-profile/profile-install-app';
 import { ProfileNotificationsComponent } from '../../components/user-profile/profile-notifications';
 import { ProfilePreferencesComponent } from '../../components/user-profile/profile-preferences';
 import { ProfilePrivacyComponent } from '../../components/user-profile/profile-privacy';
@@ -104,6 +105,7 @@ interface Country {
     Profile8aSectionComponent,
     ProfileDangerZoneComponent,
     ProfileGeneralSectionComponent,
+    ProfileInstallAppComponent,
     ProfileNotificationsComponent,
     ProfilePreferencesComponent,
     ProfilePrivacyComponent,
@@ -198,6 +200,9 @@ interface Country {
           (privateProfileChange)="onPrivateProfileChange($event)"
           (openCookieSettings)="openCookieSettingsDialog()"
         />
+
+        <!-- Install as PWA -->
+        <app-profile-install-app />
 
         <!-- Account Actions Header -->
         <h2
