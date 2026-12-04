@@ -233,6 +233,7 @@ export class TopoViewerComponent {
   readonly topoName = input<string>('');
   readonly renderedRoutes = input<RenderedRoute[]>([]);
   readonly hideUnselected = input(false);
+  readonly requireRouteSelection = input(false);
   readonly hasAccess = input(false);
   readonly selectedRouteId = input<string | number | null>(null);
   readonly hoveredRouteId = input<string | number | null>(null);
@@ -317,11 +318,22 @@ export class TopoViewerComponent {
         queueMicrotask(() => this.centerOnRoute());
       }
     });
+
+    effect(() => {
+      if (
+        this.isFullscreen() &&
+        this.requireRouteSelection() &&
+        this.selectedRouteId() === null
+      ) {
+        this.ensureRouteSelected();
+      }
+    });
   }
 
   protected onWheel(event: Event): void {
     this.hoveredRouteIdChange.emit(null);
     this.zoomPan.onWheel(event);
+    this.ensureRouteSelectedWhenZoomed();
   }
 
   protected onTouchStart(event: Event): void {
@@ -334,6 +346,7 @@ export class TopoViewerComponent {
     this.lastTouchTime = Date.now();
     this.hoveredRouteIdChange.emit(null);
     this.zoomPan.onTouchMove(event);
+    this.ensureRouteSelectedWhenZoomed();
   }
 
   protected onTouchEnd(): void {
@@ -405,7 +418,8 @@ export class TopoViewerComponent {
     const isCurrent =
       this.selectedRouteId() === route.route_id ||
       String(this.selectedRouteId()) === String(route.route_id);
-    const next: string | number | null = isCurrent ? null : route.route_id;
+    const next: string | number | null =
+      isCurrent && !this.requireRouteSelection() ? null : route.route_id;
     this.selectedRouteIdChange.emit(next);
   }
 
@@ -424,6 +438,10 @@ export class TopoViewerComponent {
     }
 
     if (this.selectedRouteId() !== null) {
+      if (this.requireRouteSelection()) {
+        if (!this.isFullscreen()) this.toggleFullscreen(!!this.topoImage());
+        return;
+      }
       this.selectedRouteIdChange.emit(null);
       return;
     }
@@ -440,15 +458,38 @@ export class TopoViewerComponent {
 
   private handleBackgroundDblClick(): void {
     this.hoveredRouteIdChange.emit(null);
-    if (this.selectedRouteId() !== null) {
+    if (this.selectedRouteId() !== null && !this.requireRouteSelection()) {
       this.selectedRouteIdChange.emit(null);
     }
   }
 
   protected toggleFullscreen(value: boolean): void {
     this.hoveredRouteIdChange.emit(null);
+    if (value) this.ensureRouteSelected();
     this.isFullscreen.set(value);
     if (!value) this.zoomPan.resetZoom();
+  }
+
+  private ensureRouteSelectedWhenZoomed(): void {
+    if (
+      this.requireRouteSelection() &&
+      this.zoomScale() > 1 &&
+      this.selectedRouteId() === null
+    ) {
+      this.ensureRouteSelected();
+    }
+  }
+
+  private ensureRouteSelected(): void {
+    if (!this.requireRouteSelection() || this.selectedRouteId() !== null) {
+      return;
+    }
+    const routes = this.renderedRoutes();
+    const firstRoute =
+      routes.find((route) => route.path?.points.length) ?? routes[0];
+    if (firstRoute) {
+      this.selectedRouteIdChange.emit(firstRoute.route_id);
+    }
   }
 
   protected selectPrevRoute(): void {

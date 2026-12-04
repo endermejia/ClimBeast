@@ -501,6 +501,7 @@ export class TopoRoutesTableComponent {
     const isCurrent =
       this.selectedRouteId() === routeId ||
       String(this.selectedRouteId()) === String(routeId);
+    if (isCurrent && this.isIndoor()) return;
     this.selectedRouteIdChange.emit(isCurrent ? null : routeId);
   }
 

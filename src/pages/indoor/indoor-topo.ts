@@ -117,6 +117,7 @@ import { TopoPageBase } from '../area/topo-page-base';
                 [topoName]="t.name"
                 [renderedRoutes]="filteredRenderedTopoRoutes()"
                 [hideUnselected]="true"
+                [requireRouteSelection]="true"
                 [hasAccess]="true"
                 [selectedRouteId]="selectedRouteId()"
                 [hoveredRouteId]="hoveredRouteId()"
