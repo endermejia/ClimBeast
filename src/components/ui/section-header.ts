@@ -64,7 +64,7 @@ export interface SectionHeaderAction {
             [itemsLimit]="isMobile && breadcrumbs.length > 1 ? 2 : 1"
             ngSkipHydration
           >
-            @for (item of breadcrumbs; track item.routerLink) {
+            @for (item of breadcrumbs; track $index + '-' + item.caption) {
               @if (item.options?.length) {
                 <button
                   *tuiItem
