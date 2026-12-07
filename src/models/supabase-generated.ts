@@ -3940,51 +3940,6 @@ export type Database = {
         };
         Relationships: [];
       };
-      user_pyramid_slots: {
-        Row: {
-          climbing_kind: Database['public']['Enums']['climbing_kind'];
-          created_at: string;
-          id: string;
-          level: number;
-          position: number;
-          route_id: number | null;
-          updated_at: string;
-          user_id: string;
-          year: number;
-        };
-        ComputedFields: never;
-        Insert: {
-          climbing_kind?: Database['public']['Enums']['climbing_kind'];
-          created_at?: string;
-          id?: string;
-          level: number;
-          position: number;
-          route_id?: number | null;
-          updated_at?: string;
-          user_id: string;
-          year: number;
-        };
-        Update: {
-          climbing_kind?: Database['public']['Enums']['climbing_kind'];
-          created_at?: string;
-          id?: string;
-          level?: number;
-          position?: number;
-          route_id?: number | null;
-          updated_at?: string;
-          user_id?: string;
-          year?: number;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'user_pyramid_slots_route_id_fkey';
-            columns: ['route_id'];
-            isOneToOne: false;
-            referencedRelation: 'routes';
-            referencedColumns: ['id'];
-          },
-        ];
-      };
       user_reports: {
         Row: {
           created_at: string;
