@@ -27,7 +27,14 @@ export interface PlaceCardItem {
   grades?: AmountByEveryGrade | null;
   routes_count?: number;
   crags_count?: number;
-  crags?: { id: string | number; name: string; slug: string }[] | null;
+  crags?:
+    | {
+        id: string | number;
+        name: string;
+        slug: string;
+        ascents_count?: number;
+      }[]
+    | null;
   topos_count?: number;
   topos?:
     | {
@@ -274,9 +281,16 @@ export class PlaceCardComponent {
     this.item()?.area_slug ?? '',
   ]);
 
-  protected readonly visibleCrags = computed(() =>
-    (this.item()?.crags ?? []).slice(0, MAX_VISIBLE_AREA_CRAGS),
-  );
+  protected readonly visibleCrags = computed(() => {
+    const crags = this.item()?.crags ?? [];
+    const hasAscents = crags.some((c) => typeof c.ascents_count === 'number');
+    const sorted = hasAscents
+      ? [...crags].sort(
+          (a, b) => (b.ascents_count ?? 0) - (a.ascents_count ?? 0),
+        )
+      : crags;
+    return sorted.slice(0, MAX_VISIBLE_AREA_CRAGS);
+  });
 
   protected readonly hasMoreCrags = computed(
     () => (this.item()?.crags?.length ?? 0) > MAX_VISIBLE_AREA_CRAGS,
@@ -288,7 +302,11 @@ export class PlaceCardComponent {
     if (!data?.topos?.length || !kind) {
       return [];
     }
-    return data.topos.slice(0, MAX_VISIBLE_TOPOS).map((topo) => {
+    const topos =
+      kind === 'area' && data.crags?.length
+        ? this.sortAreaToposByCragAscents(data.topos, data.crags)
+        : data.topos;
+    return topos.slice(0, MAX_VISIBLE_TOPOS).map((topo) => {
       if (kind === 'indoor') {
         return {
           ...topo,
@@ -314,6 +332,28 @@ export class PlaceCardComponent {
       };
     });
   });
+
+  private sortAreaToposByCragAscents(
+    topos: NonNullable<PlaceCardItem['topos']>,
+    crags: NonNullable<PlaceCardItem['crags']>,
+  ): NonNullable<PlaceCardItem['topos']> {
+    const hasAscents = crags.some((c) => typeof c.ascents_count === 'number');
+    if (!hasAscents) {
+      return topos;
+    }
+    const ascentsBySlug = new Map<string, number>(
+      crags.map((crag) => [crag.slug, crag.ascents_count ?? 0]),
+    );
+    return [...topos].sort((a, b) => {
+      const ascentsA = a.crag_slug
+        ? (ascentsBySlug.get(a.crag_slug) ?? -1)
+        : -1;
+      const ascentsB = b.crag_slug
+        ? (ascentsBySlug.get(b.crag_slug) ?? -1)
+        : -1;
+      return ascentsB - ascentsA;
+    });
+  }
 
   protected readonly hasMoreTopos = computed(
     () => (this.item()?.topos?.length ?? 0) > MAX_VISIBLE_TOPOS,

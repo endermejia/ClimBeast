@@ -11,13 +11,12 @@ import { SeoService } from '../../services/seo.service';
 
 import { AscentTypeComponent } from '../../components/ascent/ascent-type';
 import { GradeComponent } from '../../components/ui/avatar-grade';
-import { PlaceCardComponent } from '../../components/ui/place-card';
-
 import {
-  ClimbingKinds,
-  CragListItem,
-  VERTICAL_LIFE_GRADES,
-} from '../../models';
+  PlaceCardComponent,
+  PlaceCardItem,
+} from '../../components/ui/place-card';
+
+import { VERTICAL_LIFE_GRADES } from '../../models';
 
 @Component({
   selector: 'app-landing',
@@ -222,7 +221,7 @@ import {
                   <span class="font-bold">Hay bruneta</span>
                   <span class="mx-1.5 opacity-70 text-sm">&bull;</span>
                   <span class="text-sm opacity-70"
-                    >{{ mockCrag().name }} ({{ mockCrag().area_name }})</span
+                    >{{ mockCragName() }} ({{ mockArea().name }})</span
                   >
                 </div>
                 <div
@@ -313,7 +312,7 @@ import {
             </div>
           </div>
           <div class="w-full lg:w-96 shrink-0 shadow-lg rounded-3xl">
-            <app-place-card kind="crag" [item]="mockCrag()" />
+            <app-place-card kind="area" [item]="mockArea()" />
           </div>
         </section>
       </main>
@@ -386,30 +385,50 @@ export class LandingComponent {
 
   protected readonly currentYear = new Date().getFullYear();
 
-  protected readonly mockCrag = computed<CragListItem>(() => ({
+  protected readonly mockCragName = computed(
+    () => this.translate.instant('landing.demo.mockCragName') || 'Aéreo',
+  );
+
+  protected readonly mockArea = computed<PlaceCardItem>(() => ({
     id: 1,
-    name: this.translate.instant('landing.demo.mockCragName') || 'Aéreo',
-    slug: 'el-aereo',
-    area_id: 1,
-    area_name:
-      this.translate.instant('landing.demo.mockAreaName') || 'Agujas Rojas',
-    area_slug: 'agujas-rojas',
-    routes_count: 12,
-    topos_count: 2,
+    name: this.translate.instant('landing.demo.mockAreaName') || 'Agujas Rojas',
+    slug: 'agujas-rojas',
     liked: true,
-    created_at: '2026-01-01T00:00:00Z',
-    climbing_kind: [ClimbingKinds.SPORT],
-    shade_morning: false,
-    shade_afternoon: false,
-    shade_all_day: false,
-    sun_all_day: false,
-    user_creator_id: 'mock-user-creator',
+    crags_count: 4,
+    crags: [
+      {
+        id: 1,
+        name: this.mockCragName(),
+        slug: 'el-aereo',
+        ascents_count: 142,
+      },
+      {
+        id: 2,
+        name: 'El Mirador',
+        slug: 'el-mirador',
+        ascents_count: 98,
+      },
+      {
+        id: 3,
+        name: 'La Cueva',
+        slug: 'la-cueva',
+        ascents_count: 64,
+      },
+      {
+        id: 4,
+        name: 'Pared Norte',
+        slug: 'pared-norte',
+        ascents_count: 21,
+      },
+    ],
+    topos_count: 4,
     topos: [
       {
         id: 1,
         name:
           this.translate.instant('landing.demo.mockTopo1') || 'Vías clásicas',
         slug: 'clasicas',
+        crag_slug: 'el-aereo',
       },
       {
         id: 2,
@@ -417,15 +436,37 @@ export class LandingComponent {
           this.translate.instant('landing.demo.mockTopo2') ||
           'Placa y desplome',
         slug: 'placa-desplome',
+        crag_slug: 'el-aereo',
+      },
+      {
+        id: 3,
+        name: 'El Mirador (1)',
+        slug: 'el-mirador-1',
+        crag_slug: 'el-mirador',
+      },
+      {
+        id: 4,
+        name: 'Pared Norte (1)',
+        slug: 'pared-norte-1',
+        crag_slug: 'pared-norte',
       },
     ],
     grades: {
-      [VERTICAL_LIFE_GRADES.G6a]: 2,
-      [VERTICAL_LIFE_GRADES.G6b]: 3,
-      [VERTICAL_LIFE_GRADES.G6c]: 2,
-      [VERTICAL_LIFE_GRADES.G7a]: 3,
-      [VERTICAL_LIFE_GRADES.G7b]: 1,
-      [VERTICAL_LIFE_GRADES.G7c]: 1,
+      [VERTICAL_LIFE_GRADES.G4c]: 8,
+      [VERTICAL_LIFE_GRADES.G5a]: 14,
+      [VERTICAL_LIFE_GRADES.G5b]: 16,
+      [VERTICAL_LIFE_GRADES.G5c]: 18,
+      [VERTICAL_LIFE_GRADES.G6a]: 28,
+      [VERTICAL_LIFE_GRADES.G6b]: 32,
+      [VERTICAL_LIFE_GRADES.G6c]: 26,
+      [VERTICAL_LIFE_GRADES.G7a]: 34,
+      [VERTICAL_LIFE_GRADES.G7b]: 29,
+      [VERTICAL_LIFE_GRADES.G7c]: 21,
+      [VERTICAL_LIFE_GRADES.G8a]: 18,
+      [VERTICAL_LIFE_GRADES.G8b]: 12,
+      [VERTICAL_LIFE_GRADES.G8c]: 6,
+      [VERTICAL_LIFE_GRADES.G9a]: 2,
+      [VERTICAL_LIFE_GRADES.G0]: 3,
     },
   }));
 

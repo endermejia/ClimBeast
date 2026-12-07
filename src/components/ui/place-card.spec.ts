@@ -224,6 +224,76 @@ describe('PlaceCardComponent', () => {
       expect(linksOf(fixture)).toContain('/area/el-chorro?tab=topos');
     });
 
+    it('should prioritize area crags and topos from crags with the most ascents', () => {
+      componentRef.setInput('item', {
+        ...mockArea,
+        crags: [
+          {
+            id: 1,
+            name: 'Cuerno de Rino',
+            slug: 'cuerno-de-rino',
+            ascents_count: 5,
+          },
+          { id: 2, name: 'Wild Side', slug: 'wild-side', ascents_count: 120 },
+          {
+            id: 3,
+            name: 'Ojo de Odra',
+            slug: 'ojo-de-odra',
+            ascents_count: 85,
+          },
+          {
+            id: 4,
+            name: 'El Coliseo',
+            slug: 'el-coliseo',
+            ascents_count: 40,
+          },
+        ],
+        topos: [
+          {
+            id: 10,
+            name: 'Cuerno de Rino (1)',
+            slug: 'cuerno-1',
+            crag_slug: 'cuerno-de-rino',
+          },
+          {
+            id: 11,
+            name: 'El Coliseo (1)',
+            slug: 'coliseo-1',
+            crag_slug: 'el-coliseo',
+          },
+          {
+            id: 12,
+            name: 'Wild Side (1)',
+            slug: 'wild-1',
+            crag_slug: 'wild-side',
+          },
+          {
+            id: 13,
+            name: 'Ojo de Odra (1)',
+            slug: 'ojo-1',
+            crag_slug: 'ojo-de-odra',
+          },
+        ],
+      });
+      fixture.detectChanges();
+
+      const cragItems = Array.from(
+        fixture.nativeElement.querySelectorAll('ul li a'),
+      ).map((el) => (el as HTMLElement).textContent?.trim());
+      expect(cragItems).toEqual(['Wild Side', 'Ojo de Odra', 'El Coliseo']);
+
+      const topoChips = Array.from(
+        fixture.nativeElement.querySelectorAll(
+          'a:has(tui-icon[icon="/image/topo.svg"])',
+        ),
+      ).map((el) => (el as HTMLElement).textContent?.trim());
+      expect(topoChips).toEqual([
+        'Wild Side (1)',
+        'Ojo de Odra (1)',
+        'El Coliseo (1)',
+      ]);
+    });
+
     it('should render sectors as a list without repeating icons', () => {
       componentRef.setInput('item', mockArea);
       fixture.detectChanges();

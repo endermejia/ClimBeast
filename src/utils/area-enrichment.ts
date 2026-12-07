@@ -30,8 +30,8 @@ function isAreaTopoSummary(value: unknown): value is AreaTopoSummary {
 
 /**
  * Adjunta los sectores (ordenados por encadenes descendente y nombre)
- * y croquis (ordenados alfabéticamente) devueltos por `get_area_cards_summary`
- * a cada área por `id`.
+ * y croquis (priorizando los de los sectores con más encadenes y luego por nombre)
+ * devueltos por `get_area_cards_summary` a cada área por `id`.
  */
 export function enrichAreasWithCragsAndTopos<
   T extends {
@@ -58,9 +58,19 @@ export function enrichAreasWithCragsAndTopos<
           a.name.localeCompare(b.name),
       );
 
+    const cragRankBySlug = new Map<string, number>(
+      crags.map((crag, index) => [crag.slug, index]),
+    );
+
     const topos = (Array.isArray(row.topos) ? row.topos : [])
       .filter(isAreaTopoSummary)
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => {
+        const rankA =
+          cragRankBySlug.get(a.crag_slug) ?? Number.MAX_SAFE_INTEGER;
+        const rankB =
+          cragRankBySlug.get(b.crag_slug) ?? Number.MAX_SAFE_INTEGER;
+        return rankA - rankB || a.name.localeCompare(b.name);
+      });
 
     byAreaId.set(row.area_id, { crags, topos });
   }

@@ -15,7 +15,7 @@ interface TestArea {
 }
 
 describe('enrichAreasWithCragsAndTopos', () => {
-  it('attaches crags sorted by ascents_count desc then name, and topos sorted alphabetically', () => {
+  it('attaches crags sorted by ascents_count desc then name, and topos ordered by their crag ascents_count desc then name', () => {
     const areas: TestArea[] = [
       { id: 1, name: 'El Chorro' },
       { id: 2, name: 'Rodellar' },
@@ -29,8 +29,9 @@ describe('enrichAreasWithCragsAndTopos', () => {
           { id: 30, name: 'Albercones', slug: 'albercones', ascents_count: 5 },
         ],
         topos: [
-          { id: 101, name: 'Zeta', slug: 'zeta', crag_slug: 'frontales' },
           { id: 100, name: 'Alfa', slug: 'alfa', crag_slug: 'amptrax' },
+          { id: 101, name: 'Zeta', slug: 'zeta', crag_slug: 'frontales' },
+          { id: 102, name: 'Beta', slug: 'beta', crag_slug: 'frontales' },
         ],
       },
     ];
@@ -43,8 +44,9 @@ describe('enrichAreasWithCragsAndTopos', () => {
       { id: 10, name: 'Amptrax', slug: 'amptrax', ascents_count: 5 },
     ]);
     expect(result[0].topos).toEqual([
-      { id: 100, name: 'Alfa', slug: 'alfa', crag_slug: 'amptrax' },
+      { id: 102, name: 'Beta', slug: 'beta', crag_slug: 'frontales' },
       { id: 101, name: 'Zeta', slug: 'zeta', crag_slug: 'frontales' },
+      { id: 100, name: 'Alfa', slug: 'alfa', crag_slug: 'amptrax' },
     ]);
     expect(result[1].crags).toEqual([]);
     expect(result[1].topos).toEqual([]);
