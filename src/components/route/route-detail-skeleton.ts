@@ -48,6 +48,7 @@ import { ChartAscentsByGradeComponent } from '../charts/chart-ascents-by-grade';
           <div class="flex flex-col gap-4 items-center justify-center w-full">
             <app-chart-ascents-by-grade
               [ascents]="[]"
+              gradeLabel=""
               [tuiSkeleton]="true"
               class="w-full"
             />
