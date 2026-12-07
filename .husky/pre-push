@@ -1,0 +1,2 @@
+# Block push if Angular compilation (TypeScript + templates) fails
+bun run typecheck

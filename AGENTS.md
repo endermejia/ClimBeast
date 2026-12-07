@@ -21,13 +21,14 @@ Within each group: alphabetically by import path.
 
 ## Pre-commit Requirements
 
-Before committing, ensure ALL of the following pass:
+Before committing/pushing, ensure ALL of the following pass:
 
-1. `npm run build` — Compiles without errors (always run this before finishing any change)
-2. `npm run lint` — ESLint passes
-3. `npm run check:imports` — Import ordering correct
-4. `npm test` — Tests pass
-5. `npm run format` — Prettier formatting
+1. `bun run typecheck` (`ngc --noEmit -p tsconfig.app.json`) — Full Angular TypeScript + template compilation (enforced by `.husky/pre-push`; never rely on `tsc --noEmit` alone because it skips Angular templates)
+2. `npm run build` — Compiles without errors (when Node is available)
+3. `npm run lint` — ESLint passes
+4. `npm run check:imports` — Import ordering correct
+5. `npm test` — Tests pass
+6. `npm run format` — Prettier formatting
 
 ## Component & Reactivity Conventions
 

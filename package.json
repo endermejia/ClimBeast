@@ -10,6 +10,7 @@
     "start": "ng serve --hmr=false",
     "start:hmr": "ng serve",
     "build": "ng build",
+    "typecheck": "ngc --noEmit -p tsconfig.app.json",
     "serve:ssr:climbeast": "bun dist/climbeast/server/server.mjs",
     "watch": "ng build --watch --configuration development",
     "supabase:init": "bunx supabase login",
