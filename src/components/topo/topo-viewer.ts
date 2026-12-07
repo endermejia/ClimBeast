@@ -10,6 +10,7 @@ import {
   output,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 
 import { TuiButton, TuiDataList, TuiDropdown, TuiIcon } from '@taiga-ui/core';
@@ -235,10 +236,16 @@ import {
               <ng-template #routeDropdownContent>
                 <tui-data-list size="s">
                   @for (item of selectableRoutes(); track item.route_id) {
+                    @let isSelected =
+                      item.route_id === selectedRouteId() ||
+                      '' + item.route_id === '' + selectedRouteId();
                     <button
+                      #routeOption
                       tuiOption
                       new
                       type="button"
+                      [attr.data-route-id]="item.route_id"
+                      [class.bg-(--tui-background-neutral-1)]="isSelected"
                       (click)="onRouteSelect(item.route_id)"
                     >
                       <span
@@ -250,13 +257,7 @@ import {
                           [kind]="item.route.climbing_kind"
                           size="s"
                         />
-                        <span
-                          class="truncate"
-                          [class.font-bold]="
-                            item.route_id === selectedRouteId() ||
-                            '' + item.route_id === '' + selectedRouteId()
-                          "
-                        >
+                        <span class="truncate" [class.font-bold]="isSelected">
                           {{ item.route.name }}
                         </span>
                       </span>
@@ -333,6 +334,8 @@ export class TopoViewerComponent {
   protected readonly fullscreenZoomContainer = viewChild<
     ElementRef<HTMLDivElement>
   >('fullscreenZoomContainer');
+  private readonly routeOptions =
+    viewChildren<ElementRef<HTMLButtonElement>>('routeOption');
 
   protected readonly isFullscreen = signal(false);
   protected readonly routeDropdownOpen = signal(false);
@@ -406,6 +409,27 @@ export class TopoViewerComponent {
     effect(() => {
       if (this.isFullscreen() && this.selectedRouteId() === null) {
         this.ensureRouteSelected(true);
+      }
+    });
+
+    effect(() => {
+      if (!this.isBrowser || !this.routeDropdownOpen()) return;
+      const options = this.routeOptions();
+      const selectedId = this.selectedRouteId();
+      if (selectedId === null || selectedId === undefined || !options.length) {
+        return;
+      }
+      const selectedKey = String(selectedId);
+      const match = options.find(
+        (el) => el.nativeElement.dataset['routeId'] === selectedKey,
+      );
+      if (match) {
+        requestAnimationFrame(() => {
+          match.nativeElement.scrollIntoView({
+            block: 'center',
+            behavior: 'auto',
+          });
+        });
       }
     });
   }
