@@ -205,6 +205,7 @@ import { TopoPageBase } from './topo-page-base';
                 class="relative w-full h-full lg:col-span-2 min-w-0 min-h-0 overflow-hidden"
               >
                 <app-topo-viewer
+                  #topoViewer
                   class="relative block w-full h-full min-w-0"
                   [topoImage]="topoImageResource.value()"
                   [topoName]="t.name"
@@ -216,7 +217,23 @@ import { TopoPageBase } from './topo-page-base';
                   (hoveredRouteIdChange)="hoveredRouteId.set($event)"
                   (imageRatioChange)="imageRatio.set($event)"
                 />
-                <div class="absolute right-4 top-4 z-10 pointer-events-none">
+                <div
+                  class="absolute right-4 top-4 z-10 flex items-center gap-2 pointer-events-none"
+                >
+                  @if (topoImageResource.value()) {
+                    <button
+                      tuiIconButton
+                      type="button"
+                      size="s"
+                      appearance="primary-grayscale"
+                      iconStart="@tui.maximize-2"
+                      class="pointer-events-auto"
+                      [title]="'fullscreen' | translate"
+                      (click.zoneless)="topoViewer.openFullscreen()"
+                    >
+                      {{ 'fullscreen' | translate }}
+                    </button>
+                  }
                   <tui-badged-content>
                     @if (hasActiveFilters()) {
                       <tui-badge-notification

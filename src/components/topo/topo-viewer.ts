@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { TuiButton } from '@taiga-ui/core';
+import { TuiButton, TuiHint } from '@taiga-ui/core';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -39,6 +39,7 @@ import {
     TopoRouteRendererComponent,
     TranslatePipe,
     TuiButton,
+    TuiHint,
   ],
   template: `
     <!-- Normal view -->
@@ -103,118 +104,124 @@ import {
     <!-- Fullscreen overlay -->
     @if (isFullscreen()) {
       <div
-        #fullscreenContainer
-        class="fixed inset-0 z-1000 flex items-center justify-center overflow-hidden touch-none select-none bg-black/80 backdrop-blur-xl cursor-grab active:cursor-grabbing"
+        class="fixed inset-0 z-1000 flex flex-col overflow-hidden select-none bg-black/80 backdrop-blur-xl"
         data-swipe-block
-        tabindex="0"
-        (dragstart.zoneless)="$event.preventDefault()"
-        (keydown.enter)="toggleFullscreen(false)"
-        (click)="toggleFullscreen(false)"
-        (wheel.zoneless)="onWheel($event)"
-        (touchstart.zoneless)="onTouchStart($event)"
-        (touchmove.zoneless)="onTouchMove($event)"
-        (touchend.zoneless)="onTouchEnd()"
-        (mousedown.zoneless)="onMouseDown($event)"
-        (mousemove.zoneless)="onMouseMove($event)"
-        (mouseup.zoneless)="onMouseUp()"
-        (mouseleave.zoneless)="onMouseUp()"
-        (window:keydown.arrowLeft)="selectPrevRoute()"
-        (window:keydown.arrowRight)="selectNextRoute()"
-        (window:keydown.escape)="toggleFullscreen(false)"
       >
-        <div class="absolute top-4 right-4 z-1001">
-          <button
-            tuiIconButton
-            type="button"
-            appearance="floating"
-            iconStart="@tui.x"
-            size="s"
-            (click)="toggleFullscreen(false); $event.stopPropagation()"
-          >
-            {{ 'close' | translate }}
-          </button>
-        </div>
-
         <div
-          #fullscreenZoomContainer
-          class="relative transition-transform duration-75 ease-out zoom-container origin-top-left"
-          [class.duration-0!]="zoomPan.dragState.isDragging"
-          (click)="onImageClick(); $event.stopPropagation()"
-          (dblclick)="onImageDblClick(); $event.stopPropagation()"
-          (keydown.enter)="$event.stopPropagation()"
-          tabindex="-1"
-          [style.transform]="
-            'translate(' +
-            zoomPosition().x +
-            'px, ' +
-            zoomPosition().y +
-            'px) scale(' +
-            zoomScale() +
-            ')'
-          "
+          #fullscreenContainer
+          class="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden touch-none cursor-grab active:cursor-grabbing"
+          tabindex="0"
+          (dragstart.zoneless)="$event.preventDefault()"
+          (keydown.enter)="toggleFullscreen(false)"
+          (click)="toggleFullscreen(false)"
+          (wheel.zoneless)="onWheel($event)"
+          (touchstart.zoneless)="onTouchStart($event)"
+          (touchmove.zoneless)="onTouchMove($event)"
+          (touchend.zoneless)="onTouchEnd()"
+          (mousedown.zoneless)="onMouseDown($event)"
+          (mousemove.zoneless)="onMouseMove($event)"
+          (mouseup.zoneless)="onMouseUp()"
+          (mouseleave.zoneless)="onMouseUp()"
+          (window:keydown.arrowLeft)="selectPrevRoute()"
+          (window:keydown.arrowRight)="selectNextRoute()"
+          (window:keydown.escape)="toggleFullscreen(false)"
         >
-          <img
-            #topoImgFullscreen
-            [src]="topoImage() || ('topo' | iconSrc)"
-            [alt]="topoName()"
-            class="w-full h-auto block max-w-none select-none"
-            draggable="false"
-            loading="lazy"
-            decoding="async"
-            (load)="onImageLoad($event)"
-          />
-          <app-topo-route-renderer
-            [renderedRoutes]="displayedRoutes()"
-            [imageRatio]="imageRatio()"
-            [selectedRouteId]="selectedRouteId()"
-            [hoveredRouteId]="hoveredRouteId()"
-            [hasAccess]="hasAccess()"
-            [isGlowActive]="true"
-            (pathClick)="onPathClick($event.event, $event.route)"
-            (hoverRoute)="onHoverRoute($event)"
-            (unhoverRoute)="onUnhoverRoute()"
-          />
+          <div class="absolute top-4 right-4 z-1001">
+            <button
+              tuiIconButton
+              type="button"
+              appearance="floating"
+              iconStart="@tui.x"
+              size="s"
+              (click)="toggleFullscreen(false); $event.stopPropagation()"
+            >
+              {{ 'close' | translate }}
+            </button>
+          </div>
+
+          <div
+            #fullscreenZoomContainer
+            class="relative transition-transform duration-75 ease-out zoom-container origin-top-left"
+            [class.duration-0!]="zoomPan.dragState.isDragging"
+            (click)="onImageClick(); $event.stopPropagation()"
+            (dblclick)="onImageDblClick(); $event.stopPropagation()"
+            (keydown.enter)="$event.stopPropagation()"
+            tabindex="-1"
+            [style.transform]="
+              'translate(' +
+              zoomPosition().x +
+              'px, ' +
+              zoomPosition().y +
+              'px) scale(' +
+              zoomScale() +
+              ')'
+            "
+          >
+            <img
+              #topoImgFullscreen
+              [src]="topoImage() || ('topo' | iconSrc)"
+              [alt]="topoName()"
+              class="w-full h-auto block max-w-none select-none"
+              draggable="false"
+              loading="lazy"
+              decoding="async"
+              (load)="onImageLoad($event)"
+            />
+            <app-topo-route-renderer
+              [renderedRoutes]="displayedRoutes()"
+              [imageRatio]="imageRatio()"
+              [selectedRouteId]="selectedRouteId()"
+              [hoveredRouteId]="hoveredRouteId()"
+              [hasAccess]="hasAccess()"
+              [isGlowActive]="true"
+              (pathClick)="onPathClick($event.event, $event.route)"
+              (hoverRoute)="onHoverRoute($event)"
+              (unhoverRoute)="onUnhoverRoute()"
+            />
+          </div>
         </div>
 
         @if (hasAccess() && selectedRouteInfo(); as sel) {
           <div
-            class="absolute bottom-6 left-1/2 -translate-x-1/2 bg-(--tui-background-base) border border-(--tui-border-normal) rounded-2xl shadow-2xl p-4 w-[90vw] md:w-auto md:min-w-80 max-w-[95vw] z-10"
+            class="shrink-0 w-full bg-(--tui-background-base) border-t border-(--tui-border-normal) px-2 py-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] z-10 md:absolute md:bottom-6 md:left-1/2 md:-translate-x-1/2 md:w-auto md:min-w-80 md:max-w-[95vw] md:border md:rounded-2xl md:shadow-2xl md:p-3"
             (click)="$event.stopPropagation()"
             (dblclick)="$event.stopPropagation()"
             (keydown.enter)="$event.stopPropagation()"
             tabindex="-1"
           >
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2 min-w-0">
               <button
                 tuiIconButton
                 appearance="flat"
                 size="s"
                 iconStart="@tui.chevron-left"
+                class="shrink-0"
                 [title]="'previous' | translate"
                 [attr.aria-label]="'previous' | translate"
                 (click)="selectPrevRoute(); $event.stopPropagation()"
               ></button>
-              <div class="flex flex-1 items-center gap-3 min-w-0">
-                <div class="flex-1 min-w-0">
-                  <div
-                    class="font-bold text-lg wrap-break-word line-clamp-2 text-center"
-                  >
-                    {{ sel.route.name }}
-                  </div>
-                  <div class="mt-2 text-center">
-                    <app-grade
-                      [grade]="sel.route.grade"
-                      [kind]="sel.route.climbing_kind"
-                      size="m"
-                    />
-                  </div>
-                </div>
+              <div
+                class="flex flex-1 items-center justify-center gap-2 min-w-0"
+              >
+                <app-grade
+                  class="shrink-0"
+                  [grade]="sel.route.grade"
+                  [kind]="sel.route.climbing_kind"
+                  size="s"
+                />
+                <span
+                  class="font-bold text-sm md:text-base truncate min-w-0"
+                  [tuiHint]="sel.route.name"
+                >
+                  {{ sel.route.name }}
+                </span>
               </div>
               <button
                 tuiIconButton
                 appearance="flat"
                 size="s"
                 iconStart="@tui.chevron-right"
+                class="shrink-0"
                 [title]="'next' | translate"
                 [attr.aria-label]="'next' | translate"
                 (click)="selectNextRoute(); $event.stopPropagation()"
@@ -320,12 +327,8 @@ export class TopoViewerComponent {
     });
 
     effect(() => {
-      if (
-        this.isFullscreen() &&
-        this.requireRouteSelection() &&
-        this.selectedRouteId() === null
-      ) {
-        this.ensureRouteSelected();
+      if (this.isFullscreen() && this.selectedRouteId() === null) {
+        this.ensureRouteSelected(true);
       }
     });
   }
@@ -418,8 +421,10 @@ export class TopoViewerComponent {
     const isCurrent =
       this.selectedRouteId() === route.route_id ||
       String(this.selectedRouteId()) === String(route.route_id);
+    const mustKeepSelection =
+      this.requireRouteSelection() || this.isFullscreen();
     const next: string | number | null =
-      isCurrent && !this.requireRouteSelection() ? null : route.route_id;
+      isCurrent && !mustKeepSelection ? null : route.route_id;
     this.selectedRouteIdChange.emit(next);
   }
 
@@ -438,7 +443,7 @@ export class TopoViewerComponent {
     }
 
     if (this.selectedRouteId() !== null) {
-      if (this.requireRouteSelection()) {
+      if (this.requireRouteSelection() || this.isFullscreen()) {
         if (!this.isFullscreen()) this.toggleFullscreen(!!this.topoImage());
         return;
       }
@@ -458,14 +463,24 @@ export class TopoViewerComponent {
 
   private handleBackgroundDblClick(): void {
     this.hoveredRouteIdChange.emit(null);
-    if (this.selectedRouteId() !== null && !this.requireRouteSelection()) {
+    if (
+      this.selectedRouteId() !== null &&
+      !this.requireRouteSelection() &&
+      !this.isFullscreen()
+    ) {
       this.selectedRouteIdChange.emit(null);
+    }
+  }
+
+  openFullscreen(): void {
+    if (this.topoImage()) {
+      this.toggleFullscreen(true);
     }
   }
 
   protected toggleFullscreen(value: boolean): void {
     this.hoveredRouteIdChange.emit(null);
-    if (value) this.ensureRouteSelected();
+    if (value) this.ensureRouteSelected(true);
     this.isFullscreen.set(value);
     if (!value) this.zoomPan.resetZoom();
   }
@@ -480,13 +495,19 @@ export class TopoViewerComponent {
     }
   }
 
-  private ensureRouteSelected(): void {
-    if (!this.requireRouteSelection() || this.selectedRouteId() !== null) {
+  private ensureRouteSelected(force = false): void {
+    if (
+      (!force && !this.requireRouteSelection()) ||
+      !this.hasAccess() ||
+      this.selectedRouteId() !== null
+    ) {
       return;
     }
     const routes = this.renderedRoutes();
-    const firstRoute =
-      routes.find((route) => route.path?.points.length) ?? routes[0];
+    const drawn = routes
+      .filter((route) => route.path && route.path.points.length > 0)
+      .sort((a, b) => a.number - b.number);
+    const firstRoute = drawn[0] ?? routes[0];
     if (firstRoute) {
       this.selectedRouteIdChange.emit(firstRoute.route_id);
     }
