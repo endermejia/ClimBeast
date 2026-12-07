@@ -1,7 +1,6 @@
 import { Component, ElementRef, signal, viewChild } from '@angular/core';
 
-import { TuiButton, TuiIcon } from '@taiga-ui/core';
-import { TuiDialogContext } from '@taiga-ui/core';
+import { TuiButton, TuiDialogContext } from '@taiga-ui/core';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -24,7 +23,7 @@ export interface PhotoViewerData {
 
 @Component({
   selector: 'app-photo-viewer-dialog',
-  imports: [TranslatePipe, TuiButton, TuiIcon],
+  imports: [TranslatePipe, TuiButton],
   template: `
     <div
       #container
@@ -75,13 +74,13 @@ export interface PhotoViewerData {
       <div class="absolute top-4 right-4 z-1001">
         <button
           tuiIconButton
+          type="button"
           appearance="floating"
-          size="l"
-          class="bg-(--tui-background-base) rounded-full"
+          iconStart="@tui.x"
+          size="s"
           (click)="context.completeWith(); $event.stopPropagation()"
-          [attr.aria-label]="'close' | translate"
         >
-          <tui-icon icon="@tui.x" />
+          {{ 'close' | translate }}
         </button>
       </div>
     </div>

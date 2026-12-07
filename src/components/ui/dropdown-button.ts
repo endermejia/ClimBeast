@@ -5,22 +5,29 @@ import { TuiDropdown, TuiIcon } from '@taiga-ui/core';
 @Component({
   selector: 'app-dropdown-button',
   imports: [TuiDropdown, TuiIcon],
+  host: {
+    class: 'inline-flex min-w-0 max-w-full',
+  },
   template: `
     @if (count() > 1) {
       <button
         type="button"
-        class="inline-flex items-center gap-1 font-bold cursor-pointer hover:opacity-80 transition-opacity"
+        class="inline-flex items-center gap-x-1 font-bold cursor-pointer hover:opacity-80 transition-opacity min-w-0 max-w-full text-left"
         [class.text-xl]="size() === 'xl'"
         [class.text-2xl]="size() === '2xl'"
         [tuiDropdown]="content()"
         [(tuiDropdownOpen)]="open"
       >
-        {{ label() }}
-        <tui-icon icon="@tui.chevron-down" [class.rotate-180]="open()" />
+        <span class="truncate min-w-0">{{ label() }}</span>
+        <tui-icon
+          icon="@tui.chevron-down"
+          class="shrink-0"
+          [class.rotate-180]="open()"
+        />
       </button>
     } @else {
       <span
-        class="font-bold"
+        class="block truncate font-bold min-w-0 max-w-full"
         [class.text-xl]="size() === 'xl'"
         [class.text-2xl]="size() === '2xl'"
       >

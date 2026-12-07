@@ -247,40 +247,54 @@ export class UserProfileStatisticsComponent {
     );
   });
 
-  trendData = computed<TrendData>(() => {
-    const source = this.chartSource();
-    if (source.length === 0) return { years: [], series: [], maxY: 0, minY: 0 };
+  trendData = computed<TrendData>(
+    () => {
+      const source = this.chartSource();
+      if (source.length === 0)
+        return { years: [], series: [], maxY: 0, minY: 0 };
 
-    const years = source.map((d) => d.label);
-    const scores = source.map((d) => d.score);
-    const realMin = Math.min(...scores);
-    const realMax = Math.max(...scores);
+      const years = source.map((d) => d.label);
+      const scores = source.map((d) => d.score);
+      const realMin = Math.min(...scores);
+      const realMax = Math.max(...scores);
 
-    const range = realMax - realMin;
-    const safeRange = range === 0 ? realMin * 0.1 || 100 : range;
+      const range = realMax - realMin;
+      const safeRange = range === 0 ? realMin * 0.1 || 100 : range;
 
-    let domMin = Math.floor(realMin - safeRange * 0.2);
-    if (domMin < 0) domMin = 0;
+      let domMin = Math.floor(realMin - safeRange * 0.2);
+      if (domMin < 0) domMin = 0;
 
-    const domMax = Math.ceil(realMax + safeRange * 0.1);
-    const domRange = domMax - domMin;
+      const domMax = Math.ceil(realMax + safeRange * 0.1);
+      const domRange = domMax - domMin;
 
-    const series: TuiPoint[] = [];
-    const xStep = years.length > 1 ? this.width / (years.length - 1) : 0;
+      const series: TuiPoint[] = [];
+      const xStep = years.length > 1 ? this.width / (years.length - 1) : 0;
 
-    scores.forEach((score, index) => {
-      const x = years.length > 1 ? index * xStep : this.width / 2;
-      const y = ((score - domMin) / domRange) * this.height;
-      series.push([x, y]);
-    });
+      scores.forEach((score, index) => {
+        const x = years.length > 1 ? index * xStep : this.width / 2;
+        const y = ((score - domMin) / domRange) * this.height;
+        series.push([x, y]);
+      });
 
-    return {
-      years,
-      series,
-      maxY: domMax,
-      minY: domMin,
-    };
-  });
+      return {
+        years,
+        series,
+        maxY: domMax,
+        minY: domMin,
+      };
+    },
+    {
+      equal: (a, b) =>
+        a.maxY === b.maxY &&
+        a.minY === b.minY &&
+        a.years.length === b.years.length &&
+        a.series.length === b.series.length &&
+        a.years.every((year, i) => year === b.years[i]) &&
+        a.series.every(
+          (pt, i) => pt[0] === b.series[i][0] && pt[1] === b.series[i][1],
+        ),
+    },
+  );
 
   trendDetails = computed<TrendDetail[]>(() => {
     return this.chartSource().map((d) => ({

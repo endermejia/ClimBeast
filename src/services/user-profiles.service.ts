@@ -112,6 +112,7 @@ export class UserProfilesService {
   openAscentCalendarDialog(
     userId?: string,
     user?: UserProfileDto | UserProfileBasicDto | null,
+    initialDate?: string | null,
   ): void {
     const targetUserId = userId || this.supabase.authUserId();
     if (!targetUserId) return;
@@ -129,6 +130,7 @@ export class UserProfilesService {
               data: {
                 userId: targetUserId,
                 user: user || undefined,
+                initialDate: initialDate || undefined,
               },
             },
           ),

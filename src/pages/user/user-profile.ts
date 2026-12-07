@@ -323,20 +323,6 @@ import { IS_BROWSER } from '../../app/is-browser';
                     </button>
                   }
                 }
-
-                @if (hasAscents()) {
-                  <button
-                    tuiButton
-                    type="button"
-                    appearance="secondary"
-                    size="s"
-                    iconStart="@tui.calendar"
-                    [tuiSkeleton]="loading"
-                    (click)="openAscentCalendarDialog()"
-                  >
-                    {{ 'ascentCalendar' | translate }}
-                  </button>
-                }
               </div>
             </app-user-info>
 
@@ -625,15 +611,6 @@ export class UserProfileComponent {
     return value === undefined || value.hasPyramid !== false;
   });
 
-  readonly hasAscents = computed(() => {
-    if (this.isOwnProfile()) return true;
-    const count = safeResourceValue(
-      this.profileData.userTotalAscentsCountResource,
-      undefined,
-    );
-    return count === undefined || count !== 0;
-  });
-
   readonly profileAvatarSrc = computed(() =>
     this.supabase.buildAvatarUrl(this.profile()?.avatar),
   );
@@ -780,15 +757,6 @@ export class UserProfileComponent {
     const userId =
       this.profile()?.id || this.id() || this.supabase.authUserId();
     this.userProfilesService.openFavoritesDialog(userId || undefined);
-  }
-
-  protected openAscentCalendarDialog(): void {
-    const userId =
-      this.profile()?.id || this.id() || this.supabase.authUserId();
-    this.userProfilesService.openAscentCalendarDialog(
-      userId || undefined,
-      this.profile(),
-    );
   }
 
   protected async toggleFollow(): Promise<void> {

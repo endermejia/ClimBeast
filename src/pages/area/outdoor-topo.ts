@@ -38,7 +38,11 @@ import {
   SectionHeaderComponent,
 } from '../../components/ui/section-header';
 
-import type { TopoDetail, TopoRouteWithRoute } from '../../models';
+import type {
+  TopoDetail,
+  TopoListItem,
+  TopoRouteWithRoute,
+} from '../../models';
 
 import { ShadeInfoPipe } from '../../pipes';
 import { clamp } from '../../utils';
@@ -107,23 +111,41 @@ import { TopoPageBase } from './topo-page-base';
                           ')'
                         : '')
                     "
-                    class="text-2xl opacity-70"
+                    class="text-2xl opacity-70 shrink-0"
                   />
                 }
               </ng-container>
 
               <ng-template #topoDropdown>
                 <tui-data-list>
-                  @for (item of sortedAreaTopos(); track item.id) {
-                    <button
-                      tuiOption
-                      new
-                      type="button"
-                      [disabled]="item.id === t.id"
-                      (click.zoneless)="navigateToTopo(item)"
+                  @for (
+                    group of groupedAreaTopos();
+                    track group.cragSlug;
+                    let first = $first
+                  ) {
+                    <div
+                      class="flex items-center gap-2 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-(--tui-text-tertiary) select-none"
+                      [class.pt-1]="first"
+                      [class.pt-2.5]="!first"
                     >
-                      {{ item.name }}
-                    </button>
+                      <span class="truncate">{{ group.cragName }}</span>
+                      <span
+                        class="h-px flex-1 bg-(--tui-border-normal)"
+                        aria-hidden="true"
+                      ></span>
+                    </div>
+                    @for (item of group.topos; track item.id) {
+                      <button
+                        tuiOption
+                        new
+                        type="button"
+                        [tuiAppearance]="group.isCurrentCrag ? 'info' : ''"
+                        [disabled]="item.id === t.id"
+                        (click.zoneless)="navigateToTopo(item)"
+                      >
+                        {{ item.name }}
+                      </button>
+                    }
                   }
                 </tui-data-list>
               </ng-template>
@@ -276,6 +298,86 @@ export class OutdoorTopoComponent extends TopoPageBase {
   protected readonly areaId = computed(
     () => this.topo()?.crag?.area?.id ?? null,
   );
+
+  protected readonly groupedAreaTopos = computed(() => {
+    const topos = this.sortedAreaTopos() as (TopoListItem & {
+      crag_slug?: string;
+    })[];
+    const currentCragSlug = this.cragSlug() || this.topo()?.crag?.slug || '';
+    const crags = this.outdoorData.cragsList();
+
+    const cragNameBySlug = new Map<string, string>();
+    for (const c of crags) {
+      cragNameBySlug.set(c.slug, c.name);
+    }
+    const topoCrag = this.topo()?.crag;
+    if (topoCrag?.slug && topoCrag.name) {
+      cragNameBySlug.set(topoCrag.slug, topoCrag.name);
+    }
+    const detailCrag = this.crag();
+    if (detailCrag?.slug && detailCrag.name) {
+      cragNameBySlug.set(detailCrag.slug, detailCrag.name);
+    }
+
+    const currentCrag = crags.find((c) => c.slug === currentCragSlug);
+    const currentCragTopoIds = new Set(
+      currentCrag?.topos?.map((item) => item.id) ?? [],
+    );
+
+    const currentTopos: (TopoListItem & { crag_slug: string })[] = [];
+    const otherByCrag = new Map<
+      string,
+      (TopoListItem & { crag_slug: string })[]
+    >();
+
+    for (const item of topos) {
+      const slug = item.crag_slug ?? '';
+      const belongsToCurrent =
+        (!!currentCragSlug && slug === currentCragSlug) ||
+        currentCragTopoIds.has(item.id);
+      if (belongsToCurrent) {
+        currentTopos.push({
+          ...item,
+          crag_slug: currentCragSlug || slug,
+        });
+      } else {
+        const list = otherByCrag.get(slug) ?? [];
+        list.push({ ...item, crag_slug: slug });
+        otherByCrag.set(slug, list);
+      }
+    }
+
+    const groups: {
+      cragSlug: string;
+      cragName: string;
+      isCurrentCrag: boolean;
+      topos: (TopoListItem & { crag_slug: string })[];
+    }[] = [];
+
+    if (currentTopos.length > 0) {
+      groups.push({
+        cragSlug: currentCragSlug,
+        cragName:
+          cragNameBySlug.get(currentCragSlug) ||
+          topoCrag?.name ||
+          detailCrag?.name ||
+          currentCragSlug,
+        isCurrentCrag: true,
+        topos: currentTopos,
+      });
+    }
+
+    const otherGroups = [...otherByCrag.entries()]
+      .map(([slug, items]) => ({
+        cragSlug: slug,
+        cragName: cragNameBySlug.get(slug) || slug,
+        isCurrentCrag: false,
+        topos: items,
+      }))
+      .sort((a, b) => a.cragName.localeCompare(b.cragName));
+
+    return [...groups, ...otherGroups];
+  });
 
   private readonly topoImageKey = computed(() => {
     const t = this.topo();

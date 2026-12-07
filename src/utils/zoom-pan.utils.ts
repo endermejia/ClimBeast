@@ -501,6 +501,8 @@ export function handleViewerTouchMove(
     }
   } else if (touchEvent.touches.length === 2) {
     touchEvent.preventDefault();
+    if (drag.initialPinchDist <= 0) return;
+
     const getDistance = (t1: Touch, t2: Touch) =>
       Math.sqrt(
         Math.pow(t2.clientX - t1.clientX, 2) +
@@ -518,29 +520,25 @@ export function handleViewerTouchMove(
 
     state.zoomScale.set(newScale);
 
-    if (newScale <= minScale) {
-      state.zoomPosition.set({ x: 0, y: 0 });
-    } else {
-      const newPos = {
-        x:
-          drag.initialPinchCenter.x -
-          drag.initialPinchRect.left +
-          drag.initialTx -
-          drag.initialMouseX * newScale,
-        y:
-          drag.initialPinchCenter.y -
-          drag.initialPinchRect.top +
-          drag.initialTy -
-          drag.initialMouseY * newScale,
-      };
+    const newPos = {
+      x:
+        drag.initialPinchCenter.x -
+        drag.initialPinchRect.left +
+        drag.initialTx -
+        drag.initialMouseX * newScale,
+      y:
+        drag.initialPinchCenter.y -
+        drag.initialPinchRect.top +
+        drag.initialTy -
+        drag.initialMouseY * newScale,
+    };
 
-      const constrained = calculateConstrainedPosition(
-        newPos,
-        newScale,
-        elements,
-      );
-      state.zoomPosition.set(constrained);
-    }
+    const constrained = calculateConstrainedPosition(
+      newPos,
+      newScale,
+      elements,
+    );
+    state.zoomPosition.set(constrained);
   }
 }
 

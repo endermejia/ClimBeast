@@ -74,4 +74,23 @@ describe('SectionHeaderComponent', () => {
     expect(dropdownBtn).not.toBeNull();
     expect(dropdownBtn?.textContent).toContain('Oasis');
   });
+
+  it('uses horizontal-only gap and single-line truncation on the title heading', async () => {
+    const fixture = TestBed.createComponent(SectionHeaderComponent);
+    fixture.componentRef.setInput(
+      'title',
+      'Very Long Topo Name That Should Truncate On A Single Line',
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const hostEl = fixture.nativeElement as HTMLElement;
+    const h1 = hostEl.querySelector('h1');
+    const titleSpan = h1?.querySelector('span');
+
+    expect(h1?.classList.contains('gap-x-2')).toBe(true);
+    expect(h1?.classList.contains('gap-2')).toBe(false);
+    expect(h1?.classList.contains('min-w-0')).toBe(true);
+    expect(titleSpan?.classList.contains('truncate')).toBe(true);
+  });
 });

@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FollowsService } from '../../services/follows.service';
 import { SupabaseService } from '../../services/supabase.service';
+import { UserProfilesService } from '../../services/user-profiles.service';
 
 import { IS_BROWSER } from '../../app/is-browser';
 import { MockSupabaseService } from '../../testing';
@@ -18,9 +19,11 @@ import { AscentCardHeaderComponent } from './ascent-card-header';
 
 describe('AscentCardHeaderComponent', () => {
   let followedIds: ReturnType<typeof signal<Set<string>>>;
+  let openAscentCalendarDialogSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     followedIds = signal(new Set<string>());
+    openAscentCalendarDialogSpy = vi.fn();
 
     await TestBed.configureTestingModule({
       imports: [AscentCardHeaderComponent, TranslateModule.forRoot()],
@@ -29,6 +32,12 @@ describe('AscentCardHeaderComponent', () => {
         { provide: PLATFORM_ID, useValue: 'browser' },
         { provide: IS_BROWSER, useValue: true },
         { provide: SupabaseService, useClass: MockSupabaseService },
+        {
+          provide: UserProfilesService,
+          useValue: {
+            openAscentCalendarDialog: openAscentCalendarDialogSpy,
+          },
+        },
         {
           provide: FollowsService,
           useValue: {
@@ -76,13 +85,39 @@ describe('AscentCardHeaderComponent', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    const button = el.querySelector('button');
+    const button = el.querySelector(
+      'button[tuiButton]',
+    ) as HTMLButtonElement | null;
     expect(button).not.toBeNull();
     expect(button?.textContent).toContain('edit');
     expect(el.querySelector('[tuiBadge]')?.textContent).toContain('private');
 
     button?.click();
     expect(editSpy).toHaveBeenCalledOnce();
+  });
+
+  it('opens ascent calendar dialog when clicking the date', () => {
+    setAuthUser('user-1');
+    const fixture = TestBed.createComponent(AscentCardHeaderComponent);
+    fixture.componentRef.setInput('userId', 'user-2');
+    fixture.componentRef.setInput('user', { name: 'Bob', avatar: null });
+    fixture.componentRef.setInput('date', '2024-06-15');
+    fixture.componentRef.setInput('showUser', true);
+    fixture.componentRef.setInput('showDate', true);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const dateButton = el.querySelector(
+      'button:not([tuiButton])',
+    ) as HTMLButtonElement | null;
+    expect(dateButton).not.toBeNull();
+
+    dateButton?.click();
+    expect(openAscentCalendarDialogSpy).toHaveBeenCalledWith(
+      'user-2',
+      { id: 'user-2', name: 'Bob', avatar: null },
+      '2024-06-15',
+    );
   });
 
   it('renders edit button and private badge via shared template when showUser is false for own ascent', () => {
@@ -100,13 +135,38 @@ describe('AscentCardHeaderComponent', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    const button = el.querySelector('button');
+    const button = el.querySelector(
+      'button[tuiButton]',
+    ) as HTMLButtonElement | null;
     expect(button).not.toBeNull();
     expect(button?.textContent).toContain('edit');
     expect(el.querySelector('[tuiBadge]')?.textContent).toContain('private');
 
     button?.click();
     expect(editSpy).toHaveBeenCalledOnce();
+  });
+
+  it('opens ascent calendar dialog when clicking the date with showUser false', () => {
+    setAuthUser('user-1');
+    const fixture = TestBed.createComponent(AscentCardHeaderComponent);
+    fixture.componentRef.setInput('userId', 'user-1');
+    fixture.componentRef.setInput('date', '2024-06-15');
+    fixture.componentRef.setInput('showUser', false);
+    fixture.componentRef.setInput('showDate', true);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const dateButton = el.querySelector(
+      'button:not([tuiButton])',
+    ) as HTMLButtonElement | null;
+    expect(dateButton).not.toBeNull();
+
+    dateButton?.click();
+    expect(openAscentCalendarDialogSpy).toHaveBeenCalledWith(
+      'user-1',
+      null,
+      '2024-06-15',
+    );
   });
 
   it('renders follow button when showUser is true for another user', () => {

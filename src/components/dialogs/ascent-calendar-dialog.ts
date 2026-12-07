@@ -35,6 +35,7 @@ import { AscentCardComponent } from '../ascent/ascent-card';
 export interface AscentCalendarDialogData {
   userId: string;
   user?: UserProfileBasicDto;
+  initialDate?: string | null;
 }
 
 /** Lightweight marker entry from the initial dates-only fetch. */
@@ -66,6 +67,7 @@ interface AscentDateMarker {
       >
         <tui-calendar
           appCalendarMonthPicker
+          [month]="displayedMonth()"
           [value]="selectedDay()"
           [markerHandler]="markerHandler()"
           [disabledItemHandler]="disabledItemHandler()"
@@ -108,7 +110,11 @@ interface AscentDateMarker {
               </div>
             } @else {
               @for (ascent of cardDataForSelectedDay(); track ascent.id) {
-                <app-ascent-card [data]="ascent" [showUser]="false" />
+                <app-ascent-card
+                  [data]="ascent"
+                  [showUser]="false"
+                  [showDate]="false"
+                />
               } @empty {
                 <div
                   class="py-16 text-center flex flex-col items-center gap-2 opacity-30"
@@ -142,13 +148,29 @@ export class AscentCalendarDialogComponent {
   private readonly userId = this.context.data.userId;
   private readonly user = this.context.data.user ?? null;
 
-  /** Current day selected by the user. Start at today. */
-  readonly selectedDay = signal<TuiDay>(TuiDay.currentLocal());
+  private readonly initialDay: TuiDay = (() => {
+    const raw = this.context.data.initialDate;
+    if (raw) {
+      const parsed = new Date(raw);
+      if (!Number.isNaN(parsed.getTime())) {
+        return TuiDay.fromLocalNativeDate(parsed);
+      }
+    }
+    return TuiDay.currentLocal();
+  })();
+
+  /** Current day selected by the user. */
+  readonly selectedDay = signal<TuiDay>(this.initialDay);
+
+  /** Month currently shown in the calendar widget. */
+  readonly displayedMonth = signal<TuiMonth>(
+    new TuiMonth(this.initialDay.year, this.initialDay.month),
+  );
 
   /** Current month being displayed (drives monthResource). */
   private readonly currentMonth = signal<{ year: number; month: number }>({
-    year: TuiDay.currentLocal().year,
-    month: TuiDay.currentLocal().month + 1, // 1-based
+    year: this.initialDay.year,
+    month: this.initialDay.month + 1, // 1-based
   });
 
   // ─── Lightweight all-time dates fetch (for markers) ──────────────────────
@@ -285,11 +307,13 @@ export class AscentCalendarDialogComponent {
     // If the clicked day is in a different month, switch
     const { year, month: m1 } = this.currentMonth();
     if (day.year !== year || day.month + 1 !== m1) {
+      this.displayedMonth.set(new TuiMonth(day.year, day.month));
       this.currentMonth.set({ year: day.year, month: day.month + 1 });
     }
   }
 
   onMonthChange(month: TuiMonth): void {
+    this.displayedMonth.set(month);
     this.currentMonth.set({ year: month.year, month: month.month + 1 });
   }
 

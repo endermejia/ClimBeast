@@ -19,6 +19,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { AppDialogsService } from '../../services/app-dialogs.service';
 import { FollowsService } from '../../services/follows.service';
 import { SupabaseService } from '../../services/supabase.service';
+import { UserProfilesService } from '../../services/user-profiles.service';
 
 import { AscentDatePipe, AvatarUrlPipe, InitialsPipe } from '../../pipes';
 
@@ -65,19 +66,23 @@ export interface AscentCardUser {
               }
             </span>
           </span>
-          <a
-            [routerLink]="['/profile', userId()]"
-            class="flex flex-col no-underline text-inherit cursor-pointer group/user select-none"
-          >
-            <span class="font-bold text-sm group-hover/user:underline">
+          <div class="flex flex-col select-none">
+            <a
+              [routerLink]="['/profile', userId()]"
+              class="font-bold text-sm no-underline text-inherit cursor-pointer hover:underline"
+            >
               {{ user()?.name || 'User' }}
-            </span>
+            </a>
             @if (showDate() && date()) {
-              <span class="text-xs">
+              <button
+                type="button"
+                class="text-xs text-left bg-transparent border-0 p-0 text-inherit cursor-pointer hover:underline w-fit"
+                (click)="openCalendar($event)"
+              >
                 {{ date() ?? '' | ascentDate }}
-              </span>
+              </button>
             }
-          </a>
+          </div>
         </div>
         <ng-template #userHintTemplate>
           <app-user-info-hint
@@ -120,9 +125,13 @@ export interface AscentCardUser {
         <div class="flex justify-between items-center w-full">
           <div class="flex flex-col">
             @if (showDate() && date()) {
-              <span class="text-xs text-gray-400">
+              <button
+                type="button"
+                class="text-xs text-gray-400 text-left bg-transparent border-0 p-0 cursor-pointer hover:underline w-fit"
+                (click)="openCalendar($event)"
+              >
                 {{ date() ?? '' | ascentDate }}
-              </span>
+              </button>
             }
           </div>
           @if (userId() === supabase.authUserId() && showEdit()) {
@@ -156,6 +165,7 @@ export class AscentCardHeaderComponent {
   protected readonly supabase = inject(SupabaseService);
   private readonly followsService = inject(FollowsService);
   private readonly appDialogs = inject(AppDialogsService);
+  private readonly userProfilesService = inject(UserProfilesService);
 
   constructor() {
     if ('ensureFollowedIdsLoaded' in this.followsService) {
@@ -178,6 +188,25 @@ export class AscentCardHeaderComponent {
   protected readonly isFollowed = computed(() => {
     return this.followsService.followedIds().has(this.userId());
   });
+
+  protected openCalendar(event: Event): void {
+    event.stopPropagation();
+    const uid = this.userId();
+    const d = this.date();
+    if (!uid || !d) return;
+    const u = this.user();
+    this.userProfilesService.openAscentCalendarDialog(
+      uid,
+      u
+        ? {
+            id: uid,
+            name: u.name ?? '',
+            avatar: u.avatar ?? null,
+          }
+        : null,
+      d,
+    );
+  }
 
   async follow(userId: string) {
     if (this.loading()) return;

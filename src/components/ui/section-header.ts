@@ -170,10 +170,7 @@ export interface SectionHeaderAction {
         </div>
       </div>
       <!-- Title / Dropdown -->
-      <h1
-        class="text-2xl font-bold flex gap-2 items-center w-full"
-        [class.line-clamp-1]="!titleDropdown()"
-      >
+      <h1 class="text-2xl font-bold flex gap-x-2 items-center w-full min-w-0">
         @if (titleDropdown(); as template) {
           <app-dropdown-button
             size="2xl"
@@ -183,7 +180,7 @@ export interface SectionHeaderAction {
             [(open)]="dropdownOpen"
           />
         } @else {
-          {{ title() }}
+          <span class="truncate min-w-0">{{ title() }}</span>
         }
         <!-- Additional title info (e.g., shade icon in topos) -->
         <ng-content select="[titleInfo]" />
