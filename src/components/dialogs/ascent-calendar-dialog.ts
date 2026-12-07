@@ -1,5 +1,12 @@
 import { DatePipe, LowerCasePipe } from '@angular/common';
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  resource,
+  signal,
+} from '@angular/core';
 
 import { TuiDay, TuiBooleanHandler, TuiMonth } from '@taiga-ui/cdk';
 import {
@@ -69,8 +76,11 @@ interface AscentDateMarker {
           appCalendarMonthPicker
           [month]="displayedMonth()"
           [value]="selectedDay()"
+          [min]="minDay()"
+          [max]="maxDay()"
           [markerHandler]="markerHandler()"
           [disabledItemHandler]="disabledItemHandler()"
+          [disabledMonthHandler]="disabledMonthHandler()"
           (dayClick)="onDayClick($event)"
           (monthChange)="onMonthChange($event)"
           class="max-w-full! tui-calendar-compact"
@@ -169,11 +179,13 @@ export class AscentCalendarDialogComponent {
     new TuiMonth(this.initialDay.year, this.initialDay.month),
   );
 
-  /** Current month being displayed (drives monthResource). */
-  private readonly currentMonth = signal<{ year: number; month: number }>({
-    year: this.initialDay.year,
-    month: this.initialDay.month + 1, // 1-based
-  });
+  /** Month of the selected day (drives monthResource). */
+  private readonly currentMonth = computed<{ year: number; month: number }>(
+    () => {
+      const day = this.selectedDay();
+      return { year: day.year, month: day.month + 1 }; // 1-based
+    },
+  );
 
   // ─── Lightweight all-time dates fetch (for markers) ──────────────────────
 
@@ -182,17 +194,83 @@ export class AscentCalendarDialogComponent {
     loader: ({ params: uid }) => this.ascentsService.getUserAscentDates(uid),
   });
 
-  private readonly datesByKey = computed<Map<string, string[]>>(() => {
-    const map = new Map<string, string[]>();
+  private readonly parsedAscentDates = computed<
+    { day: TuiDay; type: string }[]
+  >(() => {
+    const result: { day: TuiDay; type: string }[] = [];
     for (const { date, type } of this.datesResource.value() ?? []) {
       if (!date) continue;
-      const key = TuiDay.fromLocalNativeDate(new Date(date)).toString();
+      const parsed = new Date(date);
+      if (Number.isNaN(parsed.getTime())) continue;
+      result.push({ day: TuiDay.fromLocalNativeDate(parsed), type });
+    }
+    return result;
+  });
+
+  private readonly datesByKey = computed<Map<string, string[]>>(() => {
+    const map = new Map<string, string[]>();
+    for (const { day, type } of this.parsedAscentDates()) {
+      const key = day.toString();
       const types = map.get(key) ?? [];
       types.push(type);
       map.set(key, types);
     }
     return map;
   });
+
+  private readonly monthsWithAscents = computed<Set<string>>(() => {
+    const set = new Set<string>();
+    for (const { day } of this.parsedAscentDates()) {
+      set.add(`${day.year}-${day.month}`);
+    }
+    return set;
+  });
+
+  private readonly sortedAscentMonths = computed<TuiMonth[]>(() => {
+    const seen = new Map<string, TuiMonth>();
+    for (const { day } of this.parsedAscentDates()) {
+      const key = `${day.year}-${day.month}`;
+      if (!seen.has(key)) {
+        seen.set(key, new TuiMonth(day.year, day.month));
+      }
+    }
+    return Array.from(seen.values()).sort(
+      (a, b) => a.year - b.year || a.month - b.month,
+    );
+  });
+
+  readonly minDay = computed<TuiDay>(() => {
+    const entries = this.parsedAscentDates();
+    if (!entries.length) return this.initialDay;
+    let min = entries[0].day;
+    for (let i = 1; i < entries.length; i++) {
+      if (entries[i].day.dayBefore(min)) min = entries[i].day;
+    }
+    return min;
+  });
+
+  readonly maxDay = computed<TuiDay>(() => {
+    const entries = this.parsedAscentDates();
+    if (!entries.length) return this.initialDay;
+    let max = entries[0].day;
+    for (let i = 1; i < entries.length; i++) {
+      if (entries[i].day.dayAfter(max)) max = entries[i].day;
+    }
+    return max;
+  });
+
+  constructor() {
+    effect(() => {
+      const entries = this.parsedAscentDates();
+      if (!entries.length) return;
+      const map = this.datesByKey();
+      if (!map.has(this.selectedDay().toString())) {
+        const latest = this.maxDay();
+        this.selectedDay.set(latest);
+        this.displayedMonth.set(new TuiMonth(latest.year, latest.month));
+      }
+    });
+  }
 
   // ─── Per-month full stat fetch (for agenda cards) ────────────────────────
 
@@ -293,6 +371,12 @@ export class AscentCalendarDialogComponent {
     return (day: TuiDay): boolean => !map.has(day.toString());
   });
 
+  readonly disabledMonthHandler = computed<TuiBooleanHandler<TuiMonth>>(() => {
+    const months = this.monthsWithAscents();
+    return (month: TuiMonth): boolean =>
+      !months.has(`${month.year}-${month.month}`);
+  });
+
   readonly markerHandler = computed<TuiMarkerHandler>(() => {
     const map = this.datesByKey();
     const colorFn = (t: string) => this.getAscentColor(t);
@@ -305,18 +389,45 @@ export class AscentCalendarDialogComponent {
   });
 
   onDayClick(day: TuiDay): void {
+    if (this.disabledItemHandler()(day)) return;
     this.selectedDay.set(day);
-    // If the clicked day is in a different month, switch
-    const { year, month: m1 } = this.currentMonth();
-    if (day.year !== year || day.month + 1 !== m1) {
+    const current = this.displayedMonth();
+    if (day.year !== current.year || day.month !== current.month) {
       this.displayedMonth.set(new TuiMonth(day.year, day.month));
-      this.currentMonth.set({ year: day.year, month: day.month + 1 });
     }
   }
 
   onMonthChange(month: TuiMonth): void {
+    const months = this.monthsWithAscents();
+    if (!months.size || months.has(`${month.year}-${month.month}`)) {
+      this.displayedMonth.set(month);
+      return;
+    }
+
+    const sorted = this.sortedAscentMonths();
+    const prev = this.displayedMonth();
+
+    if (month.year !== prev.year) {
+      const inYear = sorted.filter((m) => m.year === month.year);
+      if (inYear.length) {
+        this.displayedMonth.set(inYear[inYear.length - 1]);
+        return;
+      }
+    }
+
+    if (month.monthBefore(prev)) {
+      const target = [...sorted].reverse().find((m) => m.monthBefore(prev));
+      this.displayedMonth.set(target ?? month);
+      return;
+    }
+
+    if (month.monthAfter(prev)) {
+      const target = sorted.find((m) => m.monthAfter(prev));
+      this.displayedMonth.set(target ?? month);
+      return;
+    }
+
     this.displayedMonth.set(month);
-    this.currentMonth.set({ year: month.year, month: month.month + 1 });
   }
 
   private getAscentColor(type: string): string {

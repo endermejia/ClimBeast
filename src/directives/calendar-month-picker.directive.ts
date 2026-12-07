@@ -6,10 +6,16 @@ import {
   Renderer2,
   ViewContainerRef,
   inject,
+  input,
 } from '@angular/core';
 import { outputToObservable } from '@angular/core/rxjs-interop';
 
-import { TuiMonth, TuiYear } from '@taiga-ui/cdk';
+import {
+  TUI_FALSE_HANDLER,
+  TuiBooleanHandler,
+  TuiMonth,
+  TuiYear,
+} from '@taiga-ui/cdk';
 import { TuiCalendar } from '@taiga-ui/core';
 import { TuiCalendarMonth } from '@taiga-ui/kit';
 
@@ -31,6 +37,9 @@ export class CalendarMonthPickerDirective {
   private readonly renderer = inject(Renderer2);
   private readonly vcr = inject(ViewContainerRef);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly disabledMonthHandler =
+    input<TuiBooleanHandler<TuiMonth>>(TUI_FALSE_HANDLER);
 
   private monthPickerRef: ComponentRef<TuiCalendarMonth> | null = null;
 
@@ -71,6 +80,7 @@ export class CalendarMonthPickerDirective {
     compRef.setInput('year', new TuiYear(currentMonth.year));
     compRef.setInput('min', new TuiMonth(minDay.year, minDay.month));
     compRef.setInput('max', new TuiMonth(maxDay.year, maxDay.month));
+    compRef.setInput('disabledItemHandler', this.disabledMonthHandler());
 
     try {
       const selectedMonth = await firstValueFrom(

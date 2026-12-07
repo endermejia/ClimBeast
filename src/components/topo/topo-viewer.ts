@@ -13,7 +13,8 @@ import {
   viewChildren,
 } from '@angular/core';
 
-import { TuiButton, TuiDataList, TuiDropdown, TuiIcon } from '@taiga-ui/core';
+import { TuiButton, TuiDataList, TuiDropdown } from '@taiga-ui/core';
+import { TuiChevron } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -44,9 +45,9 @@ import {
     TopoRouteRendererComponent,
     TranslatePipe,
     TuiButton,
+    TuiChevron,
     TuiDataList,
     TuiDropdown,
-    TuiIcon,
   ],
   template: `
     <!-- Normal view -->
@@ -203,7 +204,7 @@ import {
               <button
                 tuiIconButton
                 appearance="flat"
-                size="s"
+                size="m"
                 iconStart="@tui.chevron-left"
                 class="shrink-0"
                 [title]="'previous' | translate"
@@ -211,8 +212,12 @@ import {
                 (click)="selectPrevRoute(); $event.stopPropagation()"
               ></button>
               <button
+                tuiButton
+                tuiChevron
+                appearance="flat"
+                size="m"
                 type="button"
-                class="flex flex-1 items-center justify-center gap-2 min-w-0 py-1 px-2 rounded-xl cursor-pointer hover:bg-(--tui-background-neutral-1) transition-colors"
+                class="flex-1 min-w-0"
                 [tuiDropdown]="routeDropdownContent"
                 [(tuiDropdownOpen)]="routeDropdownOpen"
                 (click)="$event.stopPropagation()"
@@ -221,20 +226,13 @@ import {
                   class="shrink-0"
                   [grade]="sel.route.grade"
                   [kind]="sel.route.climbing_kind"
-                  size="s"
                 />
-                <span class="font-bold text-sm md:text-base truncate min-w-0">
+                <span class="truncate min-w-0">
                   {{ sel.route.name }}
                 </span>
-                <tui-icon
-                  icon="@tui.chevron-down"
-                  class="shrink-0 opacity-60 transition-transform"
-                  [style.font-size.rem]="0.875"
-                  [class.rotate-180]="routeDropdownOpen()"
-                />
               </button>
               <ng-template #routeDropdownContent>
-                <tui-data-list size="s">
+                <tui-data-list size="l">
                   @for (item of selectableRoutes(); track item.route_id) {
                     @let isSelected =
                       item.route_id === selectedRouteId() ||
@@ -255,7 +253,6 @@ import {
                           class="shrink-0"
                           [grade]="item.route.grade"
                           [kind]="item.route.climbing_kind"
-                          size="s"
                         />
                         <span class="truncate" [class.font-bold]="isSelected">
                           {{ item.route.name }}
@@ -268,7 +265,7 @@ import {
               <button
                 tuiIconButton
                 appearance="flat"
-                size="s"
+                size="m"
                 iconStart="@tui.chevron-right"
                 class="shrink-0"
                 [title]="'next' | translate"
