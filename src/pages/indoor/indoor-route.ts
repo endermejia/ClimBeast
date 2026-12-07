@@ -36,13 +36,13 @@ import { TopoImageCacheService } from '../../services/topo-image-cache.service';
 import { AscentCardComponent } from '../../components/ascent/ascent-card';
 import { ChartAscentsByGradeComponent } from '../../components/charts/chart-ascents-by-grade';
 import { ChartAscentsByStyleComponent } from '../../components/charts/chart-ascents-by-style';
+import { RouteDetailSkeletonComponent } from '../../components/route/route-detail-skeleton';
 import { RouteMetaLinksComponent } from '../../components/route/route-meta-links';
 import {
   type RouteTopoPreviewItem,
   RouteTopoPreviewsComponent,
 } from '../../components/topo/route-topo-previews';
 import { GradeComponent } from '../../components/ui/avatar-grade';
-import { DetailPageSkeletonComponent } from '../../components/ui/detail-page-skeleton';
 import { EmptyStateComponent } from '../../components/ui/empty-state';
 import { OfflineNotCachedComponent } from '../../components/ui/offline-not-cached';
 import {
@@ -76,12 +76,12 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
     AscentCountDirective,
     ChartAscentsByGradeComponent,
     ChartAscentsByStyleComponent,
-    DetailPageSkeletonComponent,
     NgTemplateOutlet,
     LowerCasePipe,
     EmptyStateComponent,
     GradeComponent,
     OfflineNotCachedComponent,
+    RouteDetailSkeletonComponent,
     RouteMetaLinksComponent,
     RouteTopoPreviewsComponent,
     SectionHeaderComponent,
@@ -343,7 +343,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
             </div>
           }
         } @else {
-          <app-detail-page-skeleton [rows]="6" class="px-4 lg:px-0" />
+          <app-route-detail-skeleton [isIndoor]="true" />
         }
       </section>
     </tui-scrollbar>
