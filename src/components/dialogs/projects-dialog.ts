@@ -36,10 +36,7 @@ export interface ProjectsDialogData {
         class="projects-dialog-scroll w-full grow lg:h-[70dvh] max-h-[70dvh] min-h-0 overflow-x-hidden!"
       >
         <div class="w-full h-full min-w-0 pr-1">
-          <app-user-profile-projects
-            [userId]="context.data.userId"
-            [startingYear]="context.data.startingYear"
-          />
+          <app-user-profile-projects [userId]="context.data.userId" />
         </div>
       </tui-scrollbar>
     </div>

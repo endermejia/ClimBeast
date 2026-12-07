@@ -120,7 +120,7 @@ export interface PyramidSlotDialogData {
             </div>
           } @else {
             <!-- Search Field -->
-            <tui-textfield tuiTextfieldSize="m" [tuiTextfieldCleaner]="true">
+            <tui-textfield tuiTextfieldSize="m">
               <tui-icon tuiIconStart icon="@tui.search" />
               <input
                 tuiInput
@@ -222,11 +222,16 @@ export class PyramidSlotDialogComponent {
     params: () => ({
       query: this.debouncedQuery(),
       expectedGrade: this.data.expectedGrade,
+      kind: this.data.kind,
     }),
-    loader: async ({ params: { query, expectedGrade } }) => {
+    loader: async ({ params: { query, expectedGrade, kind } }) => {
       if (query.length < 2) return [];
       try {
-        return await this.routesService.searchRoutes(query, expectedGrade);
+        return await this.routesService.searchRoutes(
+          query,
+          expectedGrade,
+          kind,
+        );
       } catch (e) {
         console.error('Error searching routes:', e);
         return [];

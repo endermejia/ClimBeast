@@ -30,6 +30,7 @@ import { OutdoorRoutesTableComponent } from '../../route/outdoor-routes-table';
       <app-outdoor-routes-table
         [data]="projects()"
         [showAdminActions]="false"
+        [showArea]="true"
         [showLocation]="true"
         [showRowColors]="false"
         [hiddenColumns]="['topo', 'height', 'rating', 'ascents']"

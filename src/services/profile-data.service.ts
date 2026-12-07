@@ -45,6 +45,7 @@ export class ProfileDataService {
   private readonly filters = inject(FilterStateService);
 
   profileUserId: WritableSignal<string | null> = signal(null);
+  projectsUserId: WritableSignal<string | null> = signal(null);
   profileActiveTab: WritableSignal<number> = signal(0);
 
   // ---- Pagination for Ascents Table ----
@@ -58,7 +59,7 @@ export class ProfileDataService {
     string | null,
     RouteWithExtras[]
   >({
-    params: () => this.profileUserId(),
+    params: () => this.projectsUserId() ?? this.profileUserId(),
     isBrowser: this.isBrowser,
     cacheKey: (userId) => (userId ? CACHE_KEYS.userProjects(userId) : null),
     fetcher: async (userId): Promise<RouteWithExtras[]> => {

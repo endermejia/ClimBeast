@@ -22,6 +22,7 @@ import { RouteFormComponent } from '../components/forms/route-form';
 import { RouteUnifyComponent } from '../components/forms/route-unify';
 
 import type {
+  ClimbingKind,
   EquipperDto,
   EquipperWithAvatar,
   Json,
@@ -528,6 +529,7 @@ export class RoutesService {
   async searchRoutes(
     query: string,
     grade?: number,
+    climbingKind?: ClimbingKind,
   ): Promise<RouteSearchResult[]> {
     if (!this.isBrowser || query.trim().length < 2) return [];
     await this.supabase.whenReady();
@@ -562,6 +564,10 @@ export class RoutesService {
 
     if (grade !== undefined && grade !== null) {
       q = q.eq('grade', grade);
+    }
+
+    if (climbingKind) {
+      q = q.eq('climbing_kind', climbingKind);
     }
 
     const { data, error } = await q.limit(20);

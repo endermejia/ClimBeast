@@ -232,6 +232,20 @@ import { IS_BROWSER } from '../../app/is-browser';
                   </button>
                 }
 
+                @if (hasPyramid()) {
+                  <button
+                    tuiButton
+                    type="button"
+                    appearance="secondary"
+                    size="s"
+                    iconStart="@tui.pyramid"
+                    [tuiSkeleton]="loading"
+                    (click)="openPyramidDialog()"
+                  >
+                    {{ 'projects.pyramid' | translate }}
+                  </button>
+                }
+
                 @if (isOwnProfile()) {
                   <button
                     tuiButton
@@ -569,27 +583,32 @@ export class UserProfileComponent {
   readonly hasProjectsDataResource = resource({
     params: () => this.profile()?.id,
     loader: async ({ params: userId }) => {
-      if (!userId || !this.isBrowser) return false;
+      if (!userId || !this.isBrowser) {
+        return { hasProjects: false, hasPyramid: false };
+      }
       try {
         await this.supabase.whenReady();
 
-        const { count: pyramidCount } = await this.supabase.client
-          .from('user_pyramid_slots')
-          .select('id', { count: 'exact', head: true })
-          .eq('user_id', userId)
-          .limit(1);
+        const [{ count: pyramidCount }, { count: projectCount }] =
+          await Promise.all([
+            this.supabase.client
+              .from('user_pyramid_slots')
+              .select('id', { count: 'exact', head: true })
+              .eq('user_id', userId)
+              .limit(1),
+            this.supabase.client
+              .from('route_projects')
+              .select('id', { count: 'exact', head: true })
+              .eq('user_id', userId)
+              .limit(1),
+          ]);
 
-        if (pyramidCount && pyramidCount > 0) return true;
-
-        const { count: projectCount } = await this.supabase.client
-          .from('route_projects')
-          .select('id', { count: 'exact', head: true })
-          .eq('user_id', userId)
-          .limit(1);
-
-        return (projectCount && projectCount > 0) || false;
+        return {
+          hasProjects: (projectCount && projectCount > 0) || false,
+          hasPyramid: (pyramidCount && pyramidCount > 0) || false,
+        };
       } catch {
-        return false;
+        return { hasProjects: false, hasPyramid: false };
       }
     },
   });
@@ -597,7 +616,13 @@ export class UserProfileComponent {
   readonly hasProjects = computed(() => {
     if (this.isOwnProfile()) return true;
     const value = safeResourceValue(this.hasProjectsDataResource, undefined);
-    return value === undefined || value !== false;
+    return value === undefined || value.hasProjects !== false;
+  });
+
+  readonly hasPyramid = computed(() => {
+    if (this.isOwnProfile()) return true;
+    const value = safeResourceValue(this.hasProjectsDataResource, undefined);
+    return value === undefined || value.hasPyramid !== false;
   });
 
   readonly hasAscents = computed(() => {
@@ -738,8 +763,14 @@ export class UserProfileComponent {
   protected openProjectsDialog(): void {
     const userId =
       this.profile()?.id || this.id() || this.supabase.authUserId();
+    this.userProfilesService.openProjectsDialog(userId || undefined);
+  }
+
+  protected openPyramidDialog(): void {
+    const userId =
+      this.profile()?.id || this.id() || this.supabase.authUserId();
     const startingYear = this.profile()?.starting_climbing_year;
-    this.userProfilesService.openProjectsDialog(
+    this.userProfilesService.openPyramidDialog(
       userId || undefined,
       startingYear,
     );

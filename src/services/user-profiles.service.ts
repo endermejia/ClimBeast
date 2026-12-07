@@ -11,6 +11,8 @@ import { defer, firstValueFrom, from, Observable, switchMap } from 'rxjs';
 import { ImageEditorDialogComponent } from '../components/dialogs/image-editor-dialog';
 
 import {
+  ClimbingKind,
+  ClimbingKinds,
   RouteDto,
   UserProfileBasicDto,
   UserProfileDto,
@@ -55,6 +57,31 @@ export class UserProfilesService {
               data: { userId: targetUserId, startingYear },
             },
           ),
+        ),
+      ),
+      { defaultValue: undefined },
+    );
+  }
+
+  openPyramidDialog(userId?: string, startingYear?: number | null): void {
+    const authUserId = this.supabase.authUserId();
+    const targetUserId = userId || authUserId;
+    if (!targetUserId) return;
+
+    const resolvedStartingYear =
+      startingYear ??
+      (targetUserId === authUserId
+        ? this.supabase.userProfileResource.value()?.starting_climbing_year
+        : undefined);
+
+    void firstValueFrom(
+      defer(() => from(import('../components/dialogs/pyramid-dialog'))).pipe(
+        switchMap(({ PyramidDialogComponent }) =>
+          this.dialogs.open(new PolymorpheusComponent(PyramidDialogComponent), {
+            label: this.translate.instant('pyramid.title'),
+            size: 'l',
+            data: { userId: targetUserId, startingYear: resolvedStartingYear },
+          }),
         ),
       ),
       { defaultValue: undefined },
@@ -233,6 +260,7 @@ export class UserProfilesService {
   async getPyramidSlots(
     userId: string,
     year: number,
+    climbingKind: ClimbingKind = ClimbingKinds.SPORT,
   ): Promise<
     (UserPyramidSlotDto & {
       route:
@@ -246,7 +274,8 @@ export class UserProfilesService {
       .from('user_pyramid_slots')
       .select('*, route:routes(*, crag:crags(slug, area:areas(slug)))')
       .eq('user_id', userId)
-      .eq('year', year);
+      .eq('year', year)
+      .eq('climbing_kind', climbingKind);
 
     if (error) {
       console.error('[UserProfileService] Error getting pyramid slots:', error);
@@ -271,7 +300,9 @@ export class UserProfilesService {
     await this.supabase.whenReady();
     const { error } = await this.supabase.client
       .from('user_pyramid_slots')
-      .upsert(slot, { onConflict: 'user_id,year,level,position' });
+      .upsert(slot, {
+        onConflict: 'user_id,year,climbing_kind,level,position',
+      });
 
     if (error) {
       console.error('[UserProfileService] Error updating pyramid slot:', error);

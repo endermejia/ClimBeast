@@ -52,6 +52,16 @@ import { ThemeTransitionEvent } from '../../utils';
           {{ 'projects' | translate }}
         </button>
 
+        <!-- Pyramid -->
+        <button
+          type="button"
+          (click)="openPyramid()"
+          class="flex items-center gap-3 px-3 py-2 text-sm hover:bg-(--tui-background-neutral-hover) rounded-lg transition-colors text-left text-inherit outline-none cursor-pointer"
+        >
+          <tui-icon icon="@tui.pyramid" class="opacity-70" />
+          {{ 'projects.pyramid' | translate }}
+        </button>
+
         <!-- Favorites -->
         <button
           type="button"
@@ -215,6 +225,11 @@ export class MenuOptionsDropdownComponent {
   protected openProjects(): void {
     this.closeDropdown.emit();
     this.userProfilesService.openProjectsDialog();
+  }
+
+  protected openPyramid(): void {
+    this.closeDropdown.emit();
+    this.userProfilesService.openPyramidDialog();
   }
 
   protected openFavorites(): void {

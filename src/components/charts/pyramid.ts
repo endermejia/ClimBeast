@@ -24,13 +24,22 @@ import {
   TuiScrollbar,
   TuiInput,
 } from '@taiga-ui/core';
-import { TuiDataListWrapper, TuiSelect, TuiSkeleton } from '@taiga-ui/kit';
+import {
+  TuiChevron,
+  TuiDataListWrapper,
+  TuiSelect,
+  TuiSkeleton,
+} from '@taiga-ui/kit';
 import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { firstValueFrom } from 'rxjs';
 
+import {
+  FilterStateService,
+  ProjectClimbingKind,
+} from '../../services/filter-state.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
 import { UserProfilesService } from '../../services/user-profiles.service';
@@ -56,6 +65,19 @@ import { AscentTypeComponent } from '../ascent/ascent-type';
 import { PyramidSlotDialogComponent } from '../dialogs/pyramid-slot-dialog';
 
 import { GradeComponent } from '../ui/avatar-grade';
+import { ClimbingKindIconComponent } from '../ui/climbing-kind-icon';
+
+const PYRAMID_KIND_OPTIONS: readonly ProjectClimbingKind[] = [
+  ClimbingKinds.SPORT,
+  ClimbingKinds.BOULDER,
+  ClimbingKinds.MULTIPITCH,
+];
+
+const PYRAMID_KIND_LABEL_KEYS: Record<string, string> = {
+  [ClimbingKinds.SPORT]: 'filters.types.sport',
+  [ClimbingKinds.BOULDER]: 'filters.types.boulder',
+  [ClimbingKinds.MULTIPITCH]: 'filters.types.multipitch',
+};
 
 export interface PyramidLevel {
   level: number;
@@ -75,10 +97,12 @@ export interface PyramidLevel {
   selector: 'app-pyramid',
   imports: [
     AscentTypeComponent,
+    ClimbingKindIconComponent,
     FormsModule,
     GradeComponent,
     TranslatePipe,
     TuiAppearance,
+    TuiChevron,
     TuiDataList,
     TuiDataListWrapper,
     TuiDropdown,
@@ -91,29 +115,46 @@ export interface PyramidLevel {
   ],
   host: {
     class: 'block w-full',
-    '[class.hidden]': '!(isOwner() || hasData() || isLoading())',
   },
   template: `
     <div class="flex flex-col gap-6">
-      <!-- Header with Year Selector -->
-      <div class="flex items-center justify-end gap-4 flex-wrap">
-        <div class="flex items-center gap-2">
-          <tui-textfield
-            class="w-32"
-            [tuiTextfieldCleaner]="false"
-            tuiTextfieldSize="m"
-          >
-            <input
-              tuiSelect
-              [ngModel]="selectedYear()"
-              (ngModelChange)="selectedYear.set($event)"
-              autocomplete="off"
-            />
-            <tui-data-list *tuiDropdown>
-              <tui-data-list-wrapper new [items]="years()" />
-            </tui-data-list>
-          </tui-textfield>
-        </div>
+      <!-- Header with Kind & Year Selectors -->
+      <div class="flex items-center justify-end gap-2 flex-wrap">
+        <tui-textfield
+          tuiChevron
+          class="w-40"
+          tuiTextfieldSize="m"
+          [stringify]="kindStringify"
+        >
+          <input
+            tuiSelect
+            [ngModel]="selectedKind()"
+            (ngModelChange)="onKindChange($event)"
+            autocomplete="off"
+          />
+          <tui-data-list *tuiDropdown>
+            @for (kind of kindOptions; track kind) {
+              <button tuiOption new [value]="kind" type="button">
+                <span class="inline-flex items-center gap-2">
+                  <app-climbing-kind-icon [kind]="kind" [showHint]="false" />
+                  <span>{{ kindLabelKeys[kind] | translate }}</span>
+                </span>
+              </button>
+            }
+          </tui-data-list>
+        </tui-textfield>
+
+        <tui-textfield tuiChevron class="w-32" tuiTextfieldSize="m">
+          <input
+            tuiSelect
+            [ngModel]="selectedYear()"
+            (ngModelChange)="selectedYear.set($event)"
+            autocomplete="off"
+          />
+          <tui-data-list *tuiDropdown>
+            <tui-data-list-wrapper new [items]="years()" />
+          </tui-data-list>
+        </tui-textfield>
       </div>
 
       <!-- Pyramid Visualizer -->
@@ -285,6 +326,9 @@ export class PyramidComponent implements AfterViewInit {
   userId = input.required<string>();
   startingYear = input<number | null | undefined>(null);
 
+  protected readonly kindOptions = PYRAMID_KIND_OPTIONS;
+  protected readonly kindLabelKeys = PYRAMID_KIND_LABEL_KEYS;
+
   readonly isOwner = computed(
     () => this.userId() === this.supabase.authUserId(),
   );
@@ -294,6 +338,7 @@ export class PyramidComponent implements AfterViewInit {
     return data.some((slot) => !!slot.route_id);
   });
 
+  private filterState = inject(FilterStateService);
   private userProfilesService = inject(UserProfilesService);
   protected supabase = inject(SupabaseService);
   private dialogs = inject(TuiDialogService);
@@ -301,6 +346,19 @@ export class PyramidComponent implements AfterViewInit {
   private toast = inject(ToastService);
   private router = inject(Router);
   private readonly isBrowser = inject(IS_BROWSER);
+
+  readonly selectedKind = this.filterState.projectsClimbingKind;
+
+  protected readonly kindStringify = (kind: ClimbingKind): string => {
+    const key = this.kindLabelKeys[kind];
+    return key ? this.translate.instant(key) : kind;
+  };
+
+  protected onKindChange(kind: ProjectClimbingKind | null): void {
+    if (kind) {
+      this.filterState.projectsClimbingKind.set(kind);
+    }
+  }
 
   protected readonly pyramidContainer =
     viewChild<ElementRef<HTMLDivElement>>('pyramidContainer');
@@ -320,8 +378,9 @@ export class PyramidComponent implements AfterViewInit {
 
   constructor() {
     effect(() => {
-      // Trigger when year changes
+      // Trigger when year or climbing kind changes
       this.selectedYear();
+      this.selectedKind();
       if (this.isBrowser) {
         this.isCentered.set(false);
         setTimeout(() => this.centerPyramid(), 100);
@@ -365,9 +424,17 @@ export class PyramidComponent implements AfterViewInit {
   });
 
   slotsResource = resource({
-    params: () => ({ userId: this.userId(), year: this.selectedYear() }),
+    params: () => ({
+      userId: this.userId(),
+      year: this.selectedYear(),
+      climbingKind: this.selectedKind(),
+    }),
     loader: ({ params }) =>
-      this.userProfilesService.getPyramidSlots(params.userId, params.year),
+      this.userProfilesService.getPyramidSlots(
+        params.userId,
+        params.year,
+        params.climbingKind,
+      ),
   });
 
   completedRoutesResource = resource({
@@ -420,7 +487,7 @@ export class PyramidComponent implements AfterViewInit {
     const userId = this.userId();
     const completedMap = this.completedRoutesMap();
     const isOwner = this.isOwner();
-    const kind = this.pyramidKind();
+    const kind = this.selectedKind();
 
     const structure = [
       { level: 1, slotsCount: 1 },
@@ -447,6 +514,7 @@ export class PyramidComponent implements AfterViewInit {
           id: '',
           user_id: userId,
           year: year,
+          climbing_kind: kind,
           level: s.level,
           position: i,
           route_id: null,
@@ -510,23 +578,6 @@ export class PyramidComponent implements AfterViewInit {
       this.pyramidLevels().find((l) => l.level === level - 1)?.slots || [];
     return prevLevelSlots.some((s) => !!s.route_id);
   }
-
-  protected readonly pyramidKind = computed(() => {
-    const data = this.slotsResource.value() || [];
-    const counts: Record<string, number> = {
-      sport: 0,
-      boulder: 0,
-      mixed: 0,
-      multipitch: 0,
-      trad: 0,
-    };
-    data.forEach((s) => {
-      if (s.route?.climbing_kind) counts[s.route.climbing_kind]++;
-    });
-
-    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-    return (sorted[0]?.[0] as ClimbingKind) || ClimbingKinds.SPORT;
-  });
 
   getDeducedTopGrade(): number | undefined {
     const levels = this.pyramidLevels();
@@ -599,7 +650,7 @@ export class PyramidComponent implements AfterViewInit {
             userId: this.userId(),
             year: this.selectedYear(),
             canDelete,
-            kind: this.pyramidKind(),
+            kind: this.selectedKind(),
           },
           size: 's',
         },
@@ -623,6 +674,7 @@ export class PyramidComponent implements AfterViewInit {
       const result = await this.userProfilesService.updatePyramidSlot({
         user_id: this.userId(),
         year: this.selectedYear(),
+        climbing_kind: this.selectedKind(),
         level,
         position,
         route_id: route.id,

@@ -1180,6 +1180,8 @@
   "project.add": "Añadir a proyectos",
   "project.remove": "Quitar de proyectos",
   "projects": "Proyectos",
+  "projects.list": "Lista",
+  "projects.pyramid": "Pirámide",
   "purchaseHistory.all": "Todo",
   "purchaseHistory.destinationPot": "para el bote",
   "purchaseHistory.donations": "Donaciones",

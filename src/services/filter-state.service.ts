@@ -6,11 +6,22 @@ import {
   WritableSignal,
 } from '@angular/core';
 
-import { ORDERED_GRADE_VALUES } from '../models';
+import { ClimbingKinds, ORDERED_GRADE_VALUES } from '../models';
 
 import { STORAGE_KEYS } from '../constants';
 
 import { LocalStorage } from './local-storage';
+
+export type ProjectClimbingKind =
+  | typeof ClimbingKinds.SPORT
+  | typeof ClimbingKinds.BOULDER
+  | typeof ClimbingKinds.MULTIPITCH;
+
+const VALID_PROJECT_CLIMBING_KINDS: readonly ProjectClimbingKind[] = [
+  ClimbingKinds.SPORT,
+  ClimbingKinds.BOULDER,
+  ClimbingKinds.MULTIPITCH,
+];
 
 @Injectable({ providedIn: 'root' })
 export class FilterStateService {
@@ -124,6 +135,12 @@ export class FilterStateService {
   ]);
   outdoorTopoHeightRange: WritableSignal<[number, number]> = signal([0, 1000]);
   outdoorTopoShowClimbed: WritableSignal<boolean> = signal(true);
+
+  // ---- Projects Dialog Filters ----
+  private readonly projectsClimbingKindKey = STORAGE_KEYS.projectsClimbingKind;
+  projectsClimbingKind: WritableSignal<ProjectClimbingKind> = signal(
+    ClimbingKinds.SPORT,
+  );
 
   readonly isOwnProfile = signal<boolean>(true);
 
@@ -307,6 +324,14 @@ export class FilterStateService {
         String(this.outdoorTopoShowClimbed()),
       );
     });
+
+    // Projects dialog persistence
+    effect(() => {
+      this.localStorage.setItem(
+        this.projectsClimbingKindKey,
+        this.projectsClimbingKind(),
+      );
+    });
   }
 
   private hydrate(): void {
@@ -487,6 +512,20 @@ export class FilterStateService {
       );
       if (rawOutdoorTopoShowClimbed !== null) {
         this.outdoorTopoShowClimbed.set(rawOutdoorTopoShowClimbed === 'true');
+      }
+
+      const rawProjectsClimbingKind = this.localStorage.getItem(
+        this.projectsClimbingKindKey,
+      );
+      if (
+        rawProjectsClimbingKind &&
+        VALID_PROJECT_CLIMBING_KINDS.includes(
+          rawProjectsClimbingKind as ProjectClimbingKind,
+        )
+      ) {
+        this.projectsClimbingKind.set(
+          rawProjectsClimbingKind as ProjectClimbingKind,
+        );
       }
 
       // Profile ascents
