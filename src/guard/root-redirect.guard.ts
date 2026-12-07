@@ -16,9 +16,11 @@ export const rootRedirectGuard: CanActivateFn = async (): Promise<
   const supabase = inject(SupabaseService);
   const isBrowser = inject(IS_BROWSER);
 
-  // On the server, redirect to /info (landing page) by default
+  // On the server, allow rendering `/` (LandingComponent) without an HTTP 302
+  // to `/info` so the browser can inspect the local session and redirect
+  // authenticated users straight to `/home` (and guests to `/info`).
   if (!isBrowser) {
-    return router.createUrlTree(['/info']);
+    return true;
   }
 
   // Un guard que lanza cancela la navegación y deja la pantalla en blanco.

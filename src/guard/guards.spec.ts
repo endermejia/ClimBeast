@@ -214,7 +214,7 @@ describe('noAuthGuard', () => {
       providers: [
         provideRouter([
           {
-            path: 'info',
+            path: 'login',
             canMatch: [noAuthGuard],
             component: { template: '' } as any,
           },
@@ -236,15 +236,22 @@ describe('noAuthGuard', () => {
   it('should allow unauthenticated users', async () => {
     mockSupabase.setSession(null);
     const router = TestBed.inject(Router);
-    await router.navigate(['info']);
-    expect(router.url).toBe('/info');
+    await router.navigate(['login']);
+    expect(router.url).toBe('/login');
   });
 
   it('should redirect authenticated users to /home', async () => {
     mockSupabase.setSession(createMockSession());
     const router = TestBed.inject(Router);
-    await router.navigate(['info']);
+    await router.navigate(['login']);
     expect(router.url).toBe('/home');
+  });
+
+  it('should allow authenticated users during password recovery', async () => {
+    mockSupabase.setSession(createMockSession());
+    const router = TestBed.inject(Router);
+    await router.navigate(['login'], { queryParams: { type: 'recovery' } });
+    expect(router.url).toBe('/login?type=recovery');
   });
 });
 
@@ -291,6 +298,32 @@ describe('rootRedirectGuard', () => {
     const router = TestBed.inject(Router);
     await router.navigate(['']);
     expect(router.url).toBe('/info');
+  });
+
+  it('should allow SSR rendering on server without redirecting to /info', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: '',
+            pathMatch: 'full',
+            canActivate: [rootRedirectGuard],
+            component: { template: '' } as any,
+          },
+          {
+            path: 'info',
+            component: { template: '' } as any,
+          },
+        ]),
+        { provide: SupabaseService, useClass: MockSupabaseService },
+        { provide: PLATFORM_ID, useValue: 'server' },
+        { provide: IS_BROWSER, useValue: false },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    await router.navigate(['']);
+    expect(router.url).toBe('/');
   });
 });
 

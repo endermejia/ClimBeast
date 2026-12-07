@@ -72,6 +72,7 @@ export const routes: Routes = [
   },
   {
     path: 'login',
+    canMatch: [noAuthGuard],
     loadComponent: () =>
       import('../pages/auth/login').then((m) => m.LoginComponent),
   },
@@ -353,15 +354,16 @@ export const routes: Routes = [
   // Public landing page
   {
     path: 'info',
-    canMatch: [noAuthGuard],
     loadComponent: () =>
       import('../pages/marketing/landing').then((m) => m.LandingComponent),
   },
-  // SSR fallback routes
+  // Root route: SSR renders landing for SEO; browser redirects to /home or /info
   {
     path: '',
+    pathMatch: 'full',
     canActivate: [rootRedirectGuard],
-    children: [],
+    loadComponent: () =>
+      import('../pages/marketing/landing').then((m) => m.LandingComponent),
   },
   {
     path: 'page-not-found',

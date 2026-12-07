@@ -87,67 +87,6 @@ import { VERTICAL_LIFE_GRADES } from '../../models';
           </div>
         </section>
 
-        <!-- Stats -->
-        <section class="p-6 border border-(--tui-border-normal) rounded-3xl">
-          <div
-            class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 text-center"
-          >
-            <div class="flex flex-col items-center justify-center p-3">
-              <tui-icon icon="@tui.users" class="text-3xl mb-2" />
-              <span class="text-lg font-bold text-(--tui-text-primary)">{{
-                'landing.stats.communityTitle' | translate
-              }}</span>
-              <span
-                class="text-xs font-medium text-(--tui-text-secondary) mt-1.5 leading-snug"
-              >
-                {{ 'landing.stats.routes' | translate }}
-              </span>
-            </div>
-            <div class="flex flex-col items-center justify-center p-3">
-              <tui-icon
-                icon="@tui.heart"
-                class="text-3xl text-(--tui-status-negative) mb-2"
-              />
-              <span class="text-lg font-bold text-(--tui-text-primary)">{{
-                'landing.stats.socialTitle' | translate
-              }}</span>
-              <span
-                class="text-xs font-medium text-(--tui-text-secondary) mt-1.5 leading-snug"
-              >
-                {{ 'landing.stats.logbook' | translate }}
-              </span>
-            </div>
-            <div class="flex flex-col items-center justify-center p-3">
-              <tui-icon
-                icon="@tui.shield"
-                class="text-3xl text-(--tui-status-warning) mb-2"
-              />
-              <span class="text-lg font-bold text-(--tui-text-primary)">{{
-                'landing.stats.equippersTitle' | translate
-              }}</span>
-              <span
-                class="text-xs font-medium text-(--tui-text-secondary) mt-1.5 leading-snug"
-              >
-                {{ 'landing.stats.weather' | translate }}
-              </span>
-            </div>
-            <div class="flex flex-col items-center justify-center p-3">
-              <tui-icon
-                icon="@tui.newspaper"
-                class="text-3xl text-(--tui-status-info) mb-2"
-              />
-              <span class="text-lg font-bold text-(--tui-text-primary)">{{
-                'landing.stats.newsTitle' | translate
-              }}</span>
-              <span
-                class="text-xs font-medium text-(--tui-text-secondary) mt-1.5 leading-snug"
-              >
-                {{ 'landing.stats.offline' | translate }}
-              </span>
-            </div>
-          </div>
-        </section>
-
         <!-- Demo: Ascent Card -->
         <section
           class="flex flex-col lg:flex-row-reverse items-center gap-8 lg:gap-12"

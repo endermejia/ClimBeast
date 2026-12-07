@@ -2,7 +2,7 @@
   "name": "ClimBeast | fanatic community",
   "short_name": "ClimBeast",
   "id": "com.climbeast.app",
-  "start_url": "/info",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

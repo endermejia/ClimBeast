@@ -27,7 +27,6 @@ import { PwaInstallService } from '../services/pwa-install.service';
 import { RealtimeService } from '../services/realtime.service';
 import { ScrollService } from '../services/scroll.service';
 import { SeoService } from '../services/seo.service';
-import { SupabaseService } from '../services/supabase.service';
 import { SwipeNavigationService } from '../services/swipe-navigation.service';
 import { ThemeService } from '../services/theme.service';
 
@@ -105,7 +104,6 @@ export class AppComponent implements OnDestroy {
   private readonly isBrowser = inject(IS_BROWSER);
   private readonly doc = inject(DOCUMENT);
   private readonly seo = inject(SeoService);
-  private readonly supabase = inject(SupabaseService);
   private readonly swUpdate = inject(SwUpdate);
   private readonly offlineWarmup = inject(OfflineWarmupService);
   private readonly pwaInstall = inject(PwaInstallService);
@@ -125,14 +123,13 @@ export class AppComponent implements OnDestroy {
   );
 
   /**
-   * Se decide por la ruta (y si hay sesión local al arrancar desde `/info`,
-   * que es el `start_url` del manifest) para que el navbar aparezca desde el
-   * primer frame sin dejar la pantalla vacía mientras redirige a `/home`.
+   * Se decide por la ruta para que el navbar aparezca desde el primer frame
+   * en las páginas internas y se oculte en landing, auth y páginas legales.
    */
   protected readonly showNavbar = computed(() => {
     const path = this.currentPath().split('?')[0].split('#')[0];
-    if (path.startsWith('/info') && this.supabase.session()) {
-      return true;
+    if (path === '/' || path === '') {
+      return false;
     }
     return ![
       '/login',

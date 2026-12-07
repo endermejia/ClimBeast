@@ -36,6 +36,7 @@ export class MockSupabaseService {
 
   readonly hasClient = true;
   readonly isOnline = signal(true);
+  readonly lastAuthEvent = signal<string | null>(null);
   readonly session = computed(() => this._session());
   readonly authUser = computed(() => this._session()?.user ?? null);
   readonly authUserId = computed(() => this.authUser()?.id ?? null);
