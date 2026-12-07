@@ -167,8 +167,9 @@ export class NotificationsDialogComponent {
 
   protected readonly notificationsResource = resource<
     NotificationWithActor[],
-    undefined
+    number
   >({
+    params: () => this.notificationsService.readVersion(),
     loader: () => this.notificationsService.getNotifications(),
   });
 

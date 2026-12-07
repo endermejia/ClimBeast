@@ -561,6 +561,7 @@ export class AscentsService {
   }
 
   openAscentDialog(ascentId: number | string): Observable<void> {
+    void this.notificationsService.markAscentNotificationsAsRead(ascentId);
     return defer(() =>
       from(import('../components/dialogs/ascent-dialog')),
     ).pipe(

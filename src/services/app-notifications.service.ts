@@ -25,6 +25,7 @@ export class AppNotificationsService {
   private readonly isBrowser = inject(IS_BROWSER);
 
   readonly unreadCount = signal(0);
+  readonly readVersion = signal(0);
 
   async getNotifications(): Promise<NotificationWithActor[]> {
     if (!this.isBrowser) return [];
@@ -158,7 +159,44 @@ export class AppNotificationsService {
     if (error) {
       console.error('[AppNotificationsService] markAsRead error', error);
     } else {
-      this.refreshUnreadCount();
+      this.readVersion.update((v) => v + 1);
+      await this.refreshUnreadCount();
+    }
+  }
+
+  async markAscentNotificationsAsRead(
+    ascentId: number | string,
+  ): Promise<void> {
+    if (!this.isBrowser) return;
+    await this.supabase.whenReady();
+    const userId = this.supabase.authUserId();
+    if (!userId) return;
+
+    const resourceId = String(ascentId).trim();
+    if (!resourceId) return;
+
+    const { error } = await this.supabase.client
+      .from('notifications')
+      .update({ read_at: new Date().toISOString() })
+      .eq('user_id', userId)
+      .eq('resource_id', resourceId)
+      .in('type', [
+        NotificationTypes.LIKE,
+        NotificationTypes.COMMENT,
+        NotificationTypes.MENTION,
+        NotificationTypes.LIKED_COMMENT,
+        'liked_comment',
+      ])
+      .is('read_at', null);
+
+    if (error) {
+      console.error(
+        '[AppNotificationsService] markAscentNotificationsAsRead error',
+        error,
+      );
+    } else {
+      this.readVersion.update((v) => v + 1);
+      await this.refreshUnreadCount();
     }
   }
 
@@ -178,6 +216,7 @@ export class AppNotificationsService {
       console.error('[AppNotificationsService] markAllAsRead error', error);
     } else {
       this.unreadCount.set(0);
+      this.readVersion.update((v) => v + 1);
     }
   }
 
