@@ -1,6 +1,7 @@
 import {
   Component,
   computed,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
@@ -50,6 +51,7 @@ import {
     <!-- Normal view -->
     <div
       class="relative w-full h-full bg-(--tui-background-neutral-1) md:rounded-xl md:border md:border-(--tui-border-normal) overflow-hidden cursor-grab active:cursor-grabbing touch-none select-none"
+      [style.contain]="'layout paint'"
       data-swipe-block
       #scrollContainer
       (dragstart.zoneless)="$event.preventDefault()"
@@ -63,58 +65,61 @@ import {
       (mouseleave.zoneless)="onMouseUp()"
       (dblclick.zoneless)="onImageDblClick()"
     >
-      <div class="h-full w-full flex items-center justify-center min-w-full">
-        <div
-          #zoomContainerNormal
-          class="relative h-full transition-transform duration-75 ease-out zoom-container origin-top-left"
-          [class.duration-0!]="zoomPan.dragState.isDragging"
-          [style.transform]="
-            'translate(' +
-            zoomPosition().x +
-            'px, ' +
-            zoomPosition().y +
-            'px) scale(' +
-            zoomScale() +
-            ')'
-          "
-          (click.zoneless)="onImageClick()"
-        >
-          <img
-            #topoImgNormal
-            [src]="topoImage() || ('topo' | iconSrc)"
-            [alt]="topoName()"
-            class="w-auto h-full max-w-none block object-cover select-none"
-            draggable="false"
-            loading="lazy"
-            decoding="async"
-            tabindex="0"
-            (keydown.enter)="toggleFullscreen(!!topoImage())"
-            (load)="onImageLoad($event)"
-          />
-          <app-topo-route-renderer
-            [renderedRoutes]="displayedRoutes()"
-            [imageRatio]="imageRatio()"
-            [selectedRouteId]="selectedRouteId()"
-            [hoveredRouteId]="hoveredRouteId()"
-            [hasAccess]="hasAccess()"
-            [isGlowActive]="false"
-            (pathClick)="onPathClick($event.event, $event.route)"
-            (hoverRoute)="onHoverRoute($event)"
-            (unhoverRoute)="onUnhoverRoute()"
-          />
+      @if (!isFullscreen()) {
+        <div class="h-full w-full flex items-center justify-center min-w-full">
+          <div
+            #zoomContainerNormal
+            class="relative h-full transition-transform duration-75 ease-out zoom-container origin-top-left"
+            [class.duration-0!]="zoomPan.isInteracting()"
+            [style.transform]="
+              'translate(' +
+              zoomPosition().x +
+              'px, ' +
+              zoomPosition().y +
+              'px) scale(' +
+              zoomScale() +
+              ')'
+            "
+            (click.zoneless)="onImageClick()"
+          >
+            <img
+              #topoImgNormal
+              [src]="topoImage() || ('topo' | iconSrc)"
+              [alt]="topoName()"
+              class="w-auto h-full max-w-none block object-cover select-none"
+              draggable="false"
+              loading="lazy"
+              decoding="async"
+              tabindex="0"
+              (keydown.enter)="toggleFullscreen(!!topoImage())"
+              (load)="onImageLoad($event)"
+            />
+            <app-topo-route-renderer
+              [renderedRoutes]="displayedRoutes()"
+              [imageRatio]="imageRatio()"
+              [selectedRouteId]="selectedRouteId()"
+              [hoveredRouteId]="hoveredRouteId()"
+              [hasAccess]="hasAccess()"
+              [isGlowActive]="false"
+              (pathClick)="onPathClick($event.event, $event.route)"
+              (hoverRoute)="onHoverRoute($event)"
+              (unhoverRoute)="onUnhoverRoute()"
+            />
+          </div>
         </div>
-      </div>
+      }
     </div>
 
     <!-- Fullscreen overlay -->
     @if (isFullscreen()) {
       <div
-        class="fixed inset-0 z-1000 flex flex-col overflow-hidden select-none bg-black/80 backdrop-blur-xl"
+        class="fixed inset-0 z-1000 flex flex-col overflow-hidden select-none bg-black/95"
         data-swipe-block
       >
         <div
           #fullscreenContainer
           class="relative flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden touch-none cursor-grab active:cursor-grabbing"
+          [style.contain]="'layout paint'"
           tabindex="0"
           (dragstart.zoneless)="$event.preventDefault()"
           (keydown.enter)="toggleFullscreen(false)"
@@ -147,7 +152,7 @@ import {
           <div
             #fullscreenZoomContainer
             class="relative transition-transform duration-75 ease-out zoom-container origin-top-left"
-            [class.duration-0!]="zoomPan.dragState.isDragging"
+            [class.duration-0!]="zoomPan.isInteracting()"
             (click)="onImageClick(); $event.stopPropagation()"
             (dblclick)="onImageDblClick(); $event.stopPropagation()"
             (keydown.enter)="$event.stopPropagation()"
@@ -168,7 +173,6 @@ import {
               [alt]="topoName()"
               class="w-full h-auto block max-w-none select-none"
               draggable="false"
-              loading="lazy"
               decoding="async"
               (load)="onImageLoad($event)"
             />
@@ -279,6 +283,7 @@ import {
 })
 export class TopoViewerComponent {
   private readonly isBrowser = inject(IS_BROWSER);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly topoImage = input<string | null | undefined>(null);
   readonly topoName = input<string>('');
@@ -388,6 +393,8 @@ export class TopoViewerComponent {
   }
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.zoomPan.destroy());
+
     effect(() => {
       const routeId = this.selectedRouteId();
       this.hoveredRouteIdChange.emit(null);

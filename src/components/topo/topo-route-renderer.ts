@@ -105,7 +105,7 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                     [attr.stroke-dasharray]="tr.circleDash"
                     stroke-linejoin="round"
                     stroke-linecap="round"
-                    class="transition-all duration-300"
+                    class="transition-opacity duration-200"
                   />
                   <circle
                     [attr.cx]="pt.x * 1000"
@@ -118,7 +118,7 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                     [attr.stroke-dasharray]="tr.circleDash"
                     stroke-linejoin="round"
                     stroke-linecap="round"
-                    class="transition-all duration-300"
+                    class="transition-opacity duration-200"
                     [class.selected-circle-pulse]="isSel"
                   />
                   @if (isTraverse) {
@@ -161,7 +161,7 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                   [attr.stroke-dasharray]="tr.lineDash"
                   stroke-linejoin="round"
                   stroke-linecap="round"
-                  class="transition-all duration-300"
+                  class="transition-opacity duration-200"
                 />
                 <polyline
                   [attr.points]="tr.pointsString"
@@ -172,7 +172,7 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                   [attr.stroke-dasharray]="tr.lineDash"
                   stroke-linejoin="round"
                   stroke-linecap="round"
-                  class="transition-all duration-300"
+                  class="transition-opacity duration-200"
                   [class.selected-line-glow]="isGlowActive() && isSel"
                 />
                 @if (isTraverse) {
@@ -264,7 +264,7 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                       fill="white"
                       stroke="black"
                       stroke-width="0.5"
-                      class="transition-all duration-300"
+                      class="transition-opacity duration-200"
                       [class.selected-circle-pulse]="!isGlowActive() && isSel"
                     />
                     @if (isTop) {
