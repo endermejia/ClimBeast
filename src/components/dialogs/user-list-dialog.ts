@@ -68,7 +68,6 @@ export interface UserListDialogData {
       <!-- Search Header -->
       <div class="sticky top-0 z-10">
         <tui-textfield
-          [tuiTextfieldCleaner]="true"
           tuiTextfieldSize="m"
           class="w-full bg-(--tui-background-base)"
         >

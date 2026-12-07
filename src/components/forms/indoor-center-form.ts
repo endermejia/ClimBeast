@@ -194,7 +194,7 @@ import {
                   </div>
                 </div>
 
-                <tui-textfield class="block" [tuiTextfieldCleaner]="false">
+                <tui-textfield class="block">
                   <label tuiLabel for="center-name">{{
                     'name' | translate
                   }}</label>
@@ -212,7 +212,7 @@ import {
                   <tui-error [error]="'errors.required' | translate" />
                 }
 
-                <tui-textfield class="block" [tuiTextfieldCleaner]="false">
+                <tui-textfield class="block">
                   <label tuiLabel for="center-city">{{
                     'city' | translate
                   }}</label>
@@ -225,7 +225,7 @@ import {
                   />
                 </tui-textfield>
 
-                <tui-textfield class="block" [tuiTextfieldCleaner]="false">
+                <tui-textfield class="block">
                   <label tuiLabel for="center-desc">{{
                     'description' | translate
                   }}</label>

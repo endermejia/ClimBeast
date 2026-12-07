@@ -54,7 +54,6 @@ let nextCounterId = 0;
           -
         </button>
         <tui-textfield
-          [tuiTextfieldCleaner]="false"
           class="grow min-w-0"
           [class.tui-textfield_invalid]="invalid"
         >

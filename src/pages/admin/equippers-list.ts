@@ -126,7 +126,7 @@ import { IS_BROWSER } from '../../app/is-browser';
       </p>
 
       <div class="mb-6">
-        <tui-textfield class="grow" [tuiTextfieldCleaner]="true">
+        <tui-textfield class="grow">
           <label tuiLabel for="equipper-search">{{
             'search' | translate
           }}</label>
@@ -222,10 +222,7 @@ import { IS_BROWSER } from '../../app/is-browser';
                             <tui-icon icon="@tui.external-link" size="s" />
                           </a>
                         }
-                        <tui-textfield
-                          class="grow"
-                          [tuiTextfieldCleaner]="false"
-                        >
+                        <tui-textfield class="grow">
                           <input
                             tuiInput
                             [ngModel]="item.name"
@@ -240,7 +237,6 @@ import { IS_BROWSER } from '../../app/is-browser';
                     </td>
                     <td *tuiCell="'user_id'" tuiTd>
                       <tui-textfield
-                        [tuiTextfieldCleaner]="true"
                         [stringify]="userStringify"
                         [identityMatcher]="userIdMatcher"
                       >
@@ -260,7 +256,7 @@ import { IS_BROWSER } from '../../app/is-browser';
                       </tui-textfield>
                     </td>
                     <td *tuiCell="'description'" tuiTd>
-                      <tui-textfield [tuiTextfieldCleaner]="false">
+                      <tui-textfield>
                         <input
                           tuiInput
                           [ngModel]="item.description"

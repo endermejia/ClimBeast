@@ -55,7 +55,6 @@ import { IS_BROWSER } from '../../app/is-browser';
           <tui-textfield
             multi
             tuiChevron
-            [tuiTextfieldCleaner]="true"
             [stringify]="parkingStringify"
             [disabledItemHandler]="strings"
             [identityMatcher]="parkingIdentityMatcher"

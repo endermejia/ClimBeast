@@ -272,7 +272,6 @@ import {
                           <div tuiCell size="m" class="h-full min-w-0 w-full">
                             @if (isCellActive && canEditRoute) {
                               <tui-textfield
-                                [tuiTextfieldCleaner]="false"
                                 tuiTextfieldSize="s"
                                 class="h-full! w-full! items-center"
                               >
@@ -572,7 +571,6 @@ import {
                             ) {
                               <tui-textfield
                                 tuiChevron
-                                [tuiTextfieldCleaner]="false"
                                 [stringify]="cragStringify"
                                 tuiTextfieldSize="s"
                                 class="h-full! w-full! items-center"
@@ -640,7 +638,6 @@ import {
                           >
                             @if (isCellActive && canEditRoute) {
                               <tui-textfield
-                                [tuiTextfieldCleaner]="false"
                                 tuiTextfieldSize="s"
                                 class="h-full! w-full! items-center"
                               >
@@ -708,7 +705,6 @@ import {
                                 multi
                                 tuiChevron
                                 tuiTextfieldSize="s"
-                                [tuiTextfieldCleaner]="false"
                                 [stringify]="topoStringify"
                                 [disabledItemHandler]="strings"
                                 [identityMatcher]="topoIdentityMatcher"

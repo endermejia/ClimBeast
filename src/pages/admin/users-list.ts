@@ -166,7 +166,7 @@ interface UserWithRole {
       </p>
 
       <div class="mb-6 flex flex-col sm:flex-row gap-3 shrink-0">
-        <tui-textfield class="grow" [tuiTextfieldCleaner]="true">
+        <tui-textfield class="grow">
           <label tuiLabel for="user-search">{{ 'search' | translate }}</label>
           <input
             id="user-search"
@@ -178,11 +178,7 @@ interface UserWithRole {
             [placeholder]="'user' | translate"
           />
         </tui-textfield>
-        <tui-textfield
-          class="grow"
-          [tuiTextfieldCleaner]="true"
-          [stringify]="stringifyAreaFilter"
-        >
+        <tui-textfield class="grow" [stringify]="stringifyAreaFilter">
           <label tuiLabel for="area-filter">{{ 'areas' | translate }}</label>
           <input
             id="area-filter"
@@ -197,11 +193,7 @@ interface UserWithRole {
             [items]="areaFilterOptions() | tuiFilterByInput"
           />
         </tui-textfield>
-        <tui-textfield
-          class="grow"
-          [tuiTextfieldCleaner]="true"
-          [stringify]="stringifyCenterFilter"
-        >
+        <tui-textfield class="grow" [stringify]="stringifyCenterFilter">
           <label tuiLabel for="center-filter">{{
             'indoor.title' | translate
           }}</label>
@@ -769,7 +761,6 @@ interface UserWithRole {
         [stringify]="stringify"
         [disabledItemHandler]="strings"
         [identityMatcher]="identityMatcher"
-        [tuiTextfieldCleaner]="false"
       >
         <label tuiLabel [for]="id">{{ labelKey | translate }}</label>
         <input

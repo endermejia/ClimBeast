@@ -44,11 +44,7 @@ import { ThemeTransitionEvent } from '../../utils';
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
         <!-- Language -->
         <div class="flex flex-col">
-          <tui-textfield
-            tuiChevron
-            [tuiTextfieldCleaner]="false"
-            [stringify]="stringifyLanguage()"
-          >
+          <tui-textfield tuiChevron [stringify]="stringifyLanguage()">
             <label tuiLabel for="languageSelect">{{
               'language' | translate
             }}</label>

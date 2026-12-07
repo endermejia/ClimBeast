@@ -115,7 +115,7 @@ import { GradeComponent } from '../ui/avatar-grade';
     <form class="lw-form-sheet" (submit.zoneless)="onSubmit($event)">
       <tui-scrollbar class="lw-form-sheet-body">
         <div class="flex flex-col gap-4">
-          <tui-textfield [tuiTextfieldCleaner]="false">
+          <tui-textfield>
             <label tuiLabel for="name">{{ 'topos.name' | translate }}</label>
             <input
               tuiInput
@@ -344,7 +344,6 @@ import { GradeComponent } from '../ui/avatar-grade';
                 [stringify]="stringifyCrag"
                 [disabledItemHandler]="strings"
                 [identityMatcher]="cragIdentityMatcher"
-                [tuiTextfieldCleaner]="false"
               >
                 <label tuiLabel for="crags-select">{{
                   'crags' | translate
@@ -403,7 +402,6 @@ import { GradeComponent } from '../ui/avatar-grade';
               [stringify]="stringifyRoute"
               [disabledItemHandler]="strings"
               [identityMatcher]="routeIdentityMatcher"
-              [tuiTextfieldCleaner]="true"
             >
               <label tuiLabel for="routes-select">{{
                 'routes' | translate

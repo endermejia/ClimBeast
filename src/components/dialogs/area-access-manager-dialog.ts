@@ -66,7 +66,6 @@ interface ProfileSearchResult {
             class="pb-4 border-b border-(--tui-border-normal) flex flex-col gap-2"
           >
             <tui-textfield
-              [tuiTextfieldCleaner]="true"
               tuiTextfieldSize="m"
               class="w-full bg-(--tui-background-base)"
             >

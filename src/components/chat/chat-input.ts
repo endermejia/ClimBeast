@@ -35,7 +35,7 @@ import { TranslatePipe } from '@ngx-translate/core';
         </div>
       } @else {
         <div class="flex items-center gap-2">
-          <tui-textfield class="w-full" [tuiTextfieldCleaner]="false">
+          <tui-textfield class="w-full">
             <textarea
               #messageTextarea
               tuiTextarea

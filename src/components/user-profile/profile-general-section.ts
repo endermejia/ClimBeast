@@ -136,7 +136,6 @@ import { TourHintComponent } from '../ui/tour-hint';
       >
         <tui-textfield
           class="w-full"
-          [tuiTextfieldCleaner]="false"
           [class.ring-2]="
             tourService.isActive() && tourService.step() === TourStep.WELCOME
           "
@@ -182,7 +181,7 @@ import { TourHintComponent } from '../ui/tour-hint';
 
     <!-- Email (readonly) -->
     <div>
-      <tui-textfield class="w-full" [tuiTextfieldCleaner]="false">
+      <tui-textfield class="w-full">
         <label tuiLabel for="emailInput">{{ 'email' | translate }}</label>
         <input
           tuiInput
@@ -200,7 +199,6 @@ import { TourHintComponent } from '../ui/tour-hint';
     <div>
       <tui-textfield
         class="w-full"
-        [tuiTextfieldCleaner]="false"
         [class.ring-2]="isFirstSteps()"
         [class.ring-primary]="isFirstSteps()"
       >
@@ -226,11 +224,7 @@ import { TourHintComponent } from '../ui/tour-hint';
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <!-- Country -->
       <div>
-        <tui-textfield
-          tuiChevron
-          [tuiTextfieldCleaner]="false"
-          [stringify]="stringifyCountryId()"
-        >
+        <tui-textfield tuiChevron [stringify]="stringifyCountryId()">
           <label tuiLabel for="countrySelect">{{
             'country' | translate
           }}</label>
@@ -273,7 +267,7 @@ import { TourHintComponent } from '../ui/tour-hint';
 
       <!-- City -->
       <div>
-        <tui-textfield class="w-full" [tuiTextfieldCleaner]="false">
+        <tui-textfield class="w-full">
           <label tuiLabel for="cityInput">{{ 'city' | translate }}</label>
           <input
             id="cityInput"
@@ -300,7 +294,7 @@ import { TourHintComponent } from '../ui/tour-hint';
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <!-- Birth Date -->
       <div>
-        <tui-textfield class="w-full" [tuiTextfieldCleaner]="false">
+        <tui-textfield class="w-full">
           <label tuiLabel for="birthDateInput">{{
             'birthDate' | translate
           }}</label>
@@ -329,7 +323,7 @@ import { TourHintComponent } from '../ui/tour-hint';
 
       <!-- Starting Climbing Year -->
       <div>
-        <tui-textfield class="w-full" [tuiTextfieldCleaner]="false">
+        <tui-textfield class="w-full">
           <label tuiLabel for="startingClimbingYearInput">{{
             'startingClimbingYear' | translate
           }}</label>
@@ -368,7 +362,7 @@ import { TourHintComponent } from '../ui/tour-hint';
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       <!-- Size -->
       <div>
-        <tui-textfield class="w-full" [tuiTextfieldCleaner]="false">
+        <tui-textfield class="w-full">
           <label tuiLabel for="sizeInput">{{ 'size' | translate }}</label>
           <input
             id="sizeInput"
@@ -394,12 +388,7 @@ import { TourHintComponent } from '../ui/tour-hint';
 
       <!-- Sex -->
       <div>
-        <tui-textfield
-          tuiChevron
-          class="w-full"
-          [tuiTextfieldCleaner]="true"
-          [stringify]="stringifySex()"
-        >
+        <tui-textfield tuiChevron class="w-full" [stringify]="stringifySex()">
           <label tuiLabel for="sexSelect">{{ 'sex' | translate }}</label>
           <input
             id="sexSelect"

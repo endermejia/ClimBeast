@@ -94,7 +94,6 @@ export interface IndoorCenterStaffMember {
               appearance="floating"
               size="s"
               tuiChevron
-              [tuiTextfieldCleaner]="true"
               [stringify]="stringifyUser"
               class="rounded-full!"
             >
@@ -269,7 +268,6 @@ export interface IndoorCenterStaffMember {
                 appearance="floating"
                 size="s"
                 tuiChevron
-                [tuiTextfieldCleaner]="true"
                 [stringify]="stringifyUser"
                 class="rounded-full!"
               >

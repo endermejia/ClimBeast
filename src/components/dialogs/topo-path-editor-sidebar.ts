@@ -120,7 +120,6 @@ import { RoutePathMeta } from './topo-path-editor.utils';
             [stringify]="stringifyRoute"
             [disabledItemHandler]="strings"
             [identityMatcher]="routeIdentityMatcher"
-            [tuiTextfieldCleaner]="true"
             size="s"
             class="w-full route-selector-field"
           >

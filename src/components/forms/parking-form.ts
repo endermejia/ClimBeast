@@ -71,7 +71,7 @@ interface MinimalParking {
     <form class="lw-form-sheet" (submit.zoneless)="onSubmit($event)">
       <tui-scrollbar class="lw-form-sheet-body">
         <div class="flex flex-col gap-4">
-          <tui-textfield [tuiTextfieldCleaner]="false">
+          <tui-textfield>
             <label tuiLabel for="parking-name">{{ 'name' | translate }}</label>
             <input
               tuiInput

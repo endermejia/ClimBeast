@@ -13,6 +13,7 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZonelessChangeDetection,
   PLATFORM_ID,
+  signal,
 } from '@angular/core';
 import {
   provideClientHydration,
@@ -37,6 +38,7 @@ import {
   TUI_DARK_MODE,
   tuiButtonOptionsProvider,
   tuiHintOptionsProvider,
+  tuiTextfieldOptionsProvider,
 } from '@taiga-ui/core';
 import { provideEventPlugins } from '@taiga-ui/event-plugins';
 import { TUI_LANGUAGE } from '@taiga-ui/i18n';
@@ -141,6 +143,9 @@ export const appConfig: ApplicationConfig = {
     }),
     tuiHintOptionsProvider({
       appearance: 'floating',
+    }),
+    tuiTextfieldOptionsProvider({
+      cleaner: signal(false),
     }),
     provideTaiga({ fontScaling: false }),
     provideEventPlugins(),

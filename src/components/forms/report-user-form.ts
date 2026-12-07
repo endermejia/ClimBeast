@@ -121,7 +121,7 @@ interface ReportReasonOption {
             >
               {{ 'reportDetailsLabel' | translate }}
             </label>
-            <tui-textfield class="w-full" [tuiTextfieldCleaner]="false">
+            <tui-textfield class="w-full">
               <textarea
                 tuiTextarea
                 id="report-details"

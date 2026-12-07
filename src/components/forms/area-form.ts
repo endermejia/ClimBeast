@@ -195,7 +195,7 @@ interface MinimalArea {
 
           <!-- Admin Settings / Payments Section -->
           @if (canEditAdminSettings()) {
-            <tui-textfield [tuiTextfieldCleaner]="false" class="block">
+            <tui-textfield class="block">
               <label tuiLabel for="area-warn-es">{{
                 'warning_es' | translate
               }}</label>
@@ -208,7 +208,7 @@ interface MinimalArea {
               ></textarea>
             </tui-textfield>
 
-            <tui-textfield [tuiTextfieldCleaner]="false" class="block">
+            <tui-textfield class="block">
               <label tuiLabel for="area-warn-en">{{
                 'warning_en' | translate
               }}</label>

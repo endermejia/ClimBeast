@@ -114,7 +114,7 @@ import { CounterComponent } from '../ui/counter';
             <span class="text-sm font-semibold opacity-70 px-1">{{
               'ascent.when' | translate
             }}</span>
-            <tui-textfield [tuiTextfieldCleaner]="false">
+            <tui-textfield>
               <input
                 tuiInputDate
                 [max]="today"
@@ -199,10 +199,7 @@ import { CounterComponent } from '../ui/counter';
             <span class="text-sm font-semibold opacity-70 px-1">{{
               'ascent.thoughts' | translate
             }}</span>
-            <tui-textfield
-              [tuiTextfieldCleaner]="false"
-              class="max-w-full overflow-hidden"
-            >
+            <tui-textfield class="max-w-full overflow-hidden">
               <textarea
                 tuiTextarea
                 id="ascentComment"
@@ -337,10 +334,7 @@ import { CounterComponent } from '../ui/counter';
 
           <!-- VIDEO URL -->
           <section class="grid gap-3">
-            <tui-textfield
-              [tuiTextfieldCleaner]="true"
-              class="max-w-full overflow-hidden"
-            >
+            <tui-textfield class="max-w-full overflow-hidden">
               <label tuiLabel for="ascentVideo">Video URL (YouTube)</label>
               <input
                 id="ascentVideo"
@@ -415,7 +409,6 @@ import { CounterComponent } from '../ui/counter';
 
                 <tui-textfield
                   tuiChevron
-                  [tuiTextfieldCleaner]="false"
                   [stringify]="gradeStringify"
                   tuiTextfieldSize="m"
                   class="grow min-w-0"

@@ -44,7 +44,6 @@ import { IS_BROWSER } from '../../app/is-browser';
       tuiChevron
       tuiTextfieldSize="s"
       class="h-full! w-full! items-center border-none! bg-transparent!"
-      [tuiTextfieldCleaner]="false"
       [stringify]="equipperStringify"
       [identityMatcher]="equipperIdentityMatcher"
     >

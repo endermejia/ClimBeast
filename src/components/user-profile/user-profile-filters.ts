@@ -58,7 +58,6 @@ import { FilterDialog, FilterDialogComponent } from '../dialogs/filter-dialog';
         <tui-textfield
           class="basis-28 sm:basis-32 grow-0 shrink-0 min-w-0 font-bold"
           [tuiDropdownLimitWidth]="'min'"
-          [tuiTextfieldCleaner]="false"
           [stringify]="ioValueContent"
           [tuiTextfieldSize]="textFieldSize()"
         >
@@ -78,7 +77,6 @@ import { FilterDialog, FilterDialogComponent } from '../dialogs/filter-dialog';
         <tui-textfield
           class="grow min-w-0 font-bold"
           [tuiDropdownLimitWidth]="'min'"
-          [tuiTextfieldCleaner]="false"
           [stringify]="dateValueContent"
           [tuiTextfieldSize]="textFieldSize()"
         >

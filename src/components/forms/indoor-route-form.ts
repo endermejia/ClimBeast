@@ -89,7 +89,7 @@ export interface IndoorRouteFormData {
     <form class="lw-form-sheet" (submit.zoneless)="onSubmit()">
       <tui-scrollbar class="lw-form-sheet-body">
         <div class="flex flex-col gap-4">
-          <tui-textfield [tuiTextfieldCleaner]="false">
+          <tui-textfield>
             <label tuiLabel for="name">{{ 'name' | translate }}</label>
             <input
               tuiInput
@@ -102,11 +102,7 @@ export interface IndoorRouteFormData {
             <tui-error [error]="'errors.required' | translate" />
           }
 
-          <tui-textfield
-            tuiChevron
-            [tuiTextfieldCleaner]="false"
-            [stringify]="kindStringify"
-          >
+          <tui-textfield tuiChevron [stringify]="kindStringify">
             <label tuiLabel for="climbing_kind">
               {{ 'climbing_kind' | translate }}
             </label>
@@ -135,7 +131,6 @@ export interface IndoorRouteFormData {
             </button>
             <tui-textfield
               tuiChevron
-              [tuiTextfieldCleaner]="false"
               [stringify]="gradeStringify"
               class="grow min-w-0"
             >
@@ -165,11 +160,7 @@ export interface IndoorRouteFormData {
             </button>
           </div>
 
-          <tui-textfield
-            tuiChevron
-            [tuiTextfieldCleaner]="false"
-            [stringify]="colorStringify"
-          >
+          <tui-textfield tuiChevron [stringify]="colorStringify">
             <label tuiLabel for="color">
               {{ 'color' | translate }}
             </label>
@@ -201,7 +192,6 @@ export interface IndoorRouteFormData {
           @if (!hideTopo() && topos().length > 0) {
             <tui-textfield
               tuiChevron
-              [tuiTextfieldCleaner]="true"
               [stringify]="stringifyTopo"
               [identityMatcher]="topoIdentityMatcher"
             >
@@ -221,7 +211,6 @@ export interface IndoorRouteFormData {
           <tui-textfield
             multi
             tuiChevron
-            [tuiTextfieldCleaner]="true"
             [stringify]="equipperStringify"
             [identityMatcher]="equipperIdentityMatcher"
             size="s"

@@ -118,7 +118,6 @@ interface CragFormModel {
         <div class="flex flex-col gap-4">
           <tui-textfield
             tuiChevron
-            [tuiTextfieldCleaner]="false"
             [stringify]="areaStringify"
             [identityMatcher]="areaIdentityMatcher"
           >
@@ -140,7 +139,7 @@ interface CragFormModel {
             />
           </tui-textfield>
 
-          <tui-textfield [tuiTextfieldCleaner]="false">
+          <tui-textfield>
             <label tuiLabel for="crag-name">{{ 'name' | translate }}</label>
             <input
               tuiInput
@@ -155,7 +154,7 @@ interface CragFormModel {
           }
 
           @if (isEdit() || authState.isAdmin()) {
-            <tui-textfield [tuiTextfieldCleaner]="false">
+            <tui-textfield>
               <label tuiLabel for="crag-slug">{{ 'slug' | translate }}</label>
               <input
                 tuiInput
@@ -185,7 +184,7 @@ interface CragFormModel {
             />
           </app-coordinates-fields>
 
-          <tui-textfield [tuiTextfieldCleaner]="false">
+          <tui-textfield>
             <label tuiLabel for="desc-es">{{
               'description_es' | translate
             }}</label>
@@ -198,7 +197,7 @@ interface CragFormModel {
             ></textarea>
           </tui-textfield>
 
-          <tui-textfield [tuiTextfieldCleaner]="false">
+          <tui-textfield>
             <label tuiLabel for="desc-en">{{
               'description_en' | translate
             }}</label>
@@ -211,7 +210,7 @@ interface CragFormModel {
             ></textarea>
           </tui-textfield>
 
-          <tui-textfield [tuiTextfieldCleaner]="false">
+          <tui-textfield>
             <label tuiLabel for="warn-es">{{ 'warning_es' | translate }}</label>
             <textarea
               tuiTextarea
@@ -222,7 +221,7 @@ interface CragFormModel {
             ></textarea>
           </tui-textfield>
 
-          <tui-textfield [tuiTextfieldCleaner]="false">
+          <tui-textfield>
             <label tuiLabel for="warn-en">{{ 'warning_en' | translate }}</label>
             <textarea
               tuiTextarea

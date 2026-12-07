@@ -221,10 +221,7 @@ export interface AreaDonationDialogData {
 
           <!-- Donor Message -->
           <div class="flex flex-col gap-2">
-            <tui-textfield
-              [tuiTextfieldCleaner]="false"
-              class="max-w-full overflow-hidden"
-            >
+            <tui-textfield class="max-w-full overflow-hidden">
               <label tuiLabel for="donation-donor-message-input">{{
                 'donations.messageOptional' | translate
               }}</label>

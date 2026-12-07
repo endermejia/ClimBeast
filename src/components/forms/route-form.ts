@@ -112,7 +112,6 @@ interface RouteFormModel {
         <div class="flex flex-col gap-4">
           <tui-textfield
             tuiChevron
-            [tuiTextfieldCleaner]="false"
             [stringify]="areaStringify"
             [identityMatcher]="areaIdentityMatcher"
           >
@@ -137,7 +136,6 @@ interface RouteFormModel {
           @if (cragOptions.value()?.length || model().crag) {
             <tui-textfield
               tuiChevron
-              [tuiTextfieldCleaner]="false"
               [stringify]="cragStringify"
               [identityMatcher]="cragIdentityMatcher"
             >
@@ -160,7 +158,7 @@ interface RouteFormModel {
             </tui-textfield>
           }
 
-          <tui-textfield [tuiTextfieldCleaner]="false">
+          <tui-textfield>
             <label tuiLabel for="name">{{ 'routes.name' | translate }}</label>
             <input
               tuiInput
@@ -171,7 +169,7 @@ interface RouteFormModel {
           </tui-textfield>
 
           @if (authState.isAdmin()) {
-            <tui-textfield [tuiTextfieldCleaner]="false">
+            <tui-textfield>
               <label tuiLabel for="slug">{{ 'slug' | translate }}</label>
               <input
                 tuiInput
@@ -189,7 +187,6 @@ interface RouteFormModel {
           <tui-textfield
             multi
             tuiChevron
-            [tuiTextfieldCleaner]="true"
             [stringify]="equipperStringify"
             [identityMatcher]="equipperIdentityMatcher"
           >
@@ -220,11 +217,7 @@ interface RouteFormModel {
             </tui-data-list>
           </tui-textfield>
 
-          <tui-textfield
-            tuiChevron
-            [tuiTextfieldCleaner]="false"
-            [stringify]="kindStringify"
-          >
+          <tui-textfield tuiChevron [stringify]="kindStringify">
             <label tuiLabel for="kind">
               {{ 'climbing_kind' | translate }}
             </label>
@@ -254,7 +247,6 @@ interface RouteFormModel {
               </button>
               <tui-textfield
                 tuiChevron
-                [tuiTextfieldCleaner]="false"
                 [stringify]="gradeStringify"
                 class="grow min-w-0"
               >

@@ -47,7 +47,7 @@ export interface CoordinatesValue {
 
     <div [class]="rowClass()">
       <div class="grid grid-cols-2 gap-4">
-        <tui-textfield [tuiTextfieldCleaner]="false">
+        <tui-textfield>
           <label tuiLabel [for]="latId()">{{ 'lat' | translate }}</label>
           <input
             tuiInputNumber
@@ -63,7 +63,7 @@ export interface CoordinatesValue {
             autocomplete="off"
           />
         </tui-textfield>
-        <tui-textfield [tuiTextfieldCleaner]="false">
+        <tui-textfield>
           <label tuiLabel [for]="lngId()">{{ 'lng' | translate }}</label>
           <input
             tuiInputNumber
