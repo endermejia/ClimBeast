@@ -10,8 +10,6 @@ export type TableUpdate<T extends DatabaseTable> = Tables[T]['Update'];
 // --- Common DTOs ---
 export type UserProfileDto = TableRow<'user_profiles'>;
 export type UserProfileUpdateDto = TableUpdate<'user_profiles'>;
-export type UserPyramidSlotDto = TableRow<'user_pyramid_slots'>;
-export type UserPyramidSlotInsertDto = TableInsert<'user_pyramid_slots'>;
 export type RouteDto = TableRow<'routes'>;
 export type RouteAscentDto = TableRow<'route_ascents'>;
 export type EquipperDto = TableRow<'equippers'>;

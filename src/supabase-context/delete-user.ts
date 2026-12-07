@@ -160,7 +160,6 @@ Deno.serve(async (req: Request) => {
       { table: 'route_ascent_comments', column: 'user_id' },
       { table: 'route_ascent_likes', column: 'user_id' },
       { table: 'route_ascents', column: 'user_id' },
-      { table: 'user_pyramid_slots', column: 'user_id' },
       { table: 'push_subscriptions', column: 'user_id' },
       { table: 'cart_items', column: 'user_id' },
       { table: 'user_profiles', column: 'id' },

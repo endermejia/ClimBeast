@@ -56,7 +56,7 @@ import { UserProfileAscentsComponent } from '../../components/user-profile/user-
 import { UserProfileFiltersComponent } from '../../components/user-profile/user-profile-filters';
 import { UserProfileStatisticsComponent } from '../../components/user-profile/user-profile-statistics';
 
-import { UserProfileDto } from '../../models';
+import { AscentTypes, UserProfileDto } from '../../models';
 
 import { CACHE_KEYS } from '../../constants';
 import {
@@ -575,12 +575,13 @@ export class UserProfileComponent {
       try {
         await this.supabase.whenReady();
 
-        const [{ count: pyramidCount }, { count: projectCount }] =
+        const [{ count: ascentCount }, { count: projectCount }] =
           await Promise.all([
             this.supabase.client
-              .from('user_pyramid_slots')
+              .from('route_ascents')
               .select('id', { count: 'exact', head: true })
               .eq('user_id', userId)
+              .neq('type', AscentTypes.ATTEMPT)
               .limit(1),
             this.supabase.client
               .from('route_projects')
@@ -589,9 +590,12 @@ export class UserProfileComponent {
               .limit(1),
           ]);
 
+        const hasProjects = (projectCount && projectCount > 0) || false;
+        const hasAscents = (ascentCount && ascentCount > 0) || false;
+
         return {
-          hasProjects: (projectCount && projectCount > 0) || false,
-          hasPyramid: (pyramidCount && pyramidCount > 0) || false,
+          hasProjects,
+          hasPyramid: hasProjects || hasAscents,
         };
       } catch {
         return { hasProjects: false, hasPyramid: false };

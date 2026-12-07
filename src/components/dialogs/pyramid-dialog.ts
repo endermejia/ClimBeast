@@ -20,6 +20,7 @@ export interface PyramidDialogData {
           <app-pyramid
             [userId]="context.data.userId"
             [startingYear]="context.data.startingYear"
+            (routeSelected)="context.completeWith()"
           />
         </div>
       </tui-scrollbar>

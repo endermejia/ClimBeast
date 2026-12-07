@@ -11,14 +11,9 @@ import { defer, firstValueFrom, from, Observable, switchMap } from 'rxjs';
 import { ImageEditorDialogComponent } from '../components/dialogs/image-editor-dialog';
 
 import {
-  ClimbingKind,
-  ClimbingKinds,
-  RouteDto,
   UserProfileBasicDto,
   UserProfileDto,
   UserProfileUpdateDto,
-  UserPyramidSlotDto,
-  UserPyramidSlotInsertDto,
 } from '../models';
 
 import { normalizeName } from '../utils';
@@ -257,80 +252,5 @@ export class UserProfilesService {
     }
 
     return data;
-  }
-
-  async getPyramidSlots(
-    userId: string,
-    year: number,
-    climbingKind: ClimbingKind = ClimbingKinds.SPORT,
-  ): Promise<
-    (UserPyramidSlotDto & {
-      route:
-        | (RouteDto & { crag?: { slug: string; area?: { slug: string } } })
-        | null;
-    })[]
-  > {
-    if (!this.isBrowser) return [];
-    await this.supabase.whenReady();
-    const { data, error } = await this.supabase.client
-      .from('user_pyramid_slots')
-      .select('*, route:routes(*, crag:crags(slug, area:areas(slug)))')
-      .eq('user_id', userId)
-      .eq('year', year)
-      .eq('climbing_kind', climbingKind);
-
-    if (error) {
-      console.error('[UserProfileService] Error getting pyramid slots:', error);
-      return [];
-    }
-
-    return (
-      (data as (UserPyramidSlotDto & {
-        route:
-          | (RouteDto & { crag?: { slug: string; area?: { slug: string } } })
-          | null;
-      })[]) || []
-    );
-  }
-
-  async updatePyramidSlot(
-    slot: UserPyramidSlotInsertDto,
-  ): Promise<{ success: boolean; error?: string }> {
-    if (!this.isBrowser) {
-      return { success: false, error: 'Not in browser' };
-    }
-    await this.supabase.whenReady();
-    const { error } = await this.supabase.client
-      .from('user_pyramid_slots')
-      .upsert(slot, {
-        onConflict: 'user_id,year,climbing_kind,level,position',
-      });
-
-    if (error) {
-      console.error('[UserProfileService] Error updating pyramid slot:', error);
-      return { success: false, error: error.message };
-    }
-
-    return { success: true };
-  }
-
-  async deletePyramidSlot(
-    slotId: string,
-  ): Promise<{ success: boolean; error?: string }> {
-    if (!this.isBrowser) {
-      return { success: false, error: 'Not in browser' };
-    }
-    await this.supabase.whenReady();
-    const { error } = await this.supabase.client
-      .from('user_pyramid_slots')
-      .delete()
-      .eq('id', slotId);
-
-    if (error) {
-      console.error('[UserProfileService] Error deleting pyramid slot:', error);
-      return { success: false, error: error.message };
-    }
-
-    return { success: true };
   }
 }
