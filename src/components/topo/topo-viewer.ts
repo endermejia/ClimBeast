@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { TuiButton, TuiHint } from '@taiga-ui/core';
+import { TuiButton, TuiDataList, TuiDropdown, TuiIcon } from '@taiga-ui/core';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -20,7 +20,10 @@ import type { TopoRouteWithRoute } from '../../models';
 import { IconSrcPipe } from '../../pipes';
 
 import { ZoomPanController } from '../../utils/zoom-pan.controller';
-import { calculateViewerMinScale } from '../../utils/zoom-pan.utils';
+import {
+  calculateViewerMaxScale,
+  calculateViewerMinScale,
+} from '../../utils/zoom-pan.utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
 
@@ -39,7 +42,9 @@ import {
     TopoRouteRendererComponent,
     TranslatePipe,
     TuiButton,
-    TuiHint,
+    TuiDataList,
+    TuiDropdown,
+    TuiIcon,
   ],
   template: `
     <!-- Normal view -->
@@ -113,7 +118,7 @@ import {
           tabindex="0"
           (dragstart.zoneless)="$event.preventDefault()"
           (keydown.enter)="toggleFullscreen(false)"
-          (click)="toggleFullscreen(false)"
+          (click)="onFullscreenBackdropClick()"
           (wheel.zoneless)="onWheel($event)"
           (touchstart.zoneless)="onTouchStart($event)"
           (touchmove.zoneless)="onTouchMove($event)"
@@ -200,8 +205,12 @@ import {
                 [attr.aria-label]="'previous' | translate"
                 (click)="selectPrevRoute(); $event.stopPropagation()"
               ></button>
-              <div
-                class="flex flex-1 items-center justify-center gap-2 min-w-0"
+              <button
+                type="button"
+                class="flex flex-1 items-center justify-center gap-2 min-w-0 py-1 px-2 rounded-xl cursor-pointer hover:bg-(--tui-background-neutral-1) transition-colors"
+                [tuiDropdown]="routeDropdownContent"
+                [(tuiDropdownOpen)]="routeDropdownOpen"
+                (click)="$event.stopPropagation()"
               >
                 <app-grade
                   class="shrink-0"
@@ -209,13 +218,48 @@ import {
                   [kind]="sel.route.climbing_kind"
                   size="s"
                 />
-                <span
-                  class="font-bold text-sm md:text-base truncate min-w-0"
-                  [tuiHint]="sel.route.name"
-                >
+                <span class="font-bold text-sm md:text-base truncate min-w-0">
                   {{ sel.route.name }}
                 </span>
-              </div>
+                <tui-icon
+                  icon="@tui.chevron-down"
+                  class="shrink-0 opacity-60 transition-transform"
+                  [style.font-size.rem]="0.875"
+                  [class.rotate-180]="routeDropdownOpen()"
+                />
+              </button>
+              <ng-template #routeDropdownContent>
+                <tui-data-list size="s">
+                  @for (item of selectableRoutes(); track item.route_id) {
+                    <button
+                      tuiOption
+                      new
+                      type="button"
+                      (click)="onRouteSelect(item.route_id)"
+                    >
+                      <span
+                        class="inline-flex items-center gap-2 min-w-0 w-full"
+                      >
+                        <app-grade
+                          class="shrink-0"
+                          [grade]="item.route.grade"
+                          [kind]="item.route.climbing_kind"
+                          size="s"
+                        />
+                        <span
+                          class="truncate"
+                          [class.font-bold]="
+                            item.route_id === selectedRouteId() ||
+                            '' + item.route_id === '' + selectedRouteId()
+                          "
+                        >
+                          {{ item.route.name }}
+                        </span>
+                      </span>
+                    </button>
+                  }
+                </tui-data-list>
+              </ng-template>
               <button
                 tuiIconButton
                 appearance="flat"
@@ -286,6 +330,7 @@ export class TopoViewerComponent {
   >('fullscreenZoomContainer');
 
   protected readonly isFullscreen = signal(false);
+  protected readonly routeDropdownOpen = signal(false);
   protected readonly imageRatio = signal(1);
   private lastImageClickTime = 0;
   private lastTouchTime = 0;
@@ -305,6 +350,7 @@ export class TopoViewerComponent {
     this.zoomPosition,
     () => this.getViewerElements(),
     () => this.getMinScale(),
+    () => this.getMaxScale(),
   );
 
   protected readonly selectedRouteInfo = computed(() => {
@@ -316,6 +362,30 @@ export class TopoViewerComponent {
       ) || null
     );
   });
+
+  protected readonly selectableRoutes = computed(() => {
+    const routes = this.renderedRoutes();
+    const drawn = routes
+      .filter((tr) => tr.path && tr.path.points.length > 0)
+      .sort((a, b) => a.number - b.number);
+    return drawn.length > 0 ? drawn : routes;
+  });
+
+  protected onRouteSelect(routeId: string | number | null): void {
+    this.routeDropdownOpen.set(false);
+    if (routeId !== null && routeId !== undefined) {
+      this.hoveredRouteIdChange.emit(null);
+      this.selectedRouteIdChange.emit(routeId);
+    }
+  }
+
+  protected onFullscreenBackdropClick(): void {
+    if (this.routeDropdownOpen()) {
+      this.routeDropdownOpen.set(false);
+      return;
+    }
+    this.toggleFullscreen(false);
+  }
 
   constructor() {
     effect(() => {
@@ -334,12 +404,14 @@ export class TopoViewerComponent {
   }
 
   protected onWheel(event: Event): void {
+    this.routeDropdownOpen.set(false);
     this.hoveredRouteIdChange.emit(null);
     this.zoomPan.onWheel(event);
     this.ensureRouteSelectedWhenZoomed();
   }
 
   protected onTouchStart(event: Event): void {
+    this.routeDropdownOpen.set(false);
     this.lastTouchTime = Date.now();
     this.hoveredRouteIdChange.emit(null);
     this.zoomPan.onTouchStart(event);
@@ -359,6 +431,7 @@ export class TopoViewerComponent {
   }
 
   protected onMouseDown(event: Event): void {
+    this.routeDropdownOpen.set(false);
     if (event instanceof MouseEvent && event.button === 0) {
       event.preventDefault();
     }
@@ -416,6 +489,9 @@ export class TopoViewerComponent {
 
   protected onPathClick(event: Event, route: TopoRouteWithRoute): void {
     event.stopPropagation();
+    if (this.routeDropdownOpen()) {
+      this.routeDropdownOpen.set(false);
+    }
     if (this.zoomPan.wasRecentlyDragging()) return;
     this.hoveredRouteIdChange.emit(null);
     const isCurrent =
@@ -429,6 +505,10 @@ export class TopoViewerComponent {
   }
 
   protected onImageClick(): void {
+    if (this.routeDropdownOpen()) {
+      this.routeDropdownOpen.set(false);
+      return;
+    }
     if (this.zoomPan.wasRecentlyDragging()) return;
     this.hoveredRouteIdChange.emit(null);
 
@@ -479,6 +559,7 @@ export class TopoViewerComponent {
   }
 
   protected toggleFullscreen(value: boolean): void {
+    this.routeDropdownOpen.set(false);
     this.hoveredRouteIdChange.emit(null);
     if (value) this.ensureRouteSelected(true);
     this.isFullscreen.set(value);
@@ -514,10 +595,12 @@ export class TopoViewerComponent {
   }
 
   protected selectPrevRoute(): void {
+    this.routeDropdownOpen.set(false);
     this.navigateDrawnRoute(-1);
   }
 
   protected selectNextRoute(): void {
+    this.routeDropdownOpen.set(false);
     this.navigateDrawnRoute(1);
   }
 
@@ -590,6 +673,21 @@ export class TopoViewerComponent {
       container.clientHeight || container.offsetHeight,
       img.offsetWidth || img.naturalWidth,
       img.offsetHeight || img.naturalHeight,
+    );
+  }
+
+  private getMaxScale(): number {
+    const elements = this.getViewerElements();
+    if (!elements) return 10;
+
+    const { container, img } = elements;
+    return calculateViewerMaxScale(
+      container.clientWidth || container.offsetWidth,
+      container.clientHeight || container.offsetHeight,
+      img.offsetWidth || img.naturalWidth,
+      img.offsetHeight || img.naturalHeight,
+      img.naturalWidth,
+      img.naturalHeight,
     );
   }
 }

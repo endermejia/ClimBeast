@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  calculateViewerMaxScale,
   calculateViewerMinScale,
   createViewerDragState,
   handleViewerTouchMove,
@@ -21,6 +22,18 @@ describe('calculateViewerMinScale', () => {
 
   it('uses the minimum floor when dimensions are unavailable', () => {
     expect(calculateViewerMinScale(0, 600, 1600, 1200)).toBe(0.1);
+  });
+});
+
+describe('calculateViewerMaxScale', () => {
+  it('increases max scale for wide panoramic images in mobile fullscreen', () => {
+    // 390x750 mobile screen, panoramic image rendered at 390x65 (natural 4800x800)
+    const maxScale = calculateViewerMaxScale(390, 750, 390, 65, 4800, 800);
+    expect(maxScale).toBe(40);
+  });
+
+  it('keeps at least the default base max scale for standard images', () => {
+    expect(calculateViewerMaxScale(800, 600, 800, 600, 800, 600)).toBe(10);
   });
 });
 

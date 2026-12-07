@@ -324,6 +324,41 @@ export function calculateViewerMinScale(
   );
 }
 
+export function calculateViewerMaxScale(
+  containerWidth: number,
+  containerHeight: number,
+  imageWidth: number,
+  imageHeight: number,
+  naturalWidth = 0,
+  naturalHeight = 0,
+  baseMaxScale = DEFAULT_CONFIG.maxScale,
+  ceiling = 40,
+): number {
+  if (imageWidth <= 0 || imageHeight <= 0) {
+    return baseMaxScale;
+  }
+
+  const heightFillScale =
+    containerHeight > 0 ? (containerHeight / imageHeight) * 4 : baseMaxScale;
+  const widthFillScale =
+    containerWidth > 0 ? (containerWidth / imageWidth) * 4 : baseMaxScale;
+  const nativeScaleX =
+    naturalWidth > 0 ? (naturalWidth / imageWidth) * 4 : baseMaxScale;
+  const nativeScaleY =
+    naturalHeight > 0 ? (naturalHeight / imageHeight) * 4 : baseMaxScale;
+
+  return Math.min(
+    ceiling,
+    Math.max(
+      baseMaxScale,
+      heightFillScale,
+      widthFillScale,
+      nativeScaleX,
+      nativeScaleY,
+    ),
+  );
+}
+
 export function handleViewerWheelZoom(
   event: Event,
   state: ViewerZoomPanState,
@@ -337,9 +372,9 @@ export function handleViewerWheelZoom(
     wheelEvent.preventDefault();
   }
 
-  const delta = wheelEvent.deltaY > 0 ? -zoomSpeed : zoomSpeed;
+  const factor = wheelEvent.deltaY > 0 ? 1 / (1 + zoomSpeed) : 1 + zoomSpeed;
   const newScale = Math.min(
-    Math.max(minScale, state.zoomScale() + delta),
+    Math.max(minScale, state.zoomScale() * factor),
     maxScale,
   );
 

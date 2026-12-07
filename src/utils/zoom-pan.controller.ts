@@ -25,6 +25,7 @@ export class ZoomPanController {
     public readonly zoomPosition: WritableSignal<{ x: number; y: number }>,
     private readonly getElements: ZoomPanElementsGetter,
     private readonly getMinScale: () => number,
+    private readonly getMaxScale?: () => number,
   ) {
     this.viewerState = {
       zoomScale: this.zoomScale,
@@ -44,6 +45,7 @@ export class ZoomPanController {
     if (!el) return;
     handleViewerWheelZoom(event, this.viewerState, el, {
       minScale: this.getMinScale(),
+      ...(this.getMaxScale ? { maxScale: this.getMaxScale() } : {}),
     });
   }
 
@@ -58,6 +60,7 @@ export class ZoomPanController {
     if (!el) return;
     handleViewerTouchMove(event, this.viewerState, this.dragState, el, {
       minScale: this.getMinScale(),
+      ...(this.getMaxScale ? { maxScale: this.getMaxScale() } : {}),
     });
   }
 
