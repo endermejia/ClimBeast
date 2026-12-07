@@ -14,11 +14,10 @@ import {
   TuiDialogContext,
   TuiDialogService,
   TuiIcon,
-  TuiLoader,
   TuiScrollbar,
   TuiTitle,
 } from '@taiga-ui/core';
-import { TuiSegmented } from '@taiga-ui/kit';
+import { TuiSegmented, TuiSkeleton } from '@taiga-ui/kit';
 import { TuiHeader } from '@taiga-ui/layout';
 import { injectContext, PolymorpheusComponent } from '@taiga-ui/polymorpheus';
 
@@ -61,9 +60,9 @@ interface PurchaseRecord {
     TuiButton,
     TuiHeader,
     TuiIcon,
-    TuiLoader,
     TuiScrollbar,
     TuiSegmented,
+    TuiSkeleton,
     TuiTitle,
   ],
   template: `
@@ -105,8 +104,33 @@ interface PurchaseRecord {
       <tui-scrollbar class="flex-1 overflow-x-hidden!">
         <div class="flex flex-col gap-1 p-2 pb-6">
           @if (purchasesResource.isLoading()) {
-            <div class="py-12 flex justify-center">
-              <tui-loader />
+            <div class="flex flex-col gap-2" aria-busy="true">
+              @for (i of [1, 2, 3, 4]; track i) {
+                <div
+                  class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-(--tui-background-neutral-1) border border-(--tui-border-normal)"
+                >
+                  <div class="flex items-center gap-3 min-w-0 grow">
+                    <div
+                      [tuiSkeleton]="true"
+                      class="w-10 h-10 rounded-xl shrink-0"
+                    ></div>
+                    <div class="flex flex-col gap-1.5 min-w-0 grow">
+                      <div
+                        [tuiSkeleton]="true"
+                        class="h-4 w-40 max-w-full rounded-full"
+                      ></div>
+                      <div
+                        [tuiSkeleton]="true"
+                        class="h-3 w-24 rounded-full"
+                      ></div>
+                    </div>
+                  </div>
+                  <div
+                    [tuiSkeleton]="true"
+                    class="h-5 w-16 rounded-full shrink-0"
+                  ></div>
+                </div>
+              }
             </div>
           } @else {
             @for (p of filteredRecords(); track p.id) {

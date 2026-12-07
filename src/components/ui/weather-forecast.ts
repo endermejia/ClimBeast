@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 
-import { TuiHint, TuiIcon, TuiLoader, TuiScrollbar } from '@taiga-ui/core';
+import { TuiHint, TuiIcon, TuiScrollbar } from '@taiga-ui/core';
 import { TuiSkeleton } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -34,7 +34,6 @@ import { WeatherDay } from '../../models';
     TranslatePipe,
     TuiHint,
     TuiIcon,
-    TuiLoader,
     TuiScrollbar,
     TuiSkeleton,
   ],
@@ -192,71 +191,69 @@ import { WeatherDay } from '../../models';
       </div>
     } @else {
       <!-- Skeleton Loading State -->
-      <tui-loader [loading]="true" [overlay]="true">
-        <div class="flex flex-col gap-4">
-          <div class="flex items-center gap-2">
-            <div [tuiSkeleton]="true" class="w-4 h-4 rounded-full"></div>
-            <div [tuiSkeleton]="true" class="w-32 h-4 rounded-full"></div>
-          </div>
+      <div class="flex flex-col gap-4" aria-busy="true">
+        <div class="flex items-center gap-2">
+          <div [tuiSkeleton]="true" class="w-4 h-4 rounded-full"></div>
+          <div [tuiSkeleton]="true" class="w-32 h-4 rounded-full"></div>
+        </div>
 
-          <!-- Days Skeleton -->
-          <div class="flex gap-2 px-2 pb-4 overflow-hidden">
-            @for (i of [1, 2, 3, 4, 5, 6, 7]; track i) {
+        <!-- Days Skeleton -->
+        <div class="flex gap-2 px-2 pb-4 overflow-hidden">
+          @for (i of [1, 2, 3, 4, 5, 6, 7]; track i) {
+            <div
+              class="flex flex-col items-center gap-1 p-3 rounded-2xl border border-(--tui-border-normal) min-w-[70px] bg-(--tui-background-base)"
+            >
               <div
-                class="flex flex-col items-center gap-1 p-3 rounded-2xl border border-(--tui-border-normal) min-w-[70px] bg-(--tui-background-base)"
-              >
+                [tuiSkeleton]="true"
+                class="w-8 h-2 rounded-full opacity-70"
+              ></div>
+              <div [tuiSkeleton]="true" class="w-8 h-8 rounded-full"></div>
+              <div class="flex flex-col items-center gap-1">
+                <div [tuiSkeleton]="true" class="w-6 h-3 rounded-full"></div>
+                <div
+                  [tuiSkeleton]="true"
+                  class="w-4 h-2 rounded-full opacity-60"
+                ></div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Hourly Skeleton -->
+        <div class="flex gap-3 px-2 pb-4 overflow-hidden mt-2">
+          @for (i of hoursSkeleton; track i) {
+            <div
+              class="flex flex-col items-center min-w-[45px] min-h-[120px] p-1 gap-1"
+            >
+              <div
+                [tuiSkeleton]="true"
+                class="w-6 h-2 rounded-full opacity-60"
+              ></div>
+              <div [tuiSkeleton]="true" class="w-6 h-6 rounded-full"></div>
+              <div [tuiSkeleton]="true" class="w-4 h-3 rounded-full"></div>
+              <div class="flex items-center gap-0.5">
+                <div [tuiSkeleton]="true" class="w-3 h-3 rounded-full"></div>
+                <div [tuiSkeleton]="true" class="w-4 h-2 rounded-full"></div>
+              </div>
+              <div class="flex items-center gap-0.5">
+                <div [tuiSkeleton]="true" class="w-3 h-3 rounded-full"></div>
+                <div [tuiSkeleton]="true" class="w-4 h-2 rounded-full"></div>
+              </div>
+              <div class="flex-1"></div>
+              <div class="flex flex-col items-center gap-0.5">
+                <div
+                  [tuiSkeleton]="true"
+                  class="w-4 h-4 rounded-full opacity-70"
+                ></div>
                 <div
                   [tuiSkeleton]="true"
                   class="w-8 h-2 rounded-full opacity-70"
                 ></div>
-                <div [tuiSkeleton]="true" class="w-8 h-8 rounded-full"></div>
-                <div class="flex flex-col items-center gap-1">
-                  <div [tuiSkeleton]="true" class="w-6 h-3 rounded-full"></div>
-                  <div
-                    [tuiSkeleton]="true"
-                    class="w-4 h-2 rounded-full opacity-60"
-                  ></div>
-                </div>
               </div>
-            }
-          </div>
-
-          <!-- Hourly Skeleton -->
-          <div class="flex gap-3 px-2 pb-4 overflow-hidden mt-2">
-            @for (i of hoursSkeleton; track i) {
-              <div
-                class="flex flex-col items-center min-w-[45px] min-h-[120px] p-1 gap-1"
-              >
-                <div
-                  [tuiSkeleton]="true"
-                  class="w-6 h-2 rounded-full opacity-60"
-                ></div>
-                <div [tuiSkeleton]="true" class="w-6 h-6 rounded-full"></div>
-                <div [tuiSkeleton]="true" class="w-4 h-3 rounded-full"></div>
-                <div class="flex items-center gap-0.5">
-                  <div [tuiSkeleton]="true" class="w-3 h-3 rounded-full"></div>
-                  <div [tuiSkeleton]="true" class="w-4 h-2 rounded-full"></div>
-                </div>
-                <div class="flex items-center gap-0.5">
-                  <div [tuiSkeleton]="true" class="w-3 h-3 rounded-full"></div>
-                  <div [tuiSkeleton]="true" class="w-4 h-2 rounded-full"></div>
-                </div>
-                <div class="flex-1"></div>
-                <div class="flex flex-col items-center gap-0.5">
-                  <div
-                    [tuiSkeleton]="true"
-                    class="w-4 h-4 rounded-full opacity-70"
-                  ></div>
-                  <div
-                    [tuiSkeleton]="true"
-                    class="w-8 h-2 rounded-full opacity-70"
-                  ></div>
-                </div>
-              </div>
-            }
-          </div>
+            </div>
+          }
         </div>
-      </tui-loader>
+      </div>
     }
   `,
 })

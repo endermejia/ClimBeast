@@ -7,8 +7,8 @@ import {
 } from '@angular/core';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 
-import { TuiButton, TuiIcon, TuiLoader } from '@taiga-ui/core';
-import { type TuiDialogContext } from '@taiga-ui/core';
+import { TuiButton, type TuiDialogContext, TuiIcon } from '@taiga-ui/core';
+import { TuiSkeleton } from '@taiga-ui/kit';
 import { POLYMORPHEUS_CONTEXT } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -53,7 +53,7 @@ export interface ImageEditorConfig {
     TranslatePipe,
     TuiButton,
     TuiIcon,
-    TuiLoader,
+    TuiSkeleton,
   ],
   template: `
     <div
@@ -212,10 +212,10 @@ export interface ImageEditorConfig {
 
         @if (!cropperVisible()) {
           <div
-            class="absolute inset-0 flex items-center justify-center backdrop-blur-sm z-10 bg-(--tui-background-base-alt)/50"
-          >
-            <tui-loader size="xl"></tui-loader>
-          </div>
+            [tuiSkeleton]="true"
+            class="absolute inset-4 rounded-2xl z-10"
+            aria-busy="true"
+          ></div>
         }
       </div>
 

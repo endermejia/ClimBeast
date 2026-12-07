@@ -10,12 +10,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import {
-  TuiAppearance,
-  TuiLoader,
-  TuiButton,
-  TuiCheckbox,
-} from '@taiga-ui/core';
+import { TuiAppearance, TuiButton, TuiCheckbox } from '@taiga-ui/core';
 
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -27,6 +22,7 @@ import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
 
 import { TopoCardComponent } from '../topo/topo-card';
+import { TopoCardSkeletonComponent } from '../topo/topo-card-skeleton';
 import { EmptyStateComponent } from '../ui/empty-state';
 import { OfflineNotCachedComponent } from '../ui/offline-not-cached';
 
@@ -41,12 +37,12 @@ import { safeResourceValue } from '../../utils';
     FormsModule,
     TranslateModule,
     TuiAppearance,
-    TuiLoader,
     TuiButton,
     TuiCheckbox,
     EmptyStateComponent,
     OfflineNotCachedComponent,
     TopoCardComponent,
+    TopoCardSkeletonComponent,
   ],
   template: `
     <div class="flex flex-col gap-6">
@@ -94,7 +90,11 @@ import { safeResourceValue } from '../../utils';
           }
         </div>
       } @else if (toposResource.isLoading()) {
-        <tui-loader />
+        <div class="grid gap-2 grid-cols-1 xl:grid-cols-2" aria-busy="true">
+          @for (i of [1, 2, 3, 4]; track i) {
+            <app-topo-card-skeleton />
+          }
+        </div>
       } @else {
         <app-offline-not-cached [fallbackUrl]="'/indoor/' + centerSlug()" />
       }

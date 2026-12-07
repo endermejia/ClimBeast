@@ -1,7 +1,5 @@
 import { Component, computed, inject, input, resource } from '@angular/core';
 
-import { TuiLoader } from '@taiga-ui/core';
-
 import { IndoorService } from '../../services/indoor.service';
 import { SupabaseService } from '../../services/supabase.service';
 
@@ -18,28 +16,19 @@ import { safeResourceValue } from '../../utils';
 
 @Component({
   selector: 'app-route-info-hint',
-  imports: [
-    ChartAscentsByGradeComponent,
-    ChartAscentsByStyleComponent,
-    TuiLoader,
-  ],
+  imports: [ChartAscentsByGradeComponent, ChartAscentsByStyleComponent],
   template: `
     <div
       class="w-80 max-w-full p-2 text-(--tui-text-primary) overflow-hidden min-w-0 flex flex-col gap-3"
     >
-      @if (ascentsResource.isLoading()) {
-        <div class="py-4 flex justify-center items-center">
-          <tui-loader size="m" />
-        </div>
-      } @else {
-        <app-chart-ascents-by-grade
-          [ascents]="ascents()"
-          [gradeLabel]="gradeLabel()"
-          class="w-full"
-        />
-        @if (ascents().length > 0) {
-          <app-chart-ascents-by-style [ascents]="ascents()" class="w-full" />
-        }
+      <app-chart-ascents-by-grade
+        [ascents]="ascents()"
+        [gradeLabel]="gradeLabel()"
+        [tuiSkeleton]="ascentsResource.isLoading()"
+        class="w-full"
+      />
+      @if (!ascentsResource.isLoading() && ascents().length > 0) {
+        <app-chart-ascents-by-style [ascents]="ascents()" class="w-full" />
       }
     </div>
   `,

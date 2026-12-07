@@ -6,12 +6,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 
-import {
-  TuiInput,
-  TuiLoader,
-  TuiNotification,
-  TuiScrollbar,
-} from '@taiga-ui/core';
+import { TuiInput, TuiNotification, TuiScrollbar } from '@taiga-ui/core';
 import {
   TuiAvatar,
   TuiBadgedContent,
@@ -27,6 +22,7 @@ import { FiltersService } from '../../services/filters.service';
 import { OnlineStatusService } from '../../services/online-status.service';
 import { OutdoorDataService } from '../../services/outdoor-data.service';
 
+import { AreaCardSkeletonComponent } from '../../components/area/area-card-skeleton';
 import { EmptyStateComponent } from '../../components/ui/empty-state';
 import { FilterButtonComponent } from '../../components/ui/filter-button';
 import { OfflineNotCachedComponent } from '../../components/ui/offline-not-cached';
@@ -38,6 +34,7 @@ import { filterAreas, hasActiveAreaFilters } from '../../utils';
 @Component({
   selector: 'app-my-areas',
   imports: [
+    AreaCardSkeletonComponent,
     EmptyStateComponent,
     FilterButtonComponent,
     IconSrcPipe,
@@ -48,7 +45,6 @@ import { filterAreas, hasActiveAreaFilters } from '../../utils';
     TuiBadgedContent,
     TuiBadgeNotification,
     TuiInput,
-    TuiLoader,
     TuiNotification,
     TuiScrollbar,
   ],
@@ -129,8 +125,13 @@ import { filterAreas, hasActiveAreaFilters } from '../../utils';
             }
           </div>
         } @else {
-          <div class="flex items-center justify-center py-8">
-            <tui-loader size="xxl" />
+          <div
+            class="grid gap-2 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            aria-busy="true"
+          >
+            @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
+              <app-area-card-skeleton />
+            }
           </div>
         }
       </section>

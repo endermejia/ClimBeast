@@ -1,8 +1,7 @@
 import { Component, computed, inject, resource } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { TuiLoader } from '@taiga-ui/core';
-import { TuiAccordion } from '@taiga-ui/kit';
+import { TuiAccordion, TuiSkeleton } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -37,7 +36,7 @@ interface AreaDuplicateRoutesView {
     SuggestedDuplicatesSectionComponent,
     TranslatePipe,
     TuiAccordion,
-    TuiLoader,
+    TuiSkeleton,
   ],
   template: `
     <div class="flex flex-col gap-4">
@@ -83,8 +82,27 @@ interface AreaDuplicateRoutesView {
           {{ 'routes.duplicatesByEightAnu' | translate }}
         </h3>
         @if (eightAnuResource.isLoading()) {
-          <div class="flex justify-center p-8">
-            <tui-loader size="xl" />
+          <div class="grid gap-2" aria-busy="true">
+            @for (i of [1, 2, 3]; track i) {
+              <div
+                class="border border-(--tui-border-normal) p-4 rounded-xl flex items-center justify-between gap-4"
+              >
+                <div class="flex flex-col gap-2 flex-1 min-w-0">
+                  <div
+                    [tuiSkeleton]="true"
+                    class="h-4 w-48 max-w-full rounded-full"
+                  ></div>
+                  <div
+                    [tuiSkeleton]="true"
+                    class="h-3 w-64 max-w-full rounded-full"
+                  ></div>
+                </div>
+                <div
+                  [tuiSkeleton]="true"
+                  class="h-10 w-24 rounded-full shrink-0"
+                ></div>
+              </div>
+            }
           </div>
         } @else {
           <div class="grid gap-2">

@@ -2,15 +2,14 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, inject, resource } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { TuiDialogContext } from '@taiga-ui/core';
 import {
   TuiAppearance,
   TuiButton,
-  TuiLoader,
-  TuiScrollbar,
+  TuiDialogContext,
   TuiIcon,
+  TuiScrollbar,
 } from '@taiga-ui/core';
-import { TuiAvatar, TuiBadgeNotification } from '@taiga-ui/kit';
+import { TuiAvatar, TuiBadgeNotification, TuiSkeleton } from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -61,8 +60,8 @@ interface GroupedNotification {
     TuiBadgeNotification,
     TuiButton,
     TuiIcon,
-    TuiLoader,
     TuiScrollbar,
+    TuiSkeleton,
   ],
   template: `
     <div class="flex flex-col h-[60dvh] min-h-[400px] -m-4">
@@ -128,8 +127,27 @@ interface GroupedNotification {
           }
 
           @if (loading()) {
-            <div class="py-12 flex justify-center">
-              <tui-loader />
+            <div class="flex flex-col" aria-busy="true">
+              @for (i of [1, 2, 3, 4, 5]; track i) {
+                <div
+                  class="flex gap-3 p-4 border-b border-(--tui-border-normal) last:border-0"
+                >
+                  <div
+                    [tuiSkeleton]="true"
+                    class="w-8 h-8 rounded-full shrink-0"
+                  ></div>
+                  <div class="flex flex-col gap-2 grow min-w-0">
+                    <div
+                      [tuiSkeleton]="true"
+                      class="h-4 w-3/4 rounded-full"
+                    ></div>
+                    <div
+                      [tuiSkeleton]="true"
+                      class="h-3 w-1/2 rounded-full"
+                    ></div>
+                  </div>
+                </div>
+              }
             </div>
           }
         </div>

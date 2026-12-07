@@ -137,13 +137,13 @@ describe('SuggestedDuplicatesSectionComponent', () => {
     }).compileComponents();
   });
 
-  it('renders loading spinner while loading', () => {
+  it('renders skeleton while loading', () => {
     const hostFixture = TestBed.createComponent(SectionHostComponent);
     hostFixture.componentInstance.loading = true;
     hostFixture.detectChanges();
 
     expect(
-      hostFixture.nativeElement.querySelector('tui-loader'),
+      hostFixture.nativeElement.querySelector('[aria-busy="true"]'),
     ).not.toBeNull();
     expect(hostFixture.nativeElement.querySelector('.section-body')).toBeNull();
   });

@@ -10,7 +10,6 @@ import {
   TuiIcon,
   TuiInput,
   TuiLink,
-  TuiLoader,
   TuiScrollbar,
   TuiTextfield,
 } from '@taiga-ui/core';
@@ -21,6 +20,7 @@ import {
   TuiBadgedContentComponent,
   TuiBadgedContentDirective,
   TuiCopy,
+  TuiSkeleton,
 } from '@taiga-ui/kit';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -58,8 +58,8 @@ import { matchesQuery } from '../../utils';
     TuiIcon,
     TuiInput,
     TuiLink,
-    TuiLoader,
     TuiScrollbar,
+    TuiSkeleton,
     TuiTable,
     TuiTextfield,
     UpperCasePipe,
@@ -308,8 +308,21 @@ import { matchesQuery } from '../../utils';
 
         <!-- Logs List -->
         @if (errorResource.isLoading()) {
-          <div class="m-auto py-12 flex justify-center">
-            <tui-loader size="xxl" />
+          <div class="flex flex-col gap-3" aria-busy="true">
+            @for (i of [1, 2, 3, 4, 5]; track i) {
+              <div
+                class="p-4 rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-base) flex flex-col gap-2"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <div [tuiSkeleton]="true" class="h-5 w-48 rounded-full"></div>
+                  <div [tuiSkeleton]="true" class="h-4 w-24 rounded-full"></div>
+                </div>
+                <div
+                  [tuiSkeleton]="true"
+                  class="h-4 w-full max-w-xl rounded-full"
+                ></div>
+              </div>
+            }
           </div>
         } @else if (!filteredLogs().length) {
           <app-empty-state message="empty" />

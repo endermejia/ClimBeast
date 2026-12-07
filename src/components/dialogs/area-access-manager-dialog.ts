@@ -8,11 +8,10 @@ import {
   TuiIcon,
   TuiInput,
   TuiLabel,
-  TuiLoader,
   TuiScrollbar,
   TuiTextfield,
 } from '@taiga-ui/core';
-import { TuiAvatar } from '@taiga-ui/kit';
+import { TuiAvatar, TuiSkeleton } from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -53,8 +52,8 @@ interface ProfileSearchResult {
     TuiIcon,
     TuiInput,
     TuiLabel,
-    TuiLoader,
     TuiScrollbar,
+    TuiSkeleton,
     TuiTextfield,
   ],
   template: `
@@ -84,8 +83,25 @@ interface ProfileSearchResult {
 
             <!-- Search Results List -->
             @if (isSearching()) {
-              <div class="flex items-center justify-center p-4">
-                <tui-loader size="m" />
+              <div class="flex flex-col gap-1 p-1" aria-busy="true">
+                @for (i of [1, 2, 3]; track i) {
+                  <div class="flex items-center justify-between p-2 rounded-lg">
+                    <div class="flex items-center gap-2">
+                      <div
+                        [tuiSkeleton]="true"
+                        class="w-8 h-8 rounded-full shrink-0"
+                      ></div>
+                      <div
+                        [tuiSkeleton]="true"
+                        class="h-4 w-32 rounded-full"
+                      ></div>
+                    </div>
+                    <div
+                      [tuiSkeleton]="true"
+                      class="h-7 w-20 rounded-full shrink-0"
+                    ></div>
+                  </div>
+                }
               </div>
             } @else if (searchResults(); as results) {
               @if (results.length > 0) {
@@ -137,7 +153,36 @@ interface ProfileSearchResult {
           </div>
 
           <!-- Access List Section -->
-          <tui-loader [loading]="accessListResource.isLoading()">
+          @if (accessListResource.isLoading() && !accessList().length) {
+            <div class="flex flex-col gap-2" aria-busy="true">
+              @for (i of [1, 2, 3]; track i) {
+                <div
+                  class="flex items-center justify-between p-3 bg-(--tui-background-base) border border-(--tui-border-normal) rounded-2xl"
+                >
+                  <div class="flex items-center gap-3">
+                    <div
+                      [tuiSkeleton]="true"
+                      class="w-10 h-10 rounded-full shrink-0"
+                    ></div>
+                    <div class="flex flex-col gap-1.5">
+                      <div
+                        [tuiSkeleton]="true"
+                        class="h-4 w-32 rounded-full"
+                      ></div>
+                      <div
+                        [tuiSkeleton]="true"
+                        class="h-3 w-20 rounded-full"
+                      ></div>
+                    </div>
+                  </div>
+                  <div
+                    [tuiSkeleton]="true"
+                    class="h-8 w-20 rounded-full shrink-0"
+                  ></div>
+                </div>
+              }
+            </div>
+          } @else {
             <div class="flex flex-col gap-2">
               @for (user of accessList(); track user.purchaseId) {
                 <div
@@ -186,7 +231,7 @@ interface ProfileSearchResult {
                 </div>
               }
             </div>
-          </tui-loader>
+          }
         </div>
       </tui-scrollbar>
 

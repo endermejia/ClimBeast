@@ -18,13 +18,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
-import {
-  TuiButton,
-  TuiHint,
-  TuiIcon,
-  TuiLoader,
-  TuiScrollbar,
-} from '@taiga-ui/core';
+import { TuiButton, TuiHint, TuiIcon, TuiScrollbar } from '@taiga-ui/core';
 import { TuiAvatar, TuiRating } from '@taiga-ui/kit';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -50,6 +44,7 @@ import {
   RouteTopoPreviewsComponent,
 } from '../../components/topo/route-topo-previews';
 import { GradeComponent } from '../../components/ui/avatar-grade';
+import { DetailPageSkeletonComponent } from '../../components/ui/detail-page-skeleton';
 import { OfflineNotCachedComponent } from '../../components/ui/offline-not-cached';
 import {
   SectionHeaderAction,
@@ -78,6 +73,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
     ChartAscentsByGradeComponent,
     ChartAscentsByStyleComponent,
     DecimalPipe,
+    DetailPageSkeletonComponent,
     FormsModule,
     GradeComponent,
     LowerCasePipe,
@@ -91,7 +87,6 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
     TuiButton,
     TuiHint,
     TuiIcon,
-    TuiLoader,
     TuiRating,
     TuiScrollbar,
   ],
@@ -335,9 +330,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
           outdoorData.cragDetailResource.isLoading() ||
           outdoorData.routeDetailResource.isLoading()
         ) {
-          <div class="flex items-center justify-center w-full min-h-[50vh]">
-            <tui-loader size="xxl" />
-          </div>
+          <app-detail-page-skeleton [rows]="6" class="px-4 lg:px-0" />
         } @else {
           <app-offline-not-cached
             [fallbackUrl]="'/area/' + areaSlug() + '/' + cragSlug()"

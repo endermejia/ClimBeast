@@ -16,7 +16,6 @@ import {
   TuiDataList,
   TuiDropdown,
   TuiIcon,
-  TuiLoader,
   TuiNotification,
   TuiScrollbar,
 } from '@taiga-ui/core';
@@ -46,6 +45,8 @@ import { AscentsFeedComponent } from '../../components/ascent/ascents-feed';
 import { ChartRoutesByGradeComponent } from '../../components/charts/chart-routes-by-grade';
 import { CragRoutesComponent } from '../../components/crag/crag-routes';
 import { CragToposComponent } from '../../components/crag/crag-topos';
+import { TopoCardSkeletonComponent } from '../../components/topo/topo-card-skeleton';
+import { DetailPageSkeletonComponent } from '../../components/ui/detail-page-skeleton';
 import { MeteoButtonComponent } from '../../components/ui/meteo-button';
 import { OfflineNotCachedComponent } from '../../components/ui/offline-not-cached';
 import { ParkingButtonComponent } from '../../components/ui/parking-button';
@@ -88,17 +89,18 @@ const PAGE_SIZE = 20;
     ChartRoutesByGradeComponent,
     CragRoutesComponent,
     CragToposComponent,
+    DetailPageSkeletonComponent,
     LinkifySegmentsPipe,
     LowerCasePipe,
     MeteoButtonComponent,
     OfflineNotCachedComponent,
     ParkingButtonComponent,
     SectionHeaderComponent,
+    TopoCardSkeletonComponent,
     TranslatePipe,
     TuiDataList,
     TuiDropdown,
     TuiIcon,
-    TuiLoader,
     TuiNotification,
     TuiScrollbar,
     TuiSegmented,
@@ -303,9 +305,12 @@ const PAGE_SIZE = 20;
                         />
                       } @placeholder {
                         <div
-                          class="flex items-center justify-center py-16 min-h-32"
+                          class="grid gap-4 grid-cols-1 xl:grid-cols-2"
+                          aria-busy="true"
                         >
-                          <tui-loader size="l" />
+                          @for (i of [1, 2, 3, 4]; track i) {
+                            <app-topo-card-skeleton />
+                          }
                         </div>
                       }
                     </div>
@@ -366,9 +371,7 @@ const PAGE_SIZE = 20;
           outdoorData.areasListLoading() ||
           outdoorData.cragDetailResource.isLoading()
         ) {
-          <div class="flex items-center justify-center w-full min-h-[50vh]">
-            <tui-loader size="xxl" />
-          </div>
+          <app-detail-page-skeleton [rows]="8" />
         } @else {
           <app-offline-not-cached [fallbackUrl]="'/area/' + areaSlug()" />
         }

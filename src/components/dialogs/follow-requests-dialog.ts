@@ -12,10 +12,9 @@ import {
   TuiButton,
   TuiDialogContext,
   TuiIcon,
-  TuiLoader,
   TuiScrollbar,
 } from '@taiga-ui/core';
-import { TuiAvatar } from '@taiga-ui/kit';
+import { TuiAvatar, TuiSkeleton } from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -42,8 +41,8 @@ import { EmptyStateComponent } from '../ui/empty-state';
     TuiAvatar,
     TuiButton,
     TuiIcon,
-    TuiLoader,
     TuiScrollbar,
+    TuiSkeleton,
   ],
   template: `
     <div class="lw-form-sheet">
@@ -105,14 +104,51 @@ import { EmptyStateComponent } from '../ui/empty-state';
           }
 
           @if (loading()) {
-            <div class="py-12 flex justify-center">
-              <tui-loader />
+            <div class="flex flex-col gap-1" aria-busy="true">
+              @for (i of [1, 2, 3, 4]; track i) {
+                <div class="flex items-center gap-3 p-3 rounded-xl">
+                  <div
+                    [tuiSkeleton]="true"
+                    class="w-10 h-10 rounded-full shrink-0"
+                  ></div>
+                  <div class="flex flex-col gap-1.5 grow min-w-0">
+                    <div
+                      [tuiSkeleton]="true"
+                      class="h-4 w-32 rounded-full"
+                    ></div>
+                    <div
+                      [tuiSkeleton]="true"
+                      class="h-3 w-20 rounded-full"
+                    ></div>
+                  </div>
+                  <div class="flex gap-2 shrink-0">
+                    <div
+                      [tuiSkeleton]="true"
+                      class="h-8 w-16 rounded-full"
+                    ></div>
+                    <div
+                      [tuiSkeleton]="true"
+                      class="h-8 w-16 rounded-full"
+                    ></div>
+                  </div>
+                </div>
+              }
             </div>
           }
 
           @if (hasMore() && !loading()) {
-            <div class="py-4 flex justify-center">
-              <tui-loader size="s" />
+            <div
+              class="flex items-center gap-3 p-3 rounded-xl"
+              aria-busy="true"
+            >
+              <div
+                [tuiSkeleton]="true"
+                class="w-10 h-10 rounded-full shrink-0"
+              ></div>
+              <div class="flex flex-col gap-1.5 grow min-w-0">
+                <div [tuiSkeleton]="true" class="h-4 w-32 rounded-full"></div>
+                <div [tuiSkeleton]="true" class="h-3 w-20 rounded-full"></div>
+              </div>
             </div>
           }
         </div>

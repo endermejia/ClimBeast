@@ -190,6 +190,8 @@ export class OutdoorDataService {
 
   readonly cragsListResource = this.cachedCrags.resource;
   readonly cragsList: Signal<CragListItem[]> = this.cachedCrags.signal;
+  /** `true` only on the first real load (no resource or cache value yet). */
+  readonly cragsListLoading: Signal<boolean> = this.cachedCrags.showSkeleton;
 
   readonly selectedCrag: Signal<CragListItem | null> = computed(() => {
     const slug = this.selectedCragSlug();
@@ -237,6 +239,9 @@ export class OutdoorDataService {
   readonly areaToposResource = this.cachedAreaTopos.resource;
   readonly areaTopos: Signal<(TopoListItem & { crag_slug: string })[]> =
     this.cachedAreaTopos.signal;
+  /** `true` only on the first real load (no resource or cache value yet). */
+  readonly areaToposLoading: Signal<boolean> =
+    this.cachedAreaTopos.showSkeleton;
 
   /** Topo detail for selected topo ID. */
   private readonly cachedTopoDetail = createCachedResource<

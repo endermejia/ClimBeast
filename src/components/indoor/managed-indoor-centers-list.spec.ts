@@ -172,22 +172,28 @@ describe('ManagedIndoorCentersListComponent', () => {
     expect(component.filtered().map((c) => c.id)).toEqual(['gym-2']);
   });
 
-  it('renders loader while centers, profile, or non-admin role is loading', () => {
+  it('renders skeleton while centers, profile, or non-admin role is loading', () => {
     componentRef.setInput('roleLoading', true);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('tui-loader')).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('app-area-card-skeleton'),
+    ).not.toBeNull();
     expect(renderedCards().length).toBe(0);
 
     // Admins do not wait on roleLoading
     isAdmin.set(true);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('tui-loader')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('app-area-card-skeleton'),
+    ).toBeNull();
     expect(renderedCards().length).toBe(3);
 
     // Still loads when indoorCentersResource is loading
     centersIsLoading.set(true);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('tui-loader')).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('app-area-card-skeleton'),
+    ).not.toBeNull();
   });
 
   it('renders offline fallback when offline and no centers are available', () => {

@@ -25,7 +25,6 @@ import {
   TuiIcon,
   TuiInput,
   TuiLabel,
-  TuiLoader,
   TuiScrollbar,
 } from '@taiga-ui/core';
 import {
@@ -34,6 +33,7 @@ import {
   TuiInputDate,
   TuiRating,
   TuiSelect,
+  TuiSkeleton,
   TuiTextarea,
   TuiFiles,
   TuiInputFiles,
@@ -98,10 +98,10 @@ import { CounterComponent } from '../ui/counter';
     TuiInputDate,
     TuiInputFiles,
     TuiLabel,
-    TuiLoader,
     TuiRating,
     TuiScrollbar,
     TuiSelect,
+    TuiSkeleton,
     TuiTextarea,
   ],
   providers: [tuiDateFormatProvider({ mode: 'dd/mm/yyyy', separator: '/' })],
@@ -245,9 +245,11 @@ import { CounterComponent } from '../ui/counter';
 
             <div class="grid gap-2">
               @if (isLoadingExistingPhoto()) {
-                <div class="flex items-center justify-center p-8">
-                  <tui-loader size="m"></tui-loader>
-                </div>
+                <div
+                  [tuiSkeleton]="true"
+                  class="h-40 w-full rounded-2xl"
+                  aria-busy="true"
+                ></div>
               } @else if (!photoValue() && !existingPhotoUrl()) {
                 <label tuiInputFiles>
                   <input

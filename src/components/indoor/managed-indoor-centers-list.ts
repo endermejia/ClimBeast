@@ -11,7 +11,6 @@ import {
   TuiAppearance,
   TuiInput,
   TuiLabel,
-  TuiLoader,
   TuiNotification,
   TuiScrollbar,
   TuiTextfield,
@@ -28,6 +27,7 @@ import { AuthStateService } from '../../services/auth-state.service';
 import { IndoorCentersDataService } from '../../services/indoor-centers-data.service';
 import { OnlineStatusService } from '../../services/online-status.service';
 
+import { AreaCardSkeletonComponent } from '../../components/area/area-card-skeleton';
 import { EmptyStateComponent } from '../../components/ui/empty-state';
 import { OfflineNotCachedComponent } from '../../components/ui/offline-not-cached';
 import { PlaceCardComponent } from '../../components/ui/place-card';
@@ -37,6 +37,7 @@ import { matchesQuery } from '../../utils';
 @Component({
   selector: 'app-managed-indoor-centers-list',
   imports: [
+    AreaCardSkeletonComponent,
     EmptyStateComponent,
     OfflineNotCachedComponent,
     PlaceCardComponent,
@@ -47,7 +48,6 @@ import { matchesQuery } from '../../utils';
     TuiBadgeNotification,
     TuiInput,
     TuiLabel,
-    TuiLoader,
     TuiNotification,
     TuiScrollbar,
     TuiTextfield,
@@ -121,8 +121,13 @@ import { matchesQuery } from '../../utils';
             }
           </div>
         } @else {
-          <div class="flex items-center justify-center py-8">
-            <tui-loader size="xxl" />
+          <div
+            class="grid gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+            aria-busy="true"
+          >
+            @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+              <app-area-card-skeleton />
+            }
           </div>
         }
       </section>

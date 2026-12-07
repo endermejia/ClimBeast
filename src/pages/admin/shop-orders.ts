@@ -33,13 +33,13 @@ import {
   TuiDropdown,
   TuiIcon,
   TuiLink,
-  TuiLoader,
 } from '@taiga-ui/core';
 import {
   TuiBadgeNotification,
   TuiBadgedContentComponent,
   TuiBadgedContentDirective,
   TuiChevron,
+  TuiSkeleton,
 } from '@taiga-ui/kit';
 import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
 
@@ -72,7 +72,7 @@ import { OrderDetail, OrderStatus } from '../../models';
     TuiDropdown,
     TuiIcon,
     TuiLink,
-    TuiLoader,
+    TuiSkeleton,
     TuiTable,
     TuiTableCell,
     TuiTableHead,
@@ -116,126 +116,127 @@ import { OrderDetail, OrderStatus } from '../../models';
         {{ 'admin.orders.description' | translate }}
       </p>
 
-      <tui-loader [overlay]="true" [loading]="ordersResource.isLoading()">
-        @if (ordersResource.value(); as orders) {
-          <table tuiTable [columns]="columns()" class="w-full">
-            <thead>
-              <tr tuiThGroup>
-                <th tuiTh *tuiHead="'id'">ID</th>
-                <th tuiTh *tuiHead="'user'">{{ 'user' | translate }}</th>
-                <th tuiTh *tuiHead="'total'">Total</th>
-                <th tuiTh *tuiHead="'status'">{{ 'status' | translate }}</th>
-                <th tuiTh *tuiHead="'date'">{{ 'date' | translate }}</th>
-              </tr>
-            </thead>
-            <tbody tuiTbody [data]="orders">
-              @for (order of orders; track order.id) {
-                <tr tuiTr>
-                  <td tuiTd *tuiCell="'id'">
-                    <button
-                      tuiLink
-                      type="button"
-                      class="font-mono text-xs"
-                      (click)="viewDetails(order)"
+      @if (ordersResource.isLoading() && !ordersResource.value()) {
+        <div class="flex flex-col gap-2" aria-busy="true">
+          @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+            <div [tuiSkeleton]="true" class="h-14 w-full rounded-2xl"></div>
+          }
+        </div>
+      } @else if (ordersResource.value(); as orders) {
+        <table tuiTable [columns]="columns()" class="w-full">
+          <thead>
+            <tr tuiThGroup>
+              <th tuiTh *tuiHead="'id'">ID</th>
+              <th tuiTh *tuiHead="'user'">{{ 'user' | translate }}</th>
+              <th tuiTh *tuiHead="'total'">Total</th>
+              <th tuiTh *tuiHead="'status'">{{ 'status' | translate }}</th>
+              <th tuiTh *tuiHead="'date'">{{ 'date' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody tuiTbody [data]="orders">
+            @for (order of orders; track order.id) {
+              <tr tuiTr>
+                <td tuiTd *tuiCell="'id'">
+                  <button
+                    tuiLink
+                    type="button"
+                    class="font-mono text-xs"
+                    (click)="viewDetails(order)"
+                  >
+                    {{ order.id | slice: 0 : 8 }}
+                  </button>
+                </td>
+                <td tuiTd *tuiCell="'user'">
+                  <div class="flex flex-col">
+                    <span class="font-medium">{{ order.shipping_name }}</span>
+                    <span class="text-xs text-(--tui-text-secondary)"
+                      >{{ order.shipping_city }},
+                      {{ order.shipping_country }}</span
                     >
-                      {{ order.id | slice: 0 : 8 }}
-                    </button>
-                  </td>
-                  <td tuiTd *tuiCell="'user'">
-                    <div class="flex flex-col">
-                      <span class="font-medium">{{ order.shipping_name }}</span>
-                      <span class="text-xs text-(--tui-text-secondary)"
-                        >{{ order.shipping_city }},
-                        {{ order.shipping_country }}</span
+                    @if (order.shipping_phone) {
+                      <span class="text-xs text-(--tui-text-secondary)">{{
+                        order.shipping_phone
+                      }}</span>
+                    }
+                  </div>
+                </td>
+                <td tuiTd *tuiCell="'total'">
+                  {{ order.total_amount | number: '1.2-2' }}
+                  {{ order.currency | uppercase }}
+                </td>
+                <td tuiTd *tuiCell="'status'">
+                  @let status = order.status;
+                  <button
+                    tuiButton
+                    tuiChevron
+                    type="button"
+                    size="xs"
+                    [appearance]="
+                      status ? orderStatusAppearance[status] : 'neutral'
+                    "
+                    [tuiDropdown]="statusDropdown"
+                    [tuiDropdownOpen]="openDropdownId() === order.id"
+                    (click)="toggleDropdown(order.id)"
+                  >
+                    <span class="flex items-center gap-1">
+                      <span
+                        class="w-2 h-2 rounded-full"
+                        [ngClass]="
+                          status
+                            ? orderStatusClasses[status]
+                            : defaultStatusClass
+                        "
+                        style="background-color: currentColor;"
+                      ></span>
+                      <span
+                        class="text-[10px] font-bold uppercase tracking-wider"
                       >
-                      @if (order.shipping_phone) {
-                        <span class="text-xs text-(--tui-text-secondary)">{{
-                          order.shipping_phone
-                        }}</span>
-                      }
-                    </div>
-                  </td>
-                  <td tuiTd *tuiCell="'total'">
-                    {{ order.total_amount | number: '1.2-2' }}
-                    {{ order.currency | uppercase }}
-                  </td>
-                  <td tuiTd *tuiCell="'status'">
-                    @let status = order.status;
-                    <button
-                      tuiButton
-                      tuiChevron
-                      type="button"
-                      size="xs"
-                      [appearance]="
-                        status ? orderStatusAppearance[status] : 'neutral'
-                      "
-                      [tuiDropdown]="statusDropdown"
-                      [tuiDropdownOpen]="openDropdownId() === order.id"
-                      (click)="toggleDropdown(order.id)"
-                    >
-                      <span class="flex items-center gap-1">
-                        <span
-                          class="w-2 h-2 rounded-full"
-                          [ngClass]="
-                            status
-                              ? orderStatusClasses[status]
-                              : defaultStatusClass
-                          "
-                          style="background-color: currentColor;"
-                        ></span>
-                        <span
-                          class="text-[10px] font-bold uppercase tracking-wider"
-                        >
-                          {{
-                            'merchandising.order.status.' + status | translate
-                          }}
-                        </span>
+                        {{ 'merchandising.order.status.' + status | translate }}
                       </span>
-                    </button>
+                    </span>
+                  </button>
 
-                    <ng-template #statusDropdown>
-                      <tui-data-list>
-                        @for (option of statusOptions; track option) {
-                          <button
-                            tuiOption
-                            new
-                            type="button"
-                            (click)="onStatusChange(order.id, option)"
-                          >
-                            <div class="flex items-center gap-2">
-                              <span
-                                class="w-2 h-2 rounded-full"
-                                [ngClass]="
-                                  orderStatusClasses[option] ??
-                                  defaultStatusClass
-                                "
-                                style="background-color: currentColor;"
-                              ></span>
-                              <span class="text-xs uppercase font-medium">
-                                {{
-                                  'merchandising.order.status.' + option
-                                    | translate
-                                }}
-                              </span>
-                            </div>
-                          </button>
-                        }
-                      </tui-data-list>
-                    </ng-template>
-                  </td>
-                  <td tuiTd *tuiCell="'date'">
-                    {{ order.created_at | date: 'short' }}
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        } @else {
-          <div class="p-12 text-center text-(--tui-text-secondary)">
-            {{ 'merchandising.order.noOrders' | translate }}
-          </div>
-        }
-      </tui-loader>
+                  <ng-template #statusDropdown>
+                    <tui-data-list>
+                      @for (option of statusOptions; track option) {
+                        <button
+                          tuiOption
+                          new
+                          type="button"
+                          (click)="onStatusChange(order.id, option)"
+                        >
+                          <div class="flex items-center gap-2">
+                            <span
+                              class="w-2 h-2 rounded-full"
+                              [ngClass]="
+                                orderStatusClasses[option] ?? defaultStatusClass
+                              "
+                              style="background-color: currentColor;"
+                            ></span>
+                            <span class="text-xs uppercase font-medium">
+                              {{
+                                'merchandising.order.status.' + option
+                                  | translate
+                              }}
+                            </span>
+                          </div>
+                        </button>
+                      }
+                    </tui-data-list>
+                  </ng-template>
+                </td>
+                <td tuiTd *tuiCell="'date'">
+                  {{ order.created_at | date: 'short' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      } @else {
+        <div class="p-12 text-center text-(--tui-text-secondary)">
+          {{ 'merchandising.order.noOrders' | translate }}
+        </div>
+      }
     </div>
   `,
   styles: [

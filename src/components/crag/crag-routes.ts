@@ -13,10 +13,13 @@ import {
   TuiButton,
   TuiIcon,
   TuiLabel,
-  TuiLoader,
   TuiInput,
 } from '@taiga-ui/core';
-import { TuiBadgedContent, TuiBadgeNotification } from '@taiga-ui/kit';
+import {
+  TuiBadgedContent,
+  TuiBadgeNotification,
+  TuiSkeleton,
+} from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -60,7 +63,7 @@ import { EmptyStateComponent } from '../ui/empty-state';
     TuiIcon,
     TuiInput,
     TuiLabel,
-    TuiLoader,
+    TuiSkeleton,
   ],
   template: `
     <div class="flex flex-col gap-2 min-w-0">
@@ -128,8 +131,28 @@ import { EmptyStateComponent } from '../ui/empty-state';
 
       @if (query().length >= 2 && routesList.length === 0) {
         @if (isSearchingAnu) {
-          <div class="flex items-center justify-center p-8">
-            <tui-loader size="m" />
+          <div class="flex flex-col gap-3" aria-busy="true">
+            @for (i of [1, 2, 3]; track i) {
+              <div
+                tuiAppearance="flat"
+                class="p-4 rounded-3xl flex items-center justify-between gap-4"
+              >
+                <div class="flex flex-col gap-2 min-w-0 grow">
+                  <div
+                    [tuiSkeleton]="true"
+                    class="h-5 w-40 max-w-full rounded-full"
+                  ></div>
+                  <div
+                    [tuiSkeleton]="true"
+                    class="h-3 w-56 max-w-full rounded-full"
+                  ></div>
+                </div>
+                <div
+                  [tuiSkeleton]="true"
+                  class="h-8 w-20 rounded-full shrink-0"
+                ></div>
+              </div>
+            }
           </div>
         } @else {
           @if (anuResults.length > 0) {

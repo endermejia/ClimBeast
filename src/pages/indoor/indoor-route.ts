@@ -15,7 +15,6 @@ import {
   TuiButton,
   TuiHint,
   TuiIcon,
-  TuiLoader,
   TuiScrollbar,
 } from '@taiga-ui/core';
 import { TuiAvatar, TuiBadge } from '@taiga-ui/kit';
@@ -43,6 +42,7 @@ import {
   RouteTopoPreviewsComponent,
 } from '../../components/topo/route-topo-previews';
 import { GradeComponent } from '../../components/ui/avatar-grade';
+import { DetailPageSkeletonComponent } from '../../components/ui/detail-page-skeleton';
 import { EmptyStateComponent } from '../../components/ui/empty-state';
 import { OfflineNotCachedComponent } from '../../components/ui/offline-not-cached';
 import {
@@ -76,6 +76,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
     AscentCountDirective,
     ChartAscentsByGradeComponent,
     ChartAscentsByStyleComponent,
+    DetailPageSkeletonComponent,
     NgTemplateOutlet,
     LowerCasePipe,
     EmptyStateComponent,
@@ -91,7 +92,6 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
     TuiButton,
     TuiHint,
     TuiIcon,
-    TuiLoader,
     TuiScrollbar,
   ],
   template: `
@@ -343,9 +343,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
             </div>
           }
         } @else {
-          <div class="w-full min-h-[50vh] flex items-center justify-center">
-            <tui-loader size="xxl" />
-          </div>
+          <app-detail-page-skeleton [rows]="6" class="px-4 lg:px-0" />
         }
       </section>
     </tui-scrollbar>

@@ -24,7 +24,6 @@ import {
   TuiIcon,
   TuiInput,
   TuiLabel,
-  TuiLoader,
   TuiNotification,
   TuiScrollbar,
   TuiTextfield,
@@ -35,6 +34,7 @@ import {
   TuiComboBox,
   TuiDataListWrapper,
   TuiSegmented,
+  TuiSkeleton,
 } from '@taiga-ui/kit';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
@@ -59,13 +59,16 @@ import { ToastService } from '../../services/toast.service';
 import { UserProfilesService } from '../../services/user-profiles.service';
 import { VisitedAreasService } from '../../services/visited-areas.service';
 
+import { AreaCardSkeletonComponent } from '../../components/area/area-card-skeleton';
 import { AreaRevenuePanelComponent } from '../../components/area/area-revenue-panel';
 import { AscentsFeedComponent } from '../../components/ascent/ascents-feed';
 import { ChartRoutesByGradeComponent } from '../../components/charts/chart-routes-by-grade';
 import { OutdoorRoutesTableComponent } from '../../components/route/outdoor-routes-table';
 import { TopoCardComponent } from '../../components/topo/topo-card';
+import { TopoCardSkeletonComponent } from '../../components/topo/topo-card-skeleton';
 import { ToposOfflineBarComponent } from '../../components/topo/topos-offline-bar';
 import { GradeComponent } from '../../components/ui/avatar-grade';
+import { DetailPageSkeletonComponent } from '../../components/ui/detail-page-skeleton';
 import { EmptyStateComponent } from '../../components/ui/empty-state';
 import { FilterButtonComponent } from '../../components/ui/filter-button';
 import { InfiniteScrollTriggerComponent } from '../../components/ui/infinite-scroll-trigger';
@@ -123,11 +126,13 @@ const PAGE_SIZE = 20;
 @Component({
   selector: 'app-area',
   imports: [
+    AreaCardSkeletonComponent,
     AreaRevenuePanelComponent,
     AscentCountDirective,
     AscentsFeedComponent,
     AvatarUrlPipe,
     ChartRoutesByGradeComponent,
+    DetailPageSkeletonComponent,
     EmptyStateComponent,
     FilterButtonComponent,
     GradeComponent,
@@ -144,6 +149,7 @@ const PAGE_SIZE = 20;
     RouterLink,
     SectionHeaderComponent,
     TopoCardComponent,
+    TopoCardSkeletonComponent,
     ToposOfflineBarComponent,
     TranslatePipe,
     TuiAppearance,
@@ -157,10 +163,10 @@ const PAGE_SIZE = 20;
     TuiIcon,
     TuiInput,
     TuiLabel,
-    TuiLoader,
     TuiNotification,
     TuiScrollbar,
     TuiSegmented,
+    TuiSkeleton,
     TuiTextfield,
     UbicacionDropdownComponent,
     MeteoButtonComponent,
@@ -358,7 +364,6 @@ const PAGE_SIZE = 20;
                             appearance="floating"
                             size="s"
                             tuiChevron
-                            [tuiTextfieldCleaner]="true"
                             [stringify]="stringifyUser"
                             class="rounded-full!"
                           >
@@ -473,7 +478,16 @@ const PAGE_SIZE = 20;
                       @let isSearchingAnu = areaEightAnuResource.isLoading();
                       @let anuResults = mappedAreaAnuResults();
 
-                      @if (routesList.length > 0) {
+                      @if (allRoutesLoading()) {
+                        <div class="flex flex-col gap-2" aria-busy="true">
+                          @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+                            <div
+                              [tuiSkeleton]="true"
+                              class="h-12 w-full rounded-2xl"
+                            ></div>
+                          }
+                        </div>
+                      } @else if (routesList.length > 0) {
                         @defer (on viewport) {
                           <app-outdoor-routes-table
                             [data]="filteredAreaRoutes()"
@@ -482,7 +496,14 @@ const PAGE_SIZE = 20;
                             (routeUpdated)="allRoutesResource.reload()"
                           />
                         } @placeholder {
-                          <div class="min-h-32"></div>
+                          <div class="flex flex-col gap-2" aria-busy="true">
+                            @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+                              <div
+                                [tuiSkeleton]="true"
+                                class="h-12 w-full rounded-2xl"
+                              ></div>
+                            }
+                          </div>
                         }
                       }
 
@@ -490,8 +511,28 @@ const PAGE_SIZE = 20;
                         routeQuery().length >= 2 && routesList.length === 0
                       ) {
                         @if (isSearchingAnu) {
-                          <div class="flex items-center justify-center p-8">
-                            <tui-loader size="m" />
+                          <div class="flex flex-col gap-3" aria-busy="true">
+                            @for (i of [1, 2, 3]; track i) {
+                              <div
+                                tuiAppearance="flat"
+                                class="p-4 rounded-3xl flex items-center justify-between gap-4"
+                              >
+                                <div class="flex flex-col gap-2 min-w-0 grow">
+                                  <div
+                                    [tuiSkeleton]="true"
+                                    class="h-5 w-40 max-w-full rounded-full"
+                                  ></div>
+                                  <div
+                                    [tuiSkeleton]="true"
+                                    class="h-3 w-56 max-w-full rounded-full"
+                                  ></div>
+                                </div>
+                                <div
+                                  [tuiSkeleton]="true"
+                                  class="h-8 w-20 rounded-full shrink-0"
+                                ></div>
+                              </div>
+                            }
                           </div>
                         } @else {
                           @if (anuResults.length > 0) {
@@ -575,7 +616,11 @@ const PAGE_SIZE = 20;
                         }
                       }
 
-                      @if (routesList.length === 0 && routeQuery().length < 2) {
+                      @if (
+                        !allRoutesLoading() &&
+                        routesList.length === 0 &&
+                        routeQuery().length < 2
+                      ) {
                         <app-empty-state icon="@tui.route" />
                       }
                     </div>
@@ -627,27 +672,38 @@ const PAGE_SIZE = 20;
                         />
                       </div>
 
-                      <div class="grid gap-2 grid-cols-1 xl:grid-cols-2">
-                        @for (crag of visibleCrags(); track crag.slug) {
-                          <app-place-card
-                            kind="crag"
-                            [item]="crag"
-                            [showAreaName]="false"
-                          />
-                        } @empty {
-                          <app-empty-state
-                            class="col-span-full"
-                            icon="@tui.layout-grid"
-                          />
-                        }
-                        @if (hasMoreCrags()) {
-                          <div class="col-span-full flex justify-center">
-                            <app-infinite-scroll-trigger
-                              (intersect)="showMoreCrags()"
+                      @if (outdoorData.cragsListLoading()) {
+                        <div
+                          class="grid gap-2 grid-cols-1 xl:grid-cols-2"
+                          aria-busy="true"
+                        >
+                          @for (i of [1, 2, 3, 4]; track i) {
+                            <app-area-card-skeleton />
+                          }
+                        </div>
+                      } @else {
+                        <div class="grid gap-2 grid-cols-1 xl:grid-cols-2">
+                          @for (crag of visibleCrags(); track crag.slug) {
+                            <app-place-card
+                              kind="crag"
+                              [item]="crag"
+                              [showAreaName]="false"
                             />
-                          </div>
-                        }
-                      </div>
+                          } @empty {
+                            <app-empty-state
+                              class="col-span-full"
+                              icon="@tui.layout-grid"
+                            />
+                          }
+                          @if (hasMoreCrags()) {
+                            <div class="col-span-full flex justify-center">
+                              <app-infinite-scroll-trigger
+                                (intersect)="showMoreCrags()"
+                              />
+                            </div>
+                          }
+                        </div>
+                      }
                     </div>
                   </div>
                 }
@@ -676,28 +732,39 @@ const PAGE_SIZE = 20;
                           [scopeKey]="'area:' + area.slug"
                         />
                       }
-                      <div class="grid gap-2 grid-cols-1 xl:grid-cols-2">
-                        @for (t of visibleAreaTopos(); track t.id) {
-                          <app-topo-card
-                            [topo]="t"
-                            (selected)="
-                              hasAccess ? navigateToTopo(t) : buyTopo()
-                            "
-                          />
-                        } @empty {
-                          <app-empty-state
-                            class="col-span-full"
-                            icon="@tui.image"
-                          />
-                        }
-                        @if (hasMoreAreaTopos()) {
-                          <div class="col-span-full flex justify-center">
-                            <app-infinite-scroll-trigger
-                              (intersect)="showMoreAreaTopos()"
+                      @if (outdoorData.areaToposLoading()) {
+                        <div
+                          class="grid gap-2 grid-cols-1 xl:grid-cols-2"
+                          aria-busy="true"
+                        >
+                          @for (i of [1, 2, 3, 4]; track i) {
+                            <app-topo-card-skeleton />
+                          }
+                        </div>
+                      } @else {
+                        <div class="grid gap-2 grid-cols-1 xl:grid-cols-2">
+                          @for (t of visibleAreaTopos(); track t.id) {
+                            <app-topo-card
+                              [topo]="t"
+                              (selected)="
+                                hasAccess ? navigateToTopo(t) : buyTopo()
+                              "
                             />
-                          </div>
-                        }
-                      </div>
+                          } @empty {
+                            <app-empty-state
+                              class="col-span-full"
+                              icon="@tui.image"
+                            />
+                          }
+                          @if (hasMoreAreaTopos()) {
+                            <div class="col-span-full flex justify-center">
+                              <app-infinite-scroll-trigger
+                                (intersect)="showMoreAreaTopos()"
+                              />
+                            </div>
+                          }
+                        </div>
+                      }
                     } @else {
                       <div
                         class="flex flex-col items-center justify-center p-8 text-center gap-2"
@@ -738,9 +805,7 @@ const PAGE_SIZE = 20;
                   </div>
                 }
               } @else if (outdoorData.areasListLoading()) {
-                <div class="flex items-center justify-center py-16">
-                  <tui-loader size="xxl" />
-                </div>
+                <app-detail-page-skeleton [rows]="8" />
               } @else {
                 <app-offline-not-cached fallbackUrl="/area" />
               }
@@ -1037,6 +1102,7 @@ export class AreaComponent {
   });
   protected readonly allRoutesResource = this.cachedAllRoutes.resource;
   protected readonly allRoutes = this.cachedAllRoutes.signal;
+  protected readonly allRoutesLoading = this.cachedAllRoutes.showSkeleton;
 
   protected readonly hasActiveRouteFilters = computed(() => {
     const [lo, hi] = this.selectedGradeRange();

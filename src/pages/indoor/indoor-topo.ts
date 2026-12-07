@@ -2,16 +2,12 @@ import { Component, computed, inject, resource, signal } from '@angular/core';
 
 import { TuiSortDirection } from '@taiga-ui/addon-table';
 import type { TuiComparator } from '@taiga-ui/addon-table/types';
-import {
-  TuiAppearance,
-  TuiButton,
-  TuiDataList,
-  TuiLoader,
-} from '@taiga-ui/core';
+import { TuiAppearance, TuiButton, TuiDataList } from '@taiga-ui/core';
 import {
   TuiBadge,
   TuiBadgedContent,
   TuiBadgeNotification,
+  TuiSkeleton,
 } from '@taiga-ui/kit';
 import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
 
@@ -59,7 +55,7 @@ import { TopoPageBase } from '../area/topo-page-base';
     TuiBadgeNotification,
     TuiButton,
     TuiDataList,
-    TuiLoader,
+    TuiSkeleton,
   ],
   template: `
     <div class="h-full w-full">
@@ -166,8 +162,36 @@ import { TopoPageBase } from '../area/topo-page-base';
             />
           </div>
         } @else if (isTopoLoading()) {
-          <div class="flex items-center justify-center h-full">
-            <tui-loader size="xxl" />
+          <div
+            class="flex flex-col gap-4 w-full h-full min-h-0 p-4 md:p-0"
+            aria-busy="true"
+          >
+            <div class="flex items-center justify-between gap-3 shrink-0">
+              <div
+                [tuiSkeleton]="true"
+                class="h-9 w-56 max-w-[60%] rounded-full"
+              ></div>
+              <div class="flex items-center gap-2">
+                <div [tuiSkeleton]="true" class="h-9 w-9 rounded-full"></div>
+                <div [tuiSkeleton]="true" class="h-9 w-9 rounded-full"></div>
+              </div>
+            </div>
+            <div
+              class="flex flex-col md:flex-row gap-4 flex-1 min-h-0 overflow-hidden"
+            >
+              <div
+                [tuiSkeleton]="true"
+                class="w-full md:flex-1 h-72 md:h-full rounded-3xl"
+              ></div>
+              <div class="flex flex-col gap-2 w-full md:w-96 shrink-0">
+                @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+                  <div
+                    [tuiSkeleton]="true"
+                    class="h-12 w-full rounded-2xl"
+                  ></div>
+                }
+              </div>
+            </div>
           </div>
         } @else {
           <app-offline-not-cached [fallbackUrl]="'/indoor/' + centerSlug()" />

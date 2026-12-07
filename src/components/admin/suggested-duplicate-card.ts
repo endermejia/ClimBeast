@@ -1,7 +1,8 @@
 import { Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
-import { TuiButton, TuiLoader } from '@taiga-ui/core';
+import { TuiButton } from '@taiga-ui/core';
+import { TuiSkeleton } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -86,7 +87,7 @@ export class SuggestedDuplicateCardComponent {
 
 @Component({
   selector: 'app-suggested-duplicates-section',
-  imports: [TranslatePipe, TuiLoader],
+  imports: [TranslatePipe, TuiSkeleton],
   template: `
     <div class="flex flex-col gap-4">
       <h3 class="font-bold text-lg">
@@ -94,8 +95,27 @@ export class SuggestedDuplicateCardComponent {
       </h3>
 
       @if (loading()) {
-        <div class="flex justify-center" [class]="loaderContainerClass()">
-          <tui-loader [size]="loaderSize()" class="m-auto" />
+        <div class="grid gap-3" aria-busy="true">
+          @for (i of [1, 2, 3]; track i) {
+            <div
+              class="border border-(--tui-border-normal) p-4 rounded-xl flex items-center justify-between gap-4"
+            >
+              <div class="flex flex-col gap-2 flex-1 min-w-0">
+                <div
+                  [tuiSkeleton]="true"
+                  class="h-4 w-48 max-w-full rounded-full"
+                ></div>
+                <div
+                  [tuiSkeleton]="true"
+                  class="h-3 w-64 max-w-full rounded-full"
+                ></div>
+              </div>
+              <div
+                [tuiSkeleton]="true"
+                class="h-10 w-24 rounded-full shrink-0"
+              ></div>
+            </div>
+          }
         </div>
       } @else if (empty()) {
         <p class="opacity-70">{{ emptyKey() | translate }}</p>
@@ -111,8 +131,4 @@ export class SuggestedDuplicatesSectionComponent {
   readonly empty = input<boolean>(false);
   readonly emptyKey = input<string>('admin.noDuplicatesFound');
   readonly loaderSize = input<'m' | 'l' | 'xl'>('m');
-
-  protected readonly loaderContainerClass = computed(() =>
-    this.loaderSize() === 'xl' ? 'p-8' : 'p-4',
-  );
 }

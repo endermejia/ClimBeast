@@ -21,10 +21,9 @@ import {
   TuiIcon,
   TuiInput,
   TuiLabel,
-  TuiLoader,
   TuiScrollbar,
 } from '@taiga-ui/core';
-import { TuiAvatar, TuiBadgeNotification } from '@taiga-ui/kit';
+import { TuiAvatar, TuiBadgeNotification, TuiSkeleton } from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -80,8 +79,8 @@ export interface ChatDialogData {
     TuiIcon,
     TuiInput,
     TuiLabel,
-    TuiLoader,
     TuiScrollbar,
+    TuiSkeleton,
   ],
   template: `
     <div class="flex h-[82dvh] min-h-[600px] -m-4">
@@ -180,8 +179,27 @@ export interface ChatDialogData {
             }
 
             @if (loadingRooms()) {
-              <div class="py-12 flex justify-center">
-                <tui-loader />
+              <div class="flex flex-col" aria-busy="true">
+                @for (i of [1, 2, 3, 4, 5]; track i) {
+                  <div
+                    class="flex items-center gap-3 p-4 border-b border-(--tui-border-normal)"
+                  >
+                    <div
+                      [tuiSkeleton]="true"
+                      class="w-10 h-10 rounded-full shrink-0"
+                    ></div>
+                    <div class="flex flex-col gap-2 grow min-w-0">
+                      <div
+                        [tuiSkeleton]="true"
+                        class="h-4 w-32 max-w-full rounded-full"
+                      ></div>
+                      <div
+                        [tuiSkeleton]="true"
+                        class="h-3 w-44 max-w-full rounded-full"
+                      ></div>
+                    </div>
+                  </div>
+                }
               </div>
             }
           </div>

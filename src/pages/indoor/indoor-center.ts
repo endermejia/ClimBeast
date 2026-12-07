@@ -23,7 +23,6 @@ import {
   TuiIcon,
   TuiInput,
   TuiLabel,
-  TuiLoader,
   TuiNotification,
   TuiScrollbar,
   TuiTextfield,
@@ -54,6 +53,7 @@ import { ToastService } from '../../services/toast.service';
 import { VisitedIndoorCentersService } from '../../services/visited-indoor-centers.service';
 
 import { AscentCardComponent } from '../../components/ascent/ascent-card';
+import { AscentCardSkeletonComponent } from '../../components/ascent/ascent-card-skeleton';
 import { IndoorToposComponent } from '../../components/indoor/indoor-topos';
 import { IndoorVouchersComponent } from '../../components/indoor/indoor-vouchers';
 import { IndoorRoutesTableComponent } from '../../components/route/indoor-routes-table';
@@ -61,6 +61,7 @@ import {
   CustomCarouselComponent,
   CarouselItem,
 } from '../../components/ui/custom-carousel';
+import { DetailPageSkeletonComponent } from '../../components/ui/detail-page-skeleton';
 import { EmptyStateComponent } from '../../components/ui/empty-state';
 import { OfflineNotCachedComponent } from '../../components/ui/offline-not-cached';
 import {
@@ -114,7 +115,6 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
     TuiIcon,
     TuiInput,
     TuiLabel,
-    TuiLoader,
     TuiNotification,
     TuiScrollbar,
     TuiSegmented,
@@ -125,9 +125,11 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
     IndoorRoutesTableComponent,
     IndoorToposComponent,
     CustomCarouselComponent,
+    DetailPageSkeletonComponent,
     EmptyStateComponent,
     OfflineNotCachedComponent,
     AscentCardComponent,
+    AscentCardSkeletonComponent,
     UbicacionDropdownComponent,
   ],
   styles: `
@@ -449,8 +451,13 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                     >
                       @let ascents = mappedAscents();
                       @if (centerAscentsLoading()) {
-                        <div class="flex items-center justify-center p-8">
-                          <tui-loader size="m" />
+                        <div
+                          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+                          aria-busy="true"
+                        >
+                          @for (i of [1, 2, 3]; track i) {
+                            <app-ascent-card-skeleton />
+                          }
                         </div>
                       } @else {
                         <div
@@ -498,8 +505,10 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                 <div class="w-full min-w-0 px-4 lg:px-0 lg:pr-4 pb-6">
                   @let ascents = mappedAscents();
                   @if (centerAscentsLoading()) {
-                    <div class="flex items-center justify-center p-8">
-                      <tui-loader size="m" />
+                    <div class="flex flex-col gap-4" aria-busy="true">
+                      @for (i of [1, 2, 3]; track i) {
+                        <app-ascent-card-skeleton />
+                      }
                     </div>
                   } @else {
                     <div class="flex flex-col gap-4">
@@ -539,9 +548,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
             </div>
           }
         } @else {
-          <div class="w-full min-h-[50vh] flex items-center justify-center">
-            <tui-loader size="xxl" />
-          </div>
+          <app-detail-page-skeleton [rows]="8" class="px-4 lg:px-0" />
         }
       </section>
     </tui-scrollbar>

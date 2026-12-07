@@ -15,7 +15,6 @@ import {
   TuiIcon,
   TuiInput,
   TuiLabel,
-  TuiLoader,
   TuiScrollbar,
   TuiTextfield,
 } from '@taiga-ui/core';
@@ -24,6 +23,7 @@ import {
   TuiBadgedContent,
   TuiBadgeNotification,
   TuiSegmented,
+  TuiSkeleton,
 } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -73,9 +73,9 @@ const AREA_TYPE_APPEARANCE_MAP: Record<AreaType, string> = {
     TuiIcon,
     TuiInput,
     TuiLabel,
-    TuiLoader,
     TuiScrollbar,
     TuiSegmented,
+    TuiSkeleton,
     TuiTextfield,
   ],
   template: `
@@ -179,8 +179,21 @@ const AREA_TYPE_APPEARANCE_MAP: Record<AreaType, string> = {
       <!-- List -->
       <tui-scrollbar class="flex grow">
         @if (dataResource.isLoading()) {
-          <div class="flex items-center justify-center py-12">
-            <tui-loader size="xxl" />
+          <div
+            class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 pb-8"
+            aria-busy="true"
+          >
+            @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+              <div
+                class="flex flex-col justify-between p-4 bg-(--tui-background-base) rounded-2xl border border-(--tui-border-normal) gap-3"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <div [tuiSkeleton]="true" class="h-5 w-40 rounded-full"></div>
+                  <div [tuiSkeleton]="true" class="h-6 w-20 rounded-full"></div>
+                </div>
+                <div [tuiSkeleton]="true" class="h-4 w-32 rounded-full"></div>
+              </div>
+            }
           </div>
         } @else {
           <div

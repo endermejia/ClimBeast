@@ -13,11 +13,10 @@ import {
 import { Router, RouterLink } from '@angular/router';
 
 import { TuiBottomSheet } from '@taiga-ui/addon-mobile';
-import { TuiDropdown } from '@taiga-ui/core';
 import {
   TuiAppearance,
   TuiButton,
-  TuiLoader,
+  TuiDropdown,
   TuiScrollbar,
   TuiTitle,
 } from '@taiga-ui/core';
@@ -26,6 +25,7 @@ import {
   TuiBadgedContent,
   TuiBadgeNotification,
   TuiPulse,
+  TuiSkeleton,
 } from '@taiga-ui/kit';
 import { TuiHeader } from '@taiga-ui/layout';
 
@@ -88,9 +88,9 @@ import { IS_BROWSER } from '../../app/is-browser';
     TuiButton,
     TuiDropdown,
     TuiHeader,
-    TuiLoader,
     TuiPulse,
     TuiScrollbar,
+    TuiSkeleton,
     TuiTitle,
   ],
   template: ` @let isMobile = layoutService.isMobile();
@@ -235,7 +235,7 @@ import { IS_BROWSER } from '../../app/is-browser';
           />
           <!-- (visibleChange)="remountBottomSheet()" -->
         } @placeholder {
-          <tui-loader size="xxl" class="w-full h-full flex" />
+          <div [tuiSkeleton]="true" class="w-full h-full"></div>
         }
 
         @if (mapData.selectedMapCragItem(); as c) {
@@ -318,41 +318,24 @@ import { IS_BROWSER } from '../../app/is-browser';
         <!-- BottomSheet (Mobile) -->
         @let crags = mapCragItems();
         @let areas = mapAreaItems();
-        @let loading =
-          mapData.mapResource.isLoading() ||
-          mapData.areasMapResource.isLoading();
 
         @if (
           !mapData.selectedMapCragItem() &&
           !mapData.selectedMapParkingItem() &&
-          !mapData.selectedMapIndoorItem()
+          !mapData.selectedMapIndoorItem() &&
+          isMobile &&
+          (areas.length || crags.length || mapIndoorItems().length)
         ) {
-          @if (
-            loading &&
-            !crags.length &&
-            !areas.length &&
-            !mapIndoorItems().length
-          ) {
-            <div
-              class="absolute w-full h-full top-0 pointer-events-none z-50 flex items-center justify-center bg-(--tui-background-base)/30"
-            >
-              <tui-loader size="xxl" />
-            </div>
-          } @else if (
-            isMobile &&
-            (areas.length || crags.length || mapIndoorItems().length)
-          ) {
-            <tui-bottom-sheet
-              #sheet
-              [stops]="stops"
-              class="z-50 overflow-x-hidden! [&_.t-content]:left-0! [&_.t-stop]:left-0! [&_.t-bottom]:left-0!"
-              role="dialog"
-              aria-labelledby="areas-title crags-title"
-              (scroll.zoneless)="onSheetScroll($event)"
-            >
-              <ng-container *ngTemplateOutlet="listContent" />
-            </tui-bottom-sheet>
-          }
+          <tui-bottom-sheet
+            #sheet
+            [stops]="stops"
+            class="z-50 overflow-x-hidden! [&_.t-content]:left-0! [&_.t-stop]:left-0! [&_.t-bottom]:left-0!"
+            role="dialog"
+            aria-labelledby="areas-title crags-title"
+            (scroll.zoneless)="onSheetScroll($event)"
+          >
+            <ng-container *ngTemplateOutlet="listContent" />
+          </tui-bottom-sheet>
         }
       </div>
 

@@ -8,8 +8,8 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { TuiButton, TuiIcon, TuiLoader, TuiScrollbar } from '@taiga-ui/core';
-import { TuiMessage } from '@taiga-ui/kit';
+import { TuiButton, TuiIcon, TuiScrollbar } from '@taiga-ui/core';
+import { TuiMessage, TuiSkeleton } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -23,9 +23,9 @@ import { ChatMessageDto } from '../../models';
     TranslatePipe,
     TuiButton,
     TuiIcon,
-    TuiLoader,
     TuiMessage,
     TuiScrollbar,
+    TuiSkeleton,
   ],
   template: `
     <tui-scrollbar
@@ -48,8 +48,19 @@ import { ChatMessageDto } from '../../models';
         }
 
         @if (loadingMessages() && accumulatedMessagesCount() === 0) {
-          <div class="py-12 flex justify-center">
-            <tui-loader />
+          <div class="flex flex-col gap-3 py-4" aria-busy="true">
+            <div class="flex justify-start">
+              <div [tuiSkeleton]="true" class="h-12 w-56 rounded-2xl"></div>
+            </div>
+            <div class="flex justify-end">
+              <div [tuiSkeleton]="true" class="h-10 w-44 rounded-2xl"></div>
+            </div>
+            <div class="flex justify-start">
+              <div [tuiSkeleton]="true" class="h-14 w-64 rounded-2xl"></div>
+            </div>
+            <div class="flex justify-end">
+              <div [tuiSkeleton]="true" class="h-10 w-52 rounded-2xl"></div>
+            </div>
           </div>
         }
 

@@ -7,9 +7,9 @@ import {
   TuiAppearance,
   TuiButton,
   TuiIcon,
-  TuiLoader,
   TuiNumberFormat,
 } from '@taiga-ui/core';
+import { TuiSkeleton } from '@taiga-ui/kit';
 
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -35,9 +35,9 @@ import { IS_BROWSER } from '../../app/is-browser';
     TuiAppearance,
     TuiButton,
     TuiIcon,
-    TuiLoader,
     TuiAmountPipe,
     TuiNumberFormat,
+    TuiSkeleton,
   ],
   template: `
     <div class="flex flex-col gap-6">
@@ -163,7 +163,17 @@ import { IS_BROWSER } from '../../app/is-browser';
           </div>
         </div>
       } @else if (availableVouchersLoading()) {
-        <tui-loader />
+        <div
+          class="grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-4xl mx-auto w-full"
+          aria-busy="true"
+        >
+          @for (i of [1, 2]; track i) {
+            <div
+              [tuiSkeleton]="true"
+              class="rounded-[28px] max-w-sm w-full mx-auto min-h-[145px]"
+            ></div>
+          }
+        </div>
       }
     </div>
   `,

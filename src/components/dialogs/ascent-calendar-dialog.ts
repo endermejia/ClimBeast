@@ -2,13 +2,12 @@ import { DatePipe, LowerCasePipe } from '@angular/common';
 import { Component, computed, inject, resource, signal } from '@angular/core';
 
 import { TuiDay, TuiBooleanHandler, TuiMonth } from '@taiga-ui/cdk';
-import { TuiDialogContext } from '@taiga-ui/core';
 import {
   TuiCalendar,
+  TuiDialogContext,
+  TuiIcon,
   TuiMarkerHandler,
   TuiScrollbar,
-  TuiIcon,
-  TuiLoader,
 } from '@taiga-ui/core';
 import { TuiBadge } from '@taiga-ui/kit';
 import { TuiHeader } from '@taiga-ui/layout';
@@ -30,6 +29,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
 import { CalendarMonthPickerDirective } from '../../directives/calendar-month-picker.directive';
 
 import { AscentCardComponent } from '../ascent/ascent-card';
+import { AscentCardSkeletonComponent } from '../ascent/ascent-card-skeleton';
 
 /** Data passed when opening the dialog. */
 export interface AscentCalendarDialogData {
@@ -48,6 +48,7 @@ interface AscentDateMarker {
   selector: 'app-ascent-calendar-dialog',
   imports: [
     AscentCardComponent,
+    AscentCardSkeletonComponent,
     AscentCountDirective,
     CalendarMonthPickerDirective,
     DatePipe,
@@ -57,7 +58,6 @@ interface AscentDateMarker {
     TuiCalendar,
     TuiHeader,
     TuiIcon,
-    TuiLoader,
     TuiScrollbar,
   ],
   template: `
@@ -105,8 +105,10 @@ interface AscentDateMarker {
         <tui-scrollbar class="flex-1 overflow-x-hidden!">
           <div class="flex flex-col gap-2 px-4 py-2">
             @if (monthResource.isLoading()) {
-              <div class="py-12 flex justify-center">
-                <tui-loader />
+              <div class="flex flex-col gap-2" aria-busy="true">
+                @for (i of [1, 2]; track i) {
+                  <app-ascent-card-skeleton />
+                }
               </div>
             } @else {
               @for (ascent of cardDataForSelectedDay(); track ascent.id) {

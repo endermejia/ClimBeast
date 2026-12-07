@@ -14,9 +14,9 @@ import {
   TuiDialogContext,
   TuiIcon,
   TuiInput,
-  TuiLoader,
   TuiScrollbar,
 } from '@taiga-ui/core';
+import { TuiSkeleton } from '@taiga-ui/kit';
 import { POLYMORPHEUS_CONTEXT } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -63,8 +63,8 @@ export interface PyramidSlotDialogData {
     TuiButton,
     TuiIcon,
     TuiInput,
-    TuiLoader,
     TuiScrollbar,
+    TuiSkeleton,
   ],
   template: `
     <div class="lw-form-sheet">
@@ -132,7 +132,32 @@ export interface PyramidSlotDialogData {
             </tui-textfield>
 
             <!-- Results List -->
-            <tui-loader [overlay]="true" [loading]="loading()">
+            @if (loading()) {
+              <div class="flex flex-col gap-2" aria-busy="true">
+                @for (i of [1, 2, 3, 4]; track i) {
+                  <div
+                    class="flex items-center justify-between p-3 rounded-2xl bg-(--tui-background-neutral-1)"
+                  >
+                    <div class="flex items-center gap-3 min-w-0 grow">
+                      <div
+                        [tuiSkeleton]="true"
+                        class="w-8 h-8 rounded-full shrink-0"
+                      ></div>
+                      <div class="flex flex-col gap-1.5 min-w-0 grow">
+                        <div
+                          [tuiSkeleton]="true"
+                          class="h-4 w-40 max-w-full rounded-full"
+                        ></div>
+                        <div
+                          [tuiSkeleton]="true"
+                          class="h-3 w-28 max-w-full rounded-full"
+                        ></div>
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
               <div class="flex flex-col gap-2">
                 @for (route of results(); track route.id) {
                   <div
@@ -170,7 +195,7 @@ export interface PyramidSlotDialogData {
                   }
                 }
               </div>
-            </tui-loader>
+            }
           }
         </div>
       </tui-scrollbar>
