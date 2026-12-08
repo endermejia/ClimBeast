@@ -259,27 +259,31 @@ const PAGE_SIZE = 20;
                 }
 
                 @if (segmentedTabs().length > 1) {
-                  <tui-segmented
-                    [size]="layoutService.isNotDesktop() ? 's' : 'm'"
-                    class="max-w-full overflow-x-auto no-scrollbar"
-                    [activeItemIndex]="activeTabIndex()"
-                    (activeItemIndexChange)="activeTabIndex.set($event)"
+                  <div
+                    class="w-full max-w-full min-w-0 overflow-x-auto no-scrollbar rounded-(--tui-radius-m)"
                   >
-                    @for (tabIdx of segmentedTabs(); track tabIdx) {
-                      <button type="button">
-                        @if (tabIdx === 0) {
-                          <span [appAscentCount]="routesCount()"></span>
-                          {{ 'routes' | translate | lowercase }}
-                        } @else if (tabIdx === 1) {
-                          <span [appAscentCount]="toposCount()"></span>
-                          {{ 'topos' | translate | lowercase }}
-                        } @else {
-                          <span [appAscentCount]="ascentsCount()"></span>
-                          {{ 'ascents' | translate | lowercase }}
-                        }
-                      </button>
-                    }
-                  </tui-segmented>
+                    <tui-segmented
+                      [size]="layoutService.isNotDesktop() ? 's' : 'm'"
+                      class="w-max min-w-full"
+                      [activeItemIndex]="activeTabIndex()"
+                      (activeItemIndexChange)="activeTabIndex.set($event)"
+                    >
+                      @for (tabIdx of segmentedTabs(); track tabIdx) {
+                        <button type="button" class="grow shrink-0">
+                          @if (tabIdx === 0) {
+                            <span [appAscentCount]="routesCount()"></span>
+                            {{ 'routes' | translate | lowercase }}
+                          } @else if (tabIdx === 1) {
+                            <span [appAscentCount]="toposCount()"></span>
+                            {{ 'topos' | translate | lowercase }}
+                          } @else {
+                            <span [appAscentCount]="ascentsCount()"></span>
+                            {{ 'ascents' | translate | lowercase }}
+                          }
+                        </button>
+                      }
+                    </tui-segmented>
+                  </div>
                 }
 
                 <div class="lg:flex-1 lg:min-h-0">

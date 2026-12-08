@@ -396,34 +396,38 @@ const PAGE_SIZE = 20;
                 }
 
                 <!-- Segmented: Routes / Crags / Topos / Ascents -->
-                <tui-segmented
-                  [size]="layoutService.isMobile() ? 's' : 'm'"
-                  class="max-w-full overflow-x-auto no-scrollbar"
-                  [activeItemIndex]="activeTabIndex()"
-                  (activeItemIndexChange)="activeTabIndex.set($event)"
+                <div
+                  class="w-full max-w-full min-w-0 overflow-x-auto no-scrollbar rounded-(--tui-radius-m)"
                 >
-                  @for (tabIdx of segmentedTabs(); track tabIdx) {
-                    <button type="button">
-                      @if (tabIdx === 0) {
-                        <span [appAscentCount]="allRoutes().length"></span>
-                        {{ 'routes' | translate | lowercase }}
-                      } @else if (tabIdx === 1) {
-                        <span [appAscentCount]="cragsCount()"></span>
-                        {{
-                          (cragsCount() === 1 ? 'crag' : 'crags')
-                            | translate
-                            | lowercase
-                        }}
-                      } @else if (tabIdx === 2) {
-                        <span [appAscentCount]="areaToposCount()"></span>
-                        {{ 'topos' | translate | lowercase }}
-                      } @else {
-                        <span [appAscentCount]="ascentsCount()"></span>
-                        {{ 'ascents' | translate | lowercase }}
-                      }
-                    </button>
-                  }
-                </tui-segmented>
+                  <tui-segmented
+                    [size]="layoutService.isMobile() ? 's' : 'm'"
+                    class="w-max min-w-full"
+                    [activeItemIndex]="activeTabIndex()"
+                    (activeItemIndexChange)="activeTabIndex.set($event)"
+                  >
+                    @for (tabIdx of segmentedTabs(); track tabIdx) {
+                      <button type="button" class="grow shrink-0">
+                        @if (tabIdx === 0) {
+                          <span [appAscentCount]="allRoutes().length"></span>
+                          {{ 'routes' | translate | lowercase }}
+                        } @else if (tabIdx === 1) {
+                          <span [appAscentCount]="cragsCount()"></span>
+                          {{
+                            (cragsCount() === 1 ? 'crag' : 'crags')
+                              | translate
+                              | lowercase
+                          }}
+                        } @else if (tabIdx === 2) {
+                          <span [appAscentCount]="areaToposCount()"></span>
+                          {{ 'topos' | translate | lowercase }}
+                        } @else {
+                          <span [appAscentCount]="ascentsCount()"></span>
+                          {{ 'ascents' | translate | lowercase }}
+                        }
+                      </button>
+                    }
+                  </tui-segmented>
+                </div>
 
                 @let currentTab = segmentedTabs()[activeTabIndex()];
                 @if (loadedTabs().has(0)) {
