@@ -311,10 +311,10 @@ export function buildAutomaticPyramid(
   template: `
     <div class="flex flex-col gap-6">
       <!-- Header with Kind & Year Selectors -->
-      <div class="flex items-center justify-end gap-2 flex-wrap">
+      <div class="flex items-center sm:justify-end gap-2 w-full">
         <tui-textfield
           tuiChevron
-          class="w-40"
+          class="flex-1 min-w-0 sm:flex-none sm:w-40"
           tuiTextfieldSize="m"
           [stringify]="kindStringify"
         >
@@ -336,7 +336,11 @@ export function buildAutomaticPyramid(
           </tui-data-list>
         </tui-textfield>
 
-        <tui-textfield tuiChevron class="w-32" tuiTextfieldSize="m">
+        <tui-textfield
+          tuiChevron
+          class="w-28 shrink-0 sm:w-32"
+          tuiTextfieldSize="m"
+        >
           <input
             tuiSelect
             [ngModel]="selectedYear()"
