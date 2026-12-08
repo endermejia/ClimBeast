@@ -15,6 +15,7 @@ import {
   TuiButton,
   TuiDataList,
   TuiDropdown,
+  TuiHint,
   TuiIcon,
   TuiLink,
 } from '@taiga-ui/core';
@@ -47,6 +48,7 @@ export interface SectionHeaderAction {
     TuiButton,
     TuiDataList,
     TuiDropdown,
+    TuiHint,
     TuiIcon,
     TuiItem,
     TuiLink,
@@ -180,7 +182,9 @@ export interface SectionHeaderAction {
             [(open)]="dropdownOpen"
           />
         } @else {
-          <span class="truncate min-w-0">{{ title() }}</span>
+          <span class="truncate min-w-0" [tuiHintOverflow]="title()">
+            {{ title() }}
+          </span>
         }
         <!-- Additional title info (e.g., shade icon in topos) -->
         <ng-content select="[titleInfo]" />

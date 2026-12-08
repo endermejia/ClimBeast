@@ -1,6 +1,9 @@
 import { PLATFORM_ID, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
+
+import { TuiHintDirective, TuiHintOverflow } from '@taiga-ui/core';
 
 import { TranslateModule } from '@ngx-translate/core';
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -92,5 +95,43 @@ describe('SectionHeaderComponent', () => {
     expect(h1?.classList.contains('gap-2')).toBe(false);
     expect(h1?.classList.contains('min-w-0')).toBe(true);
     expect(titleSpan?.classList.contains('truncate')).toBe(true);
+  });
+
+  it('shows full title via tuiHintOverflow only when the title overflows its container', async () => {
+    const fullTitle =
+      'Very Long Topo Name That Should Truncate On A Single Line';
+    const fixture = TestBed.createComponent(SectionHeaderComponent);
+    fixture.componentRef.setInput('title', fullTitle);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const titleDebugEl = fixture.debugElement.query(By.css('h1 > span'));
+    expect(titleDebugEl).not.toBeNull();
+    expect(titleDebugEl.injector.get(TuiHintOverflow)).toBeTruthy();
+
+    const hintDirective = titleDebugEl.injector.get(TuiHintDirective);
+    const spanEl = titleDebugEl.nativeElement as HTMLElement;
+
+    Object.defineProperty(spanEl, 'scrollWidth', {
+      configurable: true,
+      value: 400,
+    });
+    Object.defineProperty(spanEl, 'clientWidth', {
+      configurable: true,
+      value: 200,
+    });
+    spanEl.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(hintDirective.content()).toBe(fullTitle);
+
+    Object.defineProperty(spanEl, 'scrollWidth', {
+      configurable: true,
+      value: 150,
+    });
+    Object.defineProperty(spanEl, 'clientWidth', {
+      configurable: true,
+      value: 200,
+    });
+    spanEl.dispatchEvent(new MouseEvent('mouseenter'));
+    expect(hintDirective.content()).toBe('');
   });
 });
