@@ -86,6 +86,7 @@ import {
 } from '../../models';
 
 import { CACHE_KEYS, STORAGE_KEYS } from '../../constants';
+import { LinkifySegmentsPipe } from '../../pipes';
 import {
   createCachedResource,
   handleErrorToast,
@@ -100,6 +101,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
   selector: 'app-indoor-center',
   imports: [
     AscentCountDirective,
+    LinkifySegmentsPipe,
     LowerCasePipe,
     FormsModule,
     TranslateModule,
@@ -219,9 +221,24 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                       <div
                         tuiNotification
                         appearance="warning"
-                        class="rounded-2xl mb-2"
+                        class="rounded-2xl mb-2 max-w-full"
                       >
-                        {{ c.warning }}
+                        @for (
+                          seg of c.warning | linkifySegments;
+                          track $index
+                        ) {
+                          @if (seg.url) {
+                            <a
+                              [href]="seg.url"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              class="inline-block max-w-full align-bottom overflow-hidden whitespace-nowrap underline font-semibold text-ellipsis"
+                              >{{ seg.text }}</a
+                            >
+                          } @else {
+                            {{ seg.text }}
+                          }
+                        }
                       </div>
                     }
                     <p class="text-base sm:text-lg break-words">
