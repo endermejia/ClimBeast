@@ -83,5 +83,6 @@ export class CragRoutesDataService {
   });
 
   readonly cragRoutesResource = this.cachedCragRoutes.resource;
+  readonly cragRoutesShowSkeleton = this.cachedCragRoutes.showSkeleton;
   readonly cragRoutes: Signal<RouteWithExtras[]> = this.cachedCragRoutes.signal;
 }

@@ -2,7 +2,7 @@ import { LowerCasePipe, PercentPipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 
 import { TuiHint } from '@taiga-ui/core';
-import { TuiProgress } from '@taiga-ui/kit';
+import { TuiProgress, TuiSkeleton } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -15,10 +15,64 @@ export type AscentStyleRecord =
 
 @Component({
   selector: 'app-chart-ascents-by-style',
-  imports: [LowerCasePipe, PercentPipe, TranslatePipe, TuiHint, TuiProgress],
+  imports: [
+    LowerCasePipe,
+    PercentPipe,
+    TranslatePipe,
+    TuiHint,
+    TuiProgress,
+    TuiSkeleton,
+  ],
   host: { class: 'block w-full min-w-0' },
   template: `
-    @if (effectiveTotal() > 0) {
+    @if (loading()) {
+      <div
+        class="w-full max-w-sm mx-auto select-none flex flex-col gap-2 min-w-0"
+        aria-busy="true"
+      >
+        <div class="relative w-full overflow-hidden rounded-full">
+          <label tuiProgressLabel class="w-full block">
+            <progress
+              [max]="1"
+              size="s"
+              tuiProgressBar
+              [tuiSkeleton]="true"
+              [value]="0"
+            ></progress>
+          </label>
+        </div>
+
+        <div class="flex items-center justify-between text-xs px-1">
+          <div class="flex items-center gap-1.5">
+            <span
+              class="w-2 h-2 rounded-full shrink-0 bg-(--tui-status-negative) opacity-40"
+            ></span>
+            <span
+              [tuiSkeleton]="true"
+              class="inline-block h-4 w-7 rounded-full"
+            ></span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span
+              class="w-2 h-2 rounded-full shrink-0 bg-(--tui-status-warning) opacity-40"
+            ></span>
+            <span
+              [tuiSkeleton]="true"
+              class="inline-block h-4 w-7 rounded-full"
+            ></span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span
+              class="w-2 h-2 rounded-full shrink-0 bg-(--tui-status-positive) opacity-40"
+            ></span>
+            <span
+              [tuiSkeleton]="true"
+              class="inline-block h-4 w-7 rounded-full"
+            ></span>
+          </div>
+        </div>
+      </div>
+    } @else if (effectiveTotal() > 0) {
       <div
         class="w-full max-w-sm mx-auto select-none flex flex-col gap-2 min-w-0"
       >
@@ -181,6 +235,7 @@ export type AscentStyleRecord =
 })
 export class ChartAscentsByStyleComponent {
   ascents = input<readonly AscentStyleRecord[] | null | undefined>();
+  loading = input(false);
   total = input<number>();
   rpCount = input<number>();
   flashCount = input<number>();

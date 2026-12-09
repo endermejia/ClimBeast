@@ -482,32 +482,21 @@ const PAGE_SIZE = 20;
                       @let isSearchingAnu = areaEightAnuResource.isLoading();
                       @let anuResults = mappedAreaAnuResults();
 
-                      @if (allRoutesLoading()) {
-                        <div class="flex flex-col gap-2" aria-busy="true">
-                          @for (i of [1, 2, 3, 4, 5, 6]; track i) {
-                            <div
-                              [tuiSkeleton]="true"
-                              class="h-12 w-full rounded-2xl"
-                            ></div>
-                          }
-                        </div>
-                      } @else if (routesList.length > 0) {
+                      @if (allRoutesLoading() || routesList.length > 0) {
                         @defer (on viewport) {
                           <app-outdoor-routes-table
                             [data]="filteredAreaRoutes()"
+                            [loading]="allRoutesLoading()"
                             [showLocation]="true"
                             [showRowColors]="true"
                             (routeUpdated)="allRoutesResource.reload()"
                           />
                         } @placeholder {
-                          <div class="flex flex-col gap-2" aria-busy="true">
-                            @for (i of [1, 2, 3, 4, 5, 6]; track i) {
-                              <div
-                                [tuiSkeleton]="true"
-                                class="h-12 w-full rounded-2xl"
-                              ></div>
-                            }
-                          </div>
+                          <app-outdoor-routes-table
+                            [data]="[]"
+                            [loading]="true"
+                            [showLocation]="true"
+                          />
                         }
                       }
 
@@ -809,7 +798,11 @@ const PAGE_SIZE = 20;
                   </div>
                 }
               } @else if (outdoorData.areasListLoading()) {
-                <app-detail-page-skeleton [rows]="8" />
+                <app-detail-page-skeleton
+                  contentKind="outdoor-routes"
+                  [showLocation]="true"
+                  [tabsCount]="layoutService.isNotDesktop() ? 4 : 3"
+                />
               } @else {
                 <app-offline-not-cached fallbackUrl="/area" />
               }
@@ -848,6 +841,27 @@ const PAGE_SIZE = 20;
               </div>
             </div>
           }
+        } @else if (
+          outdoorData.areasListLoading() && !layoutService.isNotDesktop()
+        ) {
+          <div
+            class="hidden lg:flex lg:w-[420px] xl:w-[460px] 2xl:w-[500px] shrink-0 min-w-0 lg:h-full flex-col"
+            aria-busy="true"
+          >
+            <div class="flex flex-col w-full lg:h-full min-w-0 lg:min-h-0">
+              <app-area-revenue-panel [loading]="true" class="mb-6 block" />
+              <tui-scrollbar class="w-full lg:flex-1 lg:min-h-0">
+                <div class="w-full min-w-0 px-4 lg:px-0 lg:pr-4 pb-6">
+                  <app-ascents-feed
+                    [ascents]="[]"
+                    [isLoading]="true"
+                    [showRoute]="true"
+                    [showArea]="false"
+                  />
+                </div>
+              </tui-scrollbar>
+            </div>
+          </div>
         }
       </section>
     </tui-scrollbar>

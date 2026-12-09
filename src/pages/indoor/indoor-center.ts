@@ -54,6 +54,7 @@ import { VisitedIndoorCentersService } from '../../services/visited-indoor-cente
 
 import { AscentCardComponent } from '../../components/ascent/ascent-card';
 import { AscentCardSkeletonComponent } from '../../components/ascent/ascent-card-skeleton';
+import { IndoorCenterSkeletonComponent } from '../../components/indoor/indoor-center-skeleton';
 import { IndoorToposComponent } from '../../components/indoor/indoor-topos';
 import { IndoorVouchersComponent } from '../../components/indoor/indoor-vouchers';
 import { IndoorRoutesTableComponent } from '../../components/route/indoor-routes-table';
@@ -61,7 +62,6 @@ import {
   CustomCarouselComponent,
   CarouselItem,
 } from '../../components/ui/custom-carousel';
-import { DetailPageSkeletonComponent } from '../../components/ui/detail-page-skeleton';
 import { EmptyStateComponent } from '../../components/ui/empty-state';
 import { OfflineNotCachedComponent } from '../../components/ui/offline-not-cached';
 import {
@@ -123,9 +123,9 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
     SectionHeaderComponent,
     IndoorVouchersComponent,
     IndoorRoutesTableComponent,
+    IndoorCenterSkeletonComponent,
     IndoorToposComponent,
     CustomCarouselComponent,
-    DetailPageSkeletonComponent,
     EmptyStateComponent,
     OfflineNotCachedComponent,
     AscentCardComponent,
@@ -302,29 +302,32 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                 </div>
 
                 @if (segmentedTabs().length > 1) {
-                  <tui-segmented
-                    [activeItemIndex]="activeTabIndex()"
-                    (activeItemIndexChange)="activeTabIndex.set($event)"
-                    class="w-full"
-                  >
-                    @for (tabIdx of segmentedTabs(); track tabIdx) {
-                      <button type="button">
-                        @if (tabIdx === 0) {
-                          {{ toposCount() }}
-                          {{ 'indoor.topos' | translate | lowercase }}
-                        } @else if (tabIdx === 1) {
-                          {{ totalRoutes() }}
-                          {{ 'indoor.routes' | translate | lowercase }}
-                        } @else if (tabIdx === 2) {
-                          <span [appAscentCount]="ascentsCount()"></span>
-                          {{ 'indoor.ascents' | translate | lowercase }}
-                        } @else {
-                          {{ vouchersCount() }}
-                          {{ 'indoor.vouchers' | translate | lowercase }}
-                        }
-                      </button>
-                    }
-                  </tui-segmented>
+                  <div class="w-full overflow-x-auto pb-1">
+                    <tui-segmented
+                      [size]="layoutService.isMobile() ? 's' : 'm'"
+                      [activeItemIndex]="activeTabIndex()"
+                      (activeItemIndexChange)="activeTabIndex.set($event)"
+                      class="w-max min-w-full"
+                    >
+                      @for (tabIdx of segmentedTabs(); track tabIdx) {
+                        <button type="button" class="grow shrink-0">
+                          @if (tabIdx === 0) {
+                            {{ toposCount() }}
+                            {{ 'indoor.topos' | translate | lowercase }}
+                          } @else if (tabIdx === 1) {
+                            {{ totalRoutes() }}
+                            {{ 'indoor.routes' | translate | lowercase }}
+                          } @else if (tabIdx === 2) {
+                            <span [appAscentCount]="ascentsCount()"></span>
+                            {{ 'indoor.ascents' | translate | lowercase }}
+                          } @else {
+                            {{ vouchersCount() }}
+                            {{ 'indoor.vouchers' | translate | lowercase }}
+                          }
+                        </button>
+                      }
+                    </tui-segmented>
+                  </div>
                 }
 
                 <div class="mt-2 lg:flex-1 lg:min-h-0 min-w-0">
@@ -455,7 +458,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                           class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
                           aria-busy="true"
                         >
-                          @for (i of [1, 2, 3]; track i) {
+                          @for (i of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track i) {
                             <app-ascent-card-skeleton />
                           }
                         </div>
@@ -506,7 +509,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                   @let ascents = mappedAscents();
                   @if (centerAscentsLoading()) {
                     <div class="flex flex-col gap-4" aria-busy="true">
-                      @for (i of [1, 2, 3]; track i) {
+                      @for (i of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track i) {
                         <app-ascent-card-skeleton />
                       }
                     </div>
@@ -548,7 +551,35 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
             </div>
           }
         } @else {
-          <app-detail-page-skeleton [rows]="8" class="px-4 lg:px-0" />
+          <div
+            class="flex flex-col w-full lg:flex-1 min-w-0 lg:h-full lg:min-h-0 lg:overflow-hidden"
+          >
+            <tui-scrollbar class="column-scrollbar w-full h-full min-h-0">
+              <div
+                class="flex flex-col gap-4 w-full min-w-0 px-4 lg:px-0 lg:pr-4 sm:[--lw-table-bleed:2.5rem]"
+              >
+                <app-indoor-center-skeleton />
+              </div>
+            </tui-scrollbar>
+          </div>
+          @if (!layoutService.isNotDesktop()) {
+            <div
+              class="hidden lg:flex lg:w-[420px] xl:w-[460px] 2xl:w-[500px] shrink-0 min-w-0 lg:h-full flex-col"
+              aria-busy="true"
+            >
+              <div class="flex flex-col w-full lg:h-full min-w-0 lg:min-h-0">
+                <tui-scrollbar class="w-full lg:flex-1 lg:min-h-0">
+                  <div class="w-full min-w-0 px-4 lg:px-0 lg:pr-4 pb-6">
+                    <div class="flex flex-col gap-4">
+                      @for (i of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track i) {
+                        <app-ascent-card-skeleton />
+                      }
+                    </div>
+                  </div>
+                </tui-scrollbar>
+              </div>
+            </div>
+          }
         }
       </section>
     </tui-scrollbar>

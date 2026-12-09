@@ -50,6 +50,7 @@ import { RoutesTableComponent } from './routes-table';
   template: `
     <app-routes-table
       [data]="mappedData()"
+      [loading]="loading()"
       [columns]="columns()"
       [showRowColors]="showRowColors()"
       [showAddRouteToTopo]="showAddRouteToTopo()"
@@ -113,6 +114,7 @@ export class IndoorRoutesTableComponent {
   private readonly toast = inject(ToastService);
 
   data = input<IndoorRouteWithExtras[]>([]);
+  loading = input(false);
   centerId = input<string | undefined>();
   centerSlug = input<string | undefined>();
   availableTopos = input<{ id: number | string; name: string }[]>([]);

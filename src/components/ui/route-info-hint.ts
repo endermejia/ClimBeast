@@ -24,7 +24,7 @@ import { safeResourceValue } from '../../utils';
       <app-chart-ascents-by-grade
         [ascents]="ascents()"
         [gradeLabel]="gradeLabel()"
-        [tuiSkeleton]="ascentsResource.isLoading()"
+        [loading]="ascentsResource.isLoading()"
         class="w-full"
       />
       @if (!ascentsResource.isLoading() && ascents().length > 0) {

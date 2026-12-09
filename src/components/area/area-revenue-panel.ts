@@ -107,13 +107,20 @@ import { EmptyStateComponent } from '../ui/empty-state';
             >
               {{ 'areaRevenue.currentPotBalance' | translate }}
             </span>
-            <span
-              class="text-2xl sm:text-3xl font-black text-(--tui-text-primary) tabular-nums tracking-tight"
-              [appCountUp]="balance()?.availableBalance || 0"
-              #availableBalanceAnim="appCountUp"
-            >
-              {{ availableBalanceAnim.currentValue() | number: '1.2-2' }} €
-            </span>
+            @if (loading()) {
+              <span
+                [tuiSkeleton]="true"
+                class="inline-block h-8 sm:h-9 w-28 rounded-full mt-0.5"
+              ></span>
+            } @else {
+              <span
+                class="text-2xl sm:text-3xl font-black text-(--tui-text-primary) tabular-nums tracking-tight"
+                [appCountUp]="balance()?.availableBalance || 0"
+                #availableBalanceAnim="appCountUp"
+              >
+                {{ availableBalanceAnim.currentValue() | number: '1.2-2' }} €
+              </span>
+            }
           </div>
         </div>
 
@@ -151,6 +158,7 @@ import { EmptyStateComponent } from '../ui/empty-state';
           type="button"
           iconStart="@tui.hand-heart"
           class="w-full lw-button-wrap"
+          [tuiSkeleton]="loading()"
           (click)="openDonationDialog()"
         >
           {{
@@ -495,7 +503,8 @@ import { EmptyStateComponent } from '../ui/empty-state';
   `,
 })
 export class AreaRevenuePanelComponent {
-  readonly areaId = input.required<number>();
+  readonly areaId = input<number>(0);
+  readonly loading = input<boolean>(false);
   readonly areaName = input<string>('');
   readonly isPaywalled = input<boolean>(false);
   readonly areaPrice = input<number>(0);
@@ -546,25 +555,32 @@ export class AreaRevenuePanelComponent {
 
   readonly balanceResource = resource<
     AreaBalanceSummary | null,
-    { areaId: number; change: number }
+    { areaId: number; change: number; loading: boolean }
   >({
     params: () => ({
       areaId: this.areaId(),
       change: this.requestsService.requestsChange(),
+      loading: this.loading(),
     }),
-    loader: ({ params }) => this.revenueService.getAreaBalance(params.areaId),
+    loader: async ({ params }) =>
+      params.loading || !params.areaId
+        ? null
+        : this.revenueService.getAreaBalance(params.areaId),
   });
 
   readonly timelineResource = resource<
     AreaPublicTimeline | null,
-    { areaId: number; change: number }
+    { areaId: number; change: number; loading: boolean }
   >({
     params: () => ({
       areaId: this.areaId(),
       change: this.requestsService.requestsChange(),
+      loading: this.loading(),
     }),
-    loader: ({ params }) =>
-      this.revenueService.getAreaPublicTimeline(params.areaId),
+    loader: async ({ params }) =>
+      params.loading || !params.areaId
+        ? null
+        : this.revenueService.getAreaPublicTimeline(params.areaId),
   });
 
   readonly balance = computed(() => this.balanceResource.value());

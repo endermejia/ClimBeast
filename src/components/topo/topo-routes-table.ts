@@ -25,6 +25,7 @@ import {
 import type { TuiTableSortChange } from '@taiga-ui/addon-table';
 import type { TuiComparator } from '@taiga-ui/addon-table/types';
 import { TuiButton, TuiHint, TuiScrollbar } from '@taiga-ui/core';
+import { TuiSkeleton } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
@@ -117,6 +118,7 @@ import type { TopoRouteRow } from './topo.types';
     TuiButton,
     TuiHint,
     TuiScrollbar,
+    TuiSkeleton,
     TuiTable,
     TuiTableTbody,
     TuiTableThGroup,
@@ -137,7 +139,7 @@ import type { TopoRouteRow } from './topo.types';
           @let sortedData = sortedTableData();
           @let visibleCols = visibleColumns();
           @let mobile = isMobile();
-          @if (sortedData.length > 0) {
+          @if (loading() || sortedData.length > 0) {
             <div class="w-full min-w-0 max-w-full overflow-x-clip md:pr-3">
               <table
                 tuiTable
@@ -195,219 +197,267 @@ import type { TopoRouteRow } from './topo.types';
                     }
                   </tr>
                 </thead>
-                <tbody tuiTbody>
-                  @for (
-                    item of sortedData;
-                    track item._ref.topo_id + '-' + item._ref.route_id;
-                    let i = $index
-                  ) {
-                    @let bgSubtle =
-                      ascentInfo()[
-                        item._ref.route.own_ascent?.type || 'default'
-                      ]?.backgroundSubtle;
-                    @let rowBg =
-                      item.climbed
-                        ? bgSubtle && bgSubtle !== 'transparent'
-                          ? bgSubtle
-                          : 'var(--tui-status-positive-pale)'
-                        : item.project
-                          ? 'var(--tui-status-info-pale)'
-                          : '';
-                    @let isSelected = item._ref.route_id === selectedRouteId();
-                    <tr
-                      #routeRow
-                      tuiTr
-                      [id]="
-                        'route-row-' +
-                        item._ref.topo_id +
-                        '-' +
-                        item._ref.route_id
-                      "
-                      [class.outline-2]="isSelected"
-                      [class.outline-[var(--tui-border-focus)]]="isSelected"
-                      [class.-outline-offset-1]="isSelected"
-                      [style.background]="rowBg"
-                      [style.--row-bg]="rowBg || null"
-                      class="group cursor-pointer"
-                      (mouseenter)="
-                        hoveredRouteIdChange.emit(item._ref.route_id)
-                      "
-                      (mouseleave)="hoveredRouteIdChange.emit(null)"
-                      (click)="selectRoute(item._ref.route_id)"
-                    >
-                      @for (col of visibleCols; track col) {
-                        <td
-                          *tuiCell="col"
-                          tuiTd
-                          [attr.data-col]="col"
-                          [class.text-right]="col === 'actions'"
-                        >
-                          @switch (col) {
-                            @case ('index') {
-                              <div tuiCell size="m" class="justify-center">
-                                {{ item.index + 1 }}
-                              </div>
-                            }
-                            @case ('name') {
-                              <div
-                                tuiCell
-                                size="m"
-                                class="h-full min-w-0 w-full"
-                              >
+                <tbody tuiTbody [attr.aria-busy]="loading() || null">
+                  @if (loading()) {
+                    @for (rowIdx of skeletonRowItems(); track rowIdx) {
+                      <tr tuiTr>
+                        @for (col of visibleCols; track col) {
+                          <td *tuiCell="col" tuiTd [attr.data-col]="col">
+                            @switch (col) {
+                              @case ('index') {
                                 <div
-                                  class="flex flex-col min-w-0 w-full flex-1"
-                                >
-                                  <div
-                                    class="flex items-center gap-x-1.5 min-w-0 max-w-full"
-                                  >
-                                    <span
-                                      class="font-bold! text-base text-left min-w-0 max-w-full"
-                                      [class.truncate]="mobile"
-                                      [class.break-words]="!mobile"
-                                    >
-                                      {{ item.name }}
-                                    </span>
-                                    @if (isSelected) {
-                                      <a
-                                        tuiIconButton
-                                        [routerLink]="item.link"
-                                        iconStart="@tui.arrow-up-right"
-                                        appearance="flat-grayscale"
-                                        size="xs"
-                                        class="rounded-full! shrink-0 opacity-70 hover:opacity-100! focus-visible:opacity-100! transition-opacity"
-                                        [tuiHint]="'view' | translate"
-                                        (click.zoneless)="
-                                          $event.stopPropagation()
-                                        "
-                                      >
-                                        {{ 'view' | translate }}
-                                      </a>
-                                    }
-                                  </div>
-                                  @let showHeight =
-                                    !visibleCols.includes('height') &&
-                                    !!item.height;
-                                  @let showMoves =
-                                    !visibleCols.includes('moves') &&
-                                    isIndoor() &&
-                                    item.moves !== undefined;
-                                  @let showCrag =
-                                    hasMultipleCrags() &&
-                                    !!item._ref.route.crag_name;
-                                  @if (showCrag || showHeight || showMoves) {
-                                    <div
-                                      class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs opacity-75 mt-0.5 min-w-0"
-                                    >
-                                      @if (showCrag) {
-                                        <span class="truncate">{{
-                                          item._ref.route.crag_name
-                                        }}</span>
-                                      }
-                                      @if (
-                                        showCrag && (showHeight || showMoves)
-                                      ) {
-                                        <span class="opacity-50">·</span>
-                                      }
-                                      @if (showHeight) {
-                                        <span>{{ item.height }}m</span>
-                                      }
-                                      @if (showHeight && showMoves) {
-                                        <span class="opacity-50">·</span>
-                                      }
-                                      @if (showMoves) {
-                                        <span
-                                          >{{ item.moves }}
-                                          {{ 'moves' | translate }}</span
-                                        >
-                                      }
-                                    </div>
-                                  }
-                                </div>
-                              </div>
-                            }
-                            @case ('grade') {
-                              <div tuiCell size="m">
-                                <app-grade
-                                  [grade]="item.grade"
-                                  [kind]="item._ref.route.climbing_kind"
-                                />
-                              </div>
-                            }
-                            @case ('height') {
-                              <div tuiCell size="m" class="justify-center">
-                                {{ item.height ? item.height + 'm' : '-' }}
-                              </div>
-                            }
-                            @case ('moves') {
-                              <div tuiCell size="m" class="justify-center">
-                                {{ item.moves ?? '-' }}
-                              </div>
-                            }
-                            @case ('actions') {
-                              <div
-                                tuiCell
-                                size="m"
-                                class="flex items-center justify-end gap-1 shrink-0 whitespace-nowrap"
-                              >
-                                @let ownAscent = item._ref.route.own_ascent;
-                                @let isAttemptProject =
-                                  ownAscent?.type === 'attempt' && item.project;
-                                @let showAscentBtn =
-                                  ownAscent && !isAttemptProject;
-                                @if (showAscentBtn) {
-                                  <app-button-ascent-type
-                                    [size]="mobile ? 's' : 'm'"
-                                    [type]="ownAscent!.type"
-                                    [active]="true"
-                                    class="cursor-pointer"
-                                    [tuiHint]="'ascent.view' | translate"
-                                    (click.zoneless)="
-                                      onViewAscent(ownAscent!);
-                                      $event.stopPropagation()
-                                    "
-                                  />
-                                } @else if (isIndoor()) {
+                                  [tuiSkeleton]="true"
+                                  class="h-4 w-5 rounded-full mx-auto"
+                                ></div>
+                              }
+                              @case ('grade') {
+                                <div
+                                  [tuiSkeleton]="true"
+                                  class="h-6 w-10 rounded-full"
+                                ></div>
+                              }
+                              @case ('actions') {
+                                <div class="flex justify-center">
                                   <button
                                     tuiIconButton
                                     type="button"
+                                    tabindex="-1"
+                                    aria-hidden="true"
                                     [size]="mobile ? 's' : 'm'"
-                                    appearance="neutral"
-                                    iconStart="@tui.circle-plus"
-                                    class="rounded-full!"
-                                    [tuiHint]="'ascent.new' | translate"
-                                    (click.zoneless)="
-                                      onLogAscent(item._ref);
-                                      $event.stopPropagation()
-                                    "
+                                    [tuiSkeleton]="true"
+                                    class="rounded-full! pointer-events-none"
                                   >
-                                    {{ 'ascent.new' | translate }}
+                                    &nbsp;
                                   </button>
-                                } @else {
-                                  <app-route-ascent-action-menu
-                                    [size]="mobile ? 's' : 'm'"
-                                    [isAttemptProject]="!!isAttemptProject"
-                                    [isProject]="!!item.project"
-                                    [hasOwnAscent]="!!ownAscent"
-                                    [canToggleProject]="true"
-                                    [open]="
-                                      openActionId() === item._ref.route_id
-                                    "
-                                    (openChange)="
-                                      openActionId.set(
-                                        $event ? item._ref.route_id : null
-                                      )
-                                    "
-                                    (viewAscent)="onViewAscent(ownAscent!)"
-                                    (logAscent)="onLogAscent(item._ref)"
-                                    (toggleProject)="onToggleProject(item)"
-                                  />
-                                }
-                              </div>
+                                </div>
+                              }
+                              @default {
+                                <div
+                                  [tuiSkeleton]="true"
+                                  class="h-4 w-3/4 max-w-44 rounded-full"
+                                ></div>
+                              }
                             }
-                          }
-                        </td>
-                      }
-                    </tr>
+                          </td>
+                        }
+                      </tr>
+                    }
+                  } @else {
+                    @for (
+                      item of sortedData;
+                      track item._ref.topo_id + '-' + item._ref.route_id;
+                      let i = $index
+                    ) {
+                      @let bgSubtle =
+                        ascentInfo()[
+                          item._ref.route.own_ascent?.type || 'default'
+                        ]?.backgroundSubtle;
+                      @let rowBg =
+                        item.climbed
+                          ? bgSubtle && bgSubtle !== 'transparent'
+                            ? bgSubtle
+                            : 'var(--tui-status-positive-pale)'
+                          : item.project
+                            ? 'var(--tui-status-info-pale)'
+                            : '';
+                      @let isSelected =
+                        item._ref.route_id === selectedRouteId();
+                      <tr
+                        #routeRow
+                        tuiTr
+                        [id]="
+                          'route-row-' +
+                          item._ref.topo_id +
+                          '-' +
+                          item._ref.route_id
+                        "
+                        [class.outline-2]="isSelected"
+                        [class.outline-[var(--tui-border-focus)]]="isSelected"
+                        [class.-outline-offset-1]="isSelected"
+                        [style.background]="rowBg"
+                        [style.--row-bg]="rowBg || null"
+                        class="group cursor-pointer"
+                        (mouseenter)="
+                          hoveredRouteIdChange.emit(item._ref.route_id)
+                        "
+                        (mouseleave)="hoveredRouteIdChange.emit(null)"
+                        (click)="selectRoute(item._ref.route_id)"
+                      >
+                        @for (col of visibleCols; track col) {
+                          <td
+                            *tuiCell="col"
+                            tuiTd
+                            [attr.data-col]="col"
+                            [class.text-right]="col === 'actions'"
+                          >
+                            @switch (col) {
+                              @case ('index') {
+                                <div tuiCell size="m" class="justify-center">
+                                  {{ item.index + 1 }}
+                                </div>
+                              }
+                              @case ('name') {
+                                <div
+                                  tuiCell
+                                  size="m"
+                                  class="h-full min-w-0 w-full"
+                                >
+                                  <div
+                                    class="flex flex-col min-w-0 w-full flex-1"
+                                  >
+                                    <div
+                                      class="flex items-center gap-x-1.5 min-w-0 max-w-full"
+                                    >
+                                      <span
+                                        class="font-bold! text-base text-left min-w-0 max-w-full"
+                                        [class.truncate]="mobile"
+                                        [class.break-words]="!mobile"
+                                      >
+                                        {{ item.name }}
+                                      </span>
+                                      @if (isSelected) {
+                                        <a
+                                          tuiIconButton
+                                          [routerLink]="item.link"
+                                          iconStart="@tui.arrow-up-right"
+                                          appearance="flat-grayscale"
+                                          size="xs"
+                                          class="rounded-full! shrink-0 opacity-70 hover:opacity-100! focus-visible:opacity-100! transition-opacity"
+                                          [tuiHint]="'view' | translate"
+                                          (click.zoneless)="
+                                            $event.stopPropagation()
+                                          "
+                                        >
+                                          {{ 'view' | translate }}
+                                        </a>
+                                      }
+                                    </div>
+                                    @let showHeight =
+                                      !visibleCols.includes('height') &&
+                                      !!item.height;
+                                    @let showMoves =
+                                      !visibleCols.includes('moves') &&
+                                      isIndoor() &&
+                                      item.moves !== undefined;
+                                    @let showCrag =
+                                      hasMultipleCrags() &&
+                                      !!item._ref.route.crag_name;
+                                    @if (showCrag || showHeight || showMoves) {
+                                      <div
+                                        class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs opacity-75 mt-0.5 min-w-0"
+                                      >
+                                        @if (showCrag) {
+                                          <span class="truncate">{{
+                                            item._ref.route.crag_name
+                                          }}</span>
+                                        }
+                                        @if (
+                                          showCrag && (showHeight || showMoves)
+                                        ) {
+                                          <span class="opacity-50">·</span>
+                                        }
+                                        @if (showHeight) {
+                                          <span>{{ item.height }}m</span>
+                                        }
+                                        @if (showHeight && showMoves) {
+                                          <span class="opacity-50">·</span>
+                                        }
+                                        @if (showMoves) {
+                                          <span
+                                            >{{ item.moves }}
+                                            {{ 'moves' | translate }}</span
+                                          >
+                                        }
+                                      </div>
+                                    }
+                                  </div>
+                                </div>
+                              }
+                              @case ('grade') {
+                                <div tuiCell size="m">
+                                  <app-grade
+                                    [grade]="item.grade"
+                                    [kind]="item._ref.route.climbing_kind"
+                                  />
+                                </div>
+                              }
+                              @case ('height') {
+                                <div tuiCell size="m" class="justify-center">
+                                  {{ item.height ? item.height + 'm' : '-' }}
+                                </div>
+                              }
+                              @case ('moves') {
+                                <div tuiCell size="m" class="justify-center">
+                                  {{ item.moves ?? '-' }}
+                                </div>
+                              }
+                              @case ('actions') {
+                                <div
+                                  tuiCell
+                                  size="m"
+                                  class="flex items-center justify-end gap-1 shrink-0 whitespace-nowrap"
+                                >
+                                  @let ownAscent = item._ref.route.own_ascent;
+                                  @let isAttemptProject =
+                                    ownAscent?.type === 'attempt' &&
+                                    item.project;
+                                  @let showAscentBtn =
+                                    ownAscent && !isAttemptProject;
+                                  @if (showAscentBtn) {
+                                    <app-button-ascent-type
+                                      [size]="mobile ? 's' : 'm'"
+                                      [type]="ownAscent!.type"
+                                      [active]="true"
+                                      class="cursor-pointer"
+                                      [tuiHint]="'ascent.view' | translate"
+                                      (click.zoneless)="
+                                        onViewAscent(ownAscent!);
+                                        $event.stopPropagation()
+                                      "
+                                    />
+                                  } @else if (isIndoor()) {
+                                    <button
+                                      tuiIconButton
+                                      type="button"
+                                      [size]="mobile ? 's' : 'm'"
+                                      appearance="neutral"
+                                      iconStart="@tui.circle-plus"
+                                      class="rounded-full!"
+                                      [tuiHint]="'ascent.new' | translate"
+                                      (click.zoneless)="
+                                        onLogAscent(item._ref);
+                                        $event.stopPropagation()
+                                      "
+                                    >
+                                      {{ 'ascent.new' | translate }}
+                                    </button>
+                                  } @else {
+                                    <app-route-ascent-action-menu
+                                      [size]="mobile ? 's' : 'm'"
+                                      [isAttemptProject]="!!isAttemptProject"
+                                      [isProject]="!!item.project"
+                                      [hasOwnAscent]="!!ownAscent"
+                                      [canToggleProject]="true"
+                                      [open]="
+                                        openActionId() === item._ref.route_id
+                                      "
+                                      (openChange)="
+                                        openActionId.set(
+                                          $event ? item._ref.route_id : null
+                                        )
+                                      "
+                                      (viewAscent)="onViewAscent(ownAscent!)"
+                                      (logAscent)="onLogAscent(item._ref)"
+                                      (toggleProject)="onToggleProject(item)"
+                                    />
+                                  }
+                                </div>
+                              }
+                            }
+                          </td>
+                        }
+                      </tr>
+                    }
                   }
                 </tbody>
               </table>
@@ -435,7 +485,13 @@ export class TopoRoutesTableComponent {
   protected readonly ascentInfo = this.ascentsService.ascentInfo;
 
   sortedTableData = input.required<TopoRouteRow[]>();
+  loading = input(false);
+  skeletonRows = input(10);
   columns = input.required<string[]>();
+
+  protected readonly skeletonRowItems = computed(() =>
+    Array.from({ length: this.skeletonRows() }, (_, i) => i),
+  );
   isMobile = input(false);
   selectedRouteId = input<string | number | null>(null);
   hasAccess = input(false);

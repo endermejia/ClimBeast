@@ -1,6 +1,7 @@
 import { Component, computed, input, InputSignal, Signal } from '@angular/core';
 
 import { TuiAppearance } from '@taiga-ui/core';
+import { TuiSkeleton } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -25,7 +26,7 @@ export interface GradeAscentRow {
 
 @Component({
   selector: 'app-chart-ascents-by-grade',
-  imports: [TranslatePipe, TuiAppearance],
+  imports: [TranslatePipe, TuiAppearance, TuiSkeleton],
   host: { class: 'block w-full' },
   template: `
     <div class="w-full max-w-sm mx-auto text-sm font-sans select-none">
@@ -53,25 +54,27 @@ export interface GradeAscentRow {
 
       <!-- Table Body -->
       <div class="flex flex-col gap-1">
-        @if (tuiSkeleton()) {
-          @for (i of [1, 2, 3]; track i) {
+        @if (loading()) {
+          @for (i of [1, 2]; track i) {
             <div
-              class="grid grid-cols-[2.75rem_1fr_1fr_1fr_1.1fr] sm:grid-cols-[3.25rem_1fr_1fr_1fr_1.1fr] gap-1 sm:gap-2 px-2 sm:px-3 py-2 items-center animate-pulse"
+              class="grid grid-cols-[2.75rem_1fr_1fr_1fr_1.1fr] sm:grid-cols-[3.25rem_1fr_1fr_1fr_1.1fr] gap-1 sm:gap-2 px-2 sm:px-3 py-2 items-center rounded-xl"
             >
+              <div [tuiSkeleton]="true" class="h-6 rounded-full w-8"></div>
               <div
-                class="h-4 bg-(--tui-background-neutral-1) rounded w-8"
+                [tuiSkeleton]="true"
+                class="h-5 rounded-full w-6 mx-auto"
               ></div>
               <div
-                class="h-4 bg-(--tui-background-neutral-1) rounded w-6 mx-auto"
+                [tuiSkeleton]="true"
+                class="h-5 rounded-full w-6 mx-auto"
               ></div>
               <div
-                class="h-4 bg-(--tui-background-neutral-1) rounded w-6 mx-auto"
+                [tuiSkeleton]="true"
+                class="h-5 rounded-full w-6 mx-auto"
               ></div>
               <div
-                class="h-4 bg-(--tui-background-neutral-1) rounded w-6 mx-auto"
-              ></div>
-              <div
-                class="h-4 bg-(--tui-background-neutral-1) rounded w-6 ms-auto"
+                [tuiSkeleton]="true"
+                class="h-6 rounded-full w-6 ms-auto"
               ></div>
             </div>
           }
@@ -120,7 +123,7 @@ export class ChartAscentsByGradeComponent {
   ascents: InputSignal<RouteAscentWithExtras[]> =
     input.required<RouteAscentWithExtras[]>();
   gradeLabel: InputSignal<string> = input.required<string>();
-  tuiSkeleton: InputSignal<boolean> = input(false);
+  loading: InputSignal<boolean> = input(false);
 
   protected readonly rows: Signal<GradeAscentRow[]> = computed<
     GradeAscentRow[]

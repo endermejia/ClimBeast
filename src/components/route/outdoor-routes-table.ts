@@ -53,6 +53,7 @@ import { RoutesTableComponent } from './routes-table';
   template: `
     <app-routes-table
       [data]="mappedData()"
+      [loading]="loading()"
       [columns]="columns()"
       [direction]="direction()"
       [activeCol]="activeCol()"
@@ -127,6 +128,7 @@ export class OutdoorRoutesTableComponent {
 
   // Inputs
   data = input<RouteItem[]>([]);
+  loading = input(false);
   showArea = input(false);
   showLocation = input(false);
   showAdminActions = input(true);

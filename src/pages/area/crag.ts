@@ -375,7 +375,42 @@ const PAGE_SIZE = 20;
           outdoorData.areasListLoading() ||
           outdoorData.cragDetailResource.isLoading()
         ) {
-          <app-detail-page-skeleton [rows]="8" />
+          <div
+            class="flex flex-col w-full lg:flex-1 min-w-0 lg:h-full lg:min-h-0 lg:overflow-hidden"
+          >
+            <tui-scrollbar class="column-scrollbar w-full h-full min-h-0">
+              <div
+                class="flex flex-col gap-4 w-full min-w-0 px-4 lg:px-0 lg:pr-4 sm:[--lw-table-bleed:2.5rem]"
+              >
+                <app-detail-page-skeleton
+                  [breadcrumbCount]="2"
+                  [tabsCount]="layoutService.isNotDesktop() ? 3 : 2"
+                  contentKind="outdoor-routes"
+                />
+              </div>
+            </tui-scrollbar>
+          </div>
+          @if (!layoutService.isNotDesktop()) {
+            <div
+              class="hidden lg:flex lg:w-[420px] xl:w-[460px] 2xl:w-[500px] shrink-0 min-w-0 lg:h-full flex-col"
+              aria-busy="true"
+            >
+              <div class="flex flex-col w-full lg:h-full min-w-0 lg:min-h-0">
+                <app-area-revenue-panel [loading]="true" class="mb-6 block" />
+                <tui-scrollbar class="w-full lg:flex-1 lg:min-h-0">
+                  <div class="w-full min-w-0 px-4 lg:px-0 lg:pr-4 pb-6">
+                    <app-ascents-feed
+                      [ascents]="[]"
+                      [isLoading]="true"
+                      [showRoute]="true"
+                      [showCrag]="false"
+                      [showArea]="false"
+                    />
+                  </div>
+                </tui-scrollbar>
+              </div>
+            </div>
+          }
         } @else {
           <app-offline-not-cached [fallbackUrl]="'/area/' + areaSlug()" />
         }

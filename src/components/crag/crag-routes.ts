@@ -120,9 +120,10 @@ import { EmptyStateComponent } from '../ui/empty-state';
       @let isSearchingAnu = eightAnuResource.isLoading();
       @let anuResults = mappedAnuResults();
 
-      @if (routesList.length > 0) {
+      @if (cragRoutesData.cragRoutesShowSkeleton() || routesList.length > 0) {
         <app-outdoor-routes-table
           [data]="routesList"
+          [loading]="cragRoutesData.cragRoutesShowSkeleton()"
           [showAddRouteToTopo]="true"
           [showLocation]="query().trim().length >= 2"
           (routeUpdated)="onRouteUpdated()"

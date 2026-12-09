@@ -51,6 +51,7 @@ import {
   TuiMultiSelect,
   TuiPin,
   TuiSelect,
+  TuiSkeleton,
 } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -117,6 +118,7 @@ import {
     TuiMultiSelect,
     TuiPin,
     TuiSelect,
+    TuiSkeleton,
     TuiTable,
     TuiTableTbody,
     TuiTableThGroup,
@@ -129,7 +131,7 @@ import {
   ],
   template: `
     @if (data(); as d) {
-      @if (d.length > 0) {
+      @if (loading() || d.length > 0) {
         @let isMobile = this.isMobile();
         <div
           class="lw-table-mobile-bleed w-full min-w-0 max-w-full overflow-x-clip"
@@ -220,687 +222,763 @@ import {
             @let cragIdsMap = cragIdByRowKey();
             @let toposByRow = availableToposByRowKey();
             @let selectedToposMap = selectedToposByRowKey();
-            <tbody tuiTbody>
-              @for (
-                item of sortedData | slice: 0 : visibleLimit();
-                track item.key
-              ) {
-                @let canEditRoute = item.canEdit;
-                @let isRowSelected = isEditing() && sel?.rowKey === item.key;
-                @let rowBg =
-                  showRowColors()
-                    ? item.climbed
-                      ? (ascentInfo()[item.own_ascent?.type || 'default']
-                          ?.backgroundSubtle ?? '')
-                      : item.project
-                        ? 'var(--tui-status-info-pale)'
-                        : ''
-                    : '';
-                <tr
-                  tuiTr
-                  [style.background]="rowBg"
-                  [style.--row-bg]="rowBg || null"
-                >
-                  @for (col of visibleColumns(); track col) {
-                    @let isCellActive = isRowSelected && sel?.col === col;
-                    <td
-                      *tuiCell="col"
-                      tuiTd
-                      [attr.data-col]="col"
-                      [attr.data-row-key]="item.key"
-                      [attr.tabindex]="isCellActive ? -1 : null"
-                      [class.text-right]="col === 'actions'"
-                      [class.cell-selected]="isCellActive"
-                      [class.cursor-pointer]="
-                        isEditing() &&
-                        editColsMap[col] &&
-                        canEditRoute &&
-                        !isCellActive
-                      "
-                      (click.zoneless)="onCellClick(item, col, $event)"
-                    >
-                      @switch (col) {
-                        @case ('grade') {
-                          <div tuiCell size="m">
-                            <app-grade
-                              [grade]="item.gradeValue"
-                              [kind]="item.climbing_kind"
-                            />
-                          </div>
-                        }
-                        @case ('route') {
-                          <div tuiCell size="m" class="h-full min-w-0 w-full">
-                            @if (isCellActive && canEditRoute) {
-                              <tui-textfield
-                                tuiTextfieldSize="s"
-                                class="h-full! w-full! items-center"
+            <tbody tuiTbody [attr.aria-busy]="loading() || null">
+              @if (loading()) {
+                @for (rowIdx of skeletonRowItems(); track rowIdx) {
+                  <tr tuiTr>
+                    @for (col of visibleColumns(); track col) {
+                      <td *tuiCell="col" tuiTd [attr.data-col]="col">
+                        @switch (col) {
+                          @case ('grade') {
+                            <div
+                              [tuiSkeleton]="true"
+                              class="h-6 w-10 rounded-full"
+                            ></div>
+                          }
+                          @case ('actions') {
+                            <div class="flex justify-center">
+                              <button
+                                tuiIconButton
+                                type="button"
+                                tabindex="-1"
+                                aria-hidden="true"
+                                [size]="isMobile ? 's' : 'm'"
+                                [tuiSkeleton]="true"
+                                class="rounded-full! pointer-events-none"
                               >
-                                <input
-                                  tuiInput
-                                  class="h-full! border-none! px-3! py-0! text-sm font-bold route-name-input"
-                                  [ngModel]="item.route"
-                                  (blur)="onBlurRouteName(item, $event)"
-                                  (keydown.enter)="
-                                    onEnterRouteName(item, $event)
-                                  "
-                                  autocomplete="off"
-                                />
-                              </tui-textfield>
-                            } @else {
-                              @let showMobileCragInline =
-                                isMobile &&
-                                !showArea() &&
-                                showLocation() &&
-                                !!item.crag_name &&
-                                !item.isIndoor;
-                              @let showMobileAreaLine =
-                                isMobile &&
-                                !item.isIndoor &&
-                                showArea() &&
-                                (!!item.area_name ||
-                                  (showLocation() && !!item.crag_name));
-                              @let showMobileCenterLine =
-                                isMobile &&
-                                item.isIndoor &&
-                                showLocation() &&
-                                !!item.center_name;
-                              <div class="flex flex-col min-w-0 w-full flex-1">
-                                <div
-                                  class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0 max-w-full"
+                                &nbsp;
+                              </button>
+                            </div>
+                          }
+                          @case ('ascents') {
+                            <div
+                              [tuiSkeleton]="true"
+                              class="h-4 w-6 rounded-full mx-auto"
+                            ></div>
+                          }
+                          @case ('height') {
+                            <div
+                              [tuiSkeleton]="true"
+                              class="h-4 w-10 rounded-full"
+                            ></div>
+                          }
+                          @case ('color') {
+                            <div
+                              [tuiSkeleton]="true"
+                              class="h-5 w-16 rounded-full"
+                            ></div>
+                          }
+                          @default {
+                            <div
+                              [tuiSkeleton]="true"
+                              class="h-4 w-3/4 max-w-48 rounded-full"
+                            ></div>
+                          }
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              } @else {
+                @for (
+                  item of sortedData | slice: 0 : visibleLimit();
+                  track item.key
+                ) {
+                  @let canEditRoute = item.canEdit;
+                  @let isRowSelected = isEditing() && sel?.rowKey === item.key;
+                  @let rowBg =
+                    showRowColors()
+                      ? item.climbed
+                        ? (ascentInfo()[item.own_ascent?.type || 'default']
+                            ?.backgroundSubtle ?? '')
+                        : item.project
+                          ? 'var(--tui-status-info-pale)'
+                          : ''
+                      : '';
+                  <tr
+                    tuiTr
+                    [style.background]="rowBg"
+                    [style.--row-bg]="rowBg || null"
+                  >
+                    @for (col of visibleColumns(); track col) {
+                      @let isCellActive = isRowSelected && sel?.col === col;
+                      <td
+                        *tuiCell="col"
+                        tuiTd
+                        [attr.data-col]="col"
+                        [attr.data-row-key]="item.key"
+                        [attr.tabindex]="isCellActive ? -1 : null"
+                        [class.text-right]="col === 'actions'"
+                        [class.cell-selected]="isCellActive"
+                        [class.cursor-pointer]="
+                          isEditing() &&
+                          editColsMap[col] &&
+                          canEditRoute &&
+                          !isCellActive
+                        "
+                        (click.zoneless)="onCellClick(item, col, $event)"
+                      >
+                        @switch (col) {
+                          @case ('grade') {
+                            <div tuiCell size="m">
+                              <app-grade
+                                [grade]="item.gradeValue"
+                                [kind]="item.climbing_kind"
+                              />
+                            </div>
+                          }
+                          @case ('route') {
+                            <div tuiCell size="m" class="h-full min-w-0 w-full">
+                              @if (isCellActive && canEditRoute) {
+                                <tui-textfield
+                                  tuiTextfieldSize="s"
+                                  class="h-full! w-full! items-center"
                                 >
-                                  <a
-                                    tuiLink
-                                    [routerLink]="
-                                      isEditing() ? null : item.link
+                                  <input
+                                    tuiInput
+                                    class="h-full! border-none! px-3! py-0! text-sm font-bold route-name-input"
+                                    [ngModel]="item.route"
+                                    (blur)="onBlurRouteName(item, $event)"
+                                    (keydown.enter)="
+                                      onEnterRouteName(item, $event)
                                     "
-                                    [style.color]="
-                                      item.liked
-                                        ? 'var(--tui-status-negative)'
-                                        : ''
-                                    "
-                                    class="self-start font-bold! text-base min-w-0 max-w-full block"
-                                    [class.truncate]="isMobile"
-                                    [class.break-words]="!isMobile"
+                                    autocomplete="off"
+                                  />
+                                </tui-textfield>
+                              } @else {
+                                @let showMobileCragInline =
+                                  isMobile &&
+                                  !showArea() &&
+                                  showLocation() &&
+                                  !!item.crag_name &&
+                                  !item.isIndoor;
+                                @let showMobileAreaLine =
+                                  isMobile &&
+                                  !item.isIndoor &&
+                                  showArea() &&
+                                  (!!item.area_name ||
+                                    (showLocation() && !!item.crag_name));
+                                @let showMobileCenterLine =
+                                  isMobile &&
+                                  item.isIndoor &&
+                                  showLocation() &&
+                                  !!item.center_name;
+                                <div
+                                  class="flex flex-col min-w-0 w-full flex-1"
+                                >
+                                  <div
+                                    class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0 max-w-full"
                                   >
-                                    {{ item.route || ('route' | translate) }}
-                                  </a>
-                                  @if (showMobileCragInline) {
                                     <a
                                       tuiLink
-                                      class="truncate max-w-full min-w-0 text-xs! opacity-75 font-normal!"
                                       [routerLink]="
-                                        isEditing()
-                                          ? null
-                                          : [
-                                              '/area',
-                                              item.area_slug,
-                                              item.crag_slug || 'general',
-                                            ]
+                                        isEditing() ? null : item.link
                                       "
+                                      [style.color]="
+                                        item.liked
+                                          ? 'var(--tui-status-negative)'
+                                          : ''
+                                      "
+                                      class="self-start font-bold! text-base min-w-0 max-w-full block"
+                                      [class.truncate]="isMobile"
+                                      [class.break-words]="!isMobile"
                                     >
-                                      ({{ item.crag_name }})
+                                      {{ item.route || ('route' | translate) }}
                                     </a>
-                                  }
-                                  @if (item.legacy) {
-                                    <span
-                                      tuiBadge
-                                      size="s"
-                                      appearance="neutral"
-                                      class="uppercase text-[10px] shrink-0 self-center"
-                                    >
-                                      {{ 'indoor.legacy' | translate }}
-                                    </span>
-                                  }
-                                </div>
-                                @if (
-                                  showMobileAreaLine || showMobileCenterLine
-                                ) {
-                                  <div
-                                    class="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs opacity-75 mt-0.5 min-w-0"
-                                  >
-                                    <tui-icon
-                                      icon="@tui.map-pin"
-                                      class="w-3! h-3! shrink-0 opacity-75"
-                                      [style.font-size.rem]="0.75"
-                                      aria-hidden="true"
-                                    />
-                                    @if (showMobileAreaLine) {
-                                      @if (item.area_name) {
-                                        <a
-                                          tuiLink
-                                          class="truncate max-w-full min-w-0 font-normal!"
-                                          [routerLink]="
-                                            isEditing() || !item.area_slug
-                                              ? null
-                                              : ['/area', item.area_slug]
-                                          "
-                                        >
-                                          {{ item.area_name }}
-                                        </a>
-                                      }
-                                      @if (
-                                        item.area_name &&
-                                        showLocation() &&
-                                        item.crag_name
-                                      ) {
-                                        <span class="opacity-50">·</span>
-                                      }
-                                      @if (showLocation() && item.crag_name) {
-                                        <a
-                                          tuiLink
-                                          class="truncate max-w-full min-w-0 font-normal!"
-                                          [routerLink]="
-                                            isEditing()
-                                              ? null
-                                              : [
-                                                  '/area',
-                                                  item.area_slug,
-                                                  item.crag_slug || 'general',
-                                                ]
-                                          "
-                                        >
-                                          {{ item.crag_name }}
-                                        </a>
-                                      }
-                                    } @else if (showMobileCenterLine) {
+                                    @if (showMobileCragInline) {
                                       <a
                                         tuiLink
-                                        class="truncate max-w-full min-w-0 font-normal!"
+                                        class="truncate max-w-full min-w-0 text-xs! opacity-75 font-normal!"
                                         [routerLink]="
-                                          isEditing() || !item.center_slug
+                                          isEditing()
                                             ? null
-                                            : ['/indoor', item.center_slug]
+                                            : [
+                                                '/area',
+                                                item.area_slug,
+                                                item.crag_slug || 'general',
+                                              ]
                                         "
                                       >
-                                        {{ item.center_name }}
+                                        ({{ item.crag_name }})
                                       </a>
                                     }
+                                    @if (item.legacy) {
+                                      <span
+                                        tuiBadge
+                                        size="s"
+                                        appearance="neutral"
+                                        class="uppercase text-[10px] shrink-0 self-center"
+                                      >
+                                        {{ 'indoor.legacy' | translate }}
+                                      </span>
+                                    }
                                   </div>
-                                }
-                                @if (item.rating > 0 || isMobile) {
-                                  @let showMobileColor =
-                                    isMobile && !!item.isIndoor && !!item.color;
-                                  @let showMobileHeight =
-                                    isMobile && !!item.height;
                                   @if (
-                                    showMobileColor ||
-                                    showMobileHeight ||
-                                    item.rating > 0
+                                    showMobileAreaLine || showMobileCenterLine
                                   ) {
                                     <div
-                                      class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs opacity-75 mt-0.5 min-w-0"
+                                      class="flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs opacity-75 mt-0.5 min-w-0"
                                     >
-                                      @if (showMobileColor) {
-                                        <span
-                                          class="inline-block w-2.5 h-2.5 rounded-full shrink-0"
-                                          [style.backgroundColor]="item.color"
-                                        ></span>
-                                      }
-                                      @if (showMobileHeight) {
-                                        @if (showMobileColor) {
-                                          <span class="opacity-50">·</span>
+                                      <tui-icon
+                                        icon="@tui.map-pin"
+                                        class="w-3! h-3! shrink-0 opacity-75"
+                                        [style.font-size.rem]="0.75"
+                                        aria-hidden="true"
+                                      />
+                                      @if (showMobileAreaLine) {
+                                        @if (item.area_name) {
+                                          <a
+                                            tuiLink
+                                            class="truncate max-w-full min-w-0 font-normal!"
+                                            [routerLink]="
+                                              isEditing() || !item.area_slug
+                                                ? null
+                                                : ['/area', item.area_slug]
+                                            "
+                                          >
+                                            {{ item.area_name }}
+                                          </a>
                                         }
-                                        <span>{{ item.height }}m</span>
-                                      }
-                                      @if (item.rating > 0) {
                                         @if (
-                                          showMobileColor || showMobileHeight
+                                          item.area_name &&
+                                          showLocation() &&
+                                          item.crag_name
                                         ) {
                                           <span class="opacity-50">·</span>
                                         }
-                                        <span
-                                          class="inline-flex items-center gap-0.5 font-medium"
+                                        @if (showLocation() && item.crag_name) {
+                                          <a
+                                            tuiLink
+                                            class="truncate max-w-full min-w-0 font-normal!"
+                                            [routerLink]="
+                                              isEditing()
+                                                ? null
+                                                : [
+                                                    '/area',
+                                                    item.area_slug,
+                                                    item.crag_slug || 'general',
+                                                  ]
+                                            "
+                                          >
+                                            {{ item.crag_name }}
+                                          </a>
+                                        }
+                                      } @else if (showMobileCenterLine) {
+                                        <a
+                                          tuiLink
+                                          class="truncate max-w-full min-w-0 font-normal!"
+                                          [routerLink]="
+                                            isEditing() || !item.center_slug
+                                              ? null
+                                              : ['/indoor', item.center_slug]
+                                          "
                                         >
-                                          <span>{{
-                                            item.rating | number: '1.0-1'
-                                          }}</span>
-                                          <tui-icon
-                                            icon="@tui.star"
-                                            class="w-3! h-3! text-amber-500"
-                                            [style.font-size.rem]="0.75"
-                                          />
-                                        </span>
+                                          {{ item.center_name }}
+                                        </a>
                                       }
                                     </div>
                                   }
-                                  @if (
-                                    isMobile &&
-                                    (item.topos.length > 0 ||
-                                      item.equippers.length > 0)
-                                  ) {
-                                    <div
-                                      class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs mt-1 min-w-0"
-                                    >
-                                      @if (item.topos.length > 0) {
-                                        <span
-                                          class="inline-flex flex-wrap items-center gap-1 min-w-0 max-w-full"
-                                        >
-                                          @for (t of item.topos; track t.id) {
-                                            <app-topo-chip
-                                              size="xs"
-                                              [name]="t.name"
-                                              [appearance]="
-                                                t.has_path === false
-                                                  ? 'warning'
-                                                  : 'info'
-                                              "
-                                              [link]="
-                                                isEditing() || !t.link
-                                                  ? null
-                                                  : t.link
-                                              "
-                                              [queryParams]="{ route: item.id }"
-                                            />
+                                  @if (item.rating > 0 || isMobile) {
+                                    @let showMobileColor =
+                                      isMobile &&
+                                      !!item.isIndoor &&
+                                      !!item.color;
+                                    @let showMobileHeight =
+                                      isMobile && !!item.height;
+                                    @if (
+                                      showMobileColor ||
+                                      showMobileHeight ||
+                                      item.rating > 0
+                                    ) {
+                                      <div
+                                        class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs opacity-75 mt-0.5 min-w-0"
+                                      >
+                                        @if (showMobileColor) {
+                                          <span
+                                            class="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+                                            [style.backgroundColor]="item.color"
+                                          ></span>
+                                        }
+                                        @if (showMobileHeight) {
+                                          @if (showMobileColor) {
+                                            <span class="opacity-50">·</span>
                                           }
-                                        </span>
-                                      }
-                                      @if (
-                                        item.topos.length > 0 &&
-                                        item.equippers.length > 0
-                                      ) {
-                                        <span class="opacity-40">·</span>
-                                      }
-                                      @if (item.equippers.length > 0) {
-                                        <span
-                                          class="inline-flex flex-wrap items-center gap-x-1 min-w-0 max-w-full opacity-70"
-                                        >
-                                          <tui-icon
-                                            icon="@tui.hammer"
-                                            class="w-3! h-3! shrink-0 opacity-75"
-                                            [style.font-size.rem]="0.75"
-                                            aria-hidden="true"
-                                          />
-                                          @for (
-                                            e of item.equippers;
-                                            track e.id;
-                                            let last = $last
+                                          <span>{{ item.height }}m</span>
+                                        }
+                                        @if (item.rating > 0) {
+                                          @if (
+                                            showMobileColor || showMobileHeight
                                           ) {
-                                            <span
-                                              class="inline-flex items-center min-w-0 max-w-full"
-                                            >
-                                              <a
-                                                tuiLink
-                                                class="truncate max-w-full min-w-0"
-                                                [routerLink]="
-                                                  isEditing()
-                                                    ? null
-                                                    : ['/equipper', e.id]
-                                                "
-                                              >
-                                                {{ e.name }}
-                                              </a>
-                                              @if (!last) {
-                                                <span>,</span>
-                                              }
-                                            </span>
+                                            <span class="opacity-50">·</span>
                                           }
-                                        </span>
-                                      }
-                                    </div>
+                                          <span
+                                            class="inline-flex items-center gap-0.5 font-medium"
+                                          >
+                                            <span>{{
+                                              item.rating | number: '1.0-1'
+                                            }}</span>
+                                            <tui-icon
+                                              icon="@tui.star"
+                                              class="w-3! h-3! text-amber-500"
+                                              [style.font-size.rem]="0.75"
+                                            />
+                                          </span>
+                                        }
+                                      </div>
+                                    }
+                                    @if (
+                                      isMobile &&
+                                      (item.topos.length > 0 ||
+                                        item.equippers.length > 0)
+                                    ) {
+                                      <div
+                                        class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs mt-1 min-w-0"
+                                      >
+                                        @if (item.topos.length > 0) {
+                                          <span
+                                            class="inline-flex flex-wrap items-center gap-1 min-w-0 max-w-full"
+                                          >
+                                            @for (t of item.topos; track t.id) {
+                                              <app-topo-chip
+                                                size="xs"
+                                                [name]="t.name"
+                                                [appearance]="
+                                                  t.has_path === false
+                                                    ? 'warning'
+                                                    : 'info'
+                                                "
+                                                [link]="
+                                                  isEditing() || !t.link
+                                                    ? null
+                                                    : t.link
+                                                "
+                                                [queryParams]="{
+                                                  route: item.id,
+                                                }"
+                                              />
+                                            }
+                                          </span>
+                                        }
+                                        @if (
+                                          item.topos.length > 0 &&
+                                          item.equippers.length > 0
+                                        ) {
+                                          <span class="opacity-40">·</span>
+                                        }
+                                        @if (item.equippers.length > 0) {
+                                          <span
+                                            class="inline-flex flex-wrap items-center gap-x-1 min-w-0 max-w-full opacity-70"
+                                          >
+                                            <tui-icon
+                                              icon="@tui.hammer"
+                                              class="w-3! h-3! shrink-0 opacity-75"
+                                              [style.font-size.rem]="0.75"
+                                              aria-hidden="true"
+                                            />
+                                            @for (
+                                              e of item.equippers;
+                                              track e.id;
+                                              let last = $last
+                                            ) {
+                                              <span
+                                                class="inline-flex items-center min-w-0 max-w-full"
+                                              >
+                                                <a
+                                                  tuiLink
+                                                  class="truncate max-w-full min-w-0"
+                                                  [routerLink]="
+                                                    isEditing()
+                                                      ? null
+                                                      : ['/equipper', e.id]
+                                                  "
+                                                >
+                                                  {{ e.name }}
+                                                </a>
+                                                @if (!last) {
+                                                  <span>,</span>
+                                                }
+                                              </span>
+                                            }
+                                          </span>
+                                        }
+                                      </div>
+                                    }
                                   }
-                                }
-                              </div>
-                            }
-                          </div>
-                        }
-                        @case ('area') {
-                          <div tuiCell size="m" class="h-full min-w-0 w-full">
-                            @if (item.area_name) {
-                              <a
-                                tuiLink
-                                [routerLink]="
-                                  isEditing() || !item.area_slug
-                                    ? null
-                                    : ['/area', item.area_slug]
-                                "
-                                class="text-sm min-w-0 max-w-full break-words"
-                              >
-                                {{ item.area_name }}
-                              </a>
-                            } @else {
-                              <span class="opacity-50 text-xs">-</span>
-                            }
-                          </div>
-                        }
-                        @case ('crag') {
-                          <div tuiCell size="m" class="h-full min-w-0 w-full">
-                            @if (
-                              isCellActive &&
-                              canEditRoute &&
-                              availableCrags().length > 0
-                            ) {
-                              <tui-textfield
-                                tuiChevron
-                                [stringify]="cragStringify"
-                                tuiTextfieldSize="s"
-                                class="h-full! w-full! items-center"
-                              >
-                                <input
-                                  tuiSelect
-                                  class="h-full! border-none! crag-select text-sm"
-                                  [ngModel]="cragIdsMap[item.key]"
-                                  (ngModelChange)="onSelectCrag(item, $event)"
-                                  autocomplete="off"
-                                />
-                                <tui-data-list-wrapper
-                                  *tuiDropdown
-                                  new
-                                  [items]="availableCragIds()"
-                                />
-                              </tui-textfield>
-                            } @else {
-                              @if (item.crag_name) {
+                                </div>
+                              }
+                            </div>
+                          }
+                          @case ('area') {
+                            <div tuiCell size="m" class="h-full min-w-0 w-full">
+                              @if (item.area_name) {
                                 <a
                                   tuiLink
                                   [routerLink]="
-                                    isEditing()
+                                    isEditing() || !item.area_slug
                                       ? null
-                                      : [
-                                          '/area',
-                                          item.area_slug,
-                                          item.crag_slug || 'general',
-                                        ]
+                                      : ['/area', item.area_slug]
                                   "
                                   class="text-sm min-w-0 max-w-full break-words"
                                 >
-                                  {{ item.crag_name }}
+                                  {{ item.area_name }}
                                 </a>
                               } @else {
                                 <span class="opacity-50 text-xs">-</span>
                               }
-                            }
-                          </div>
-                        }
-                        @case ('center') {
-                          <div tuiCell size="m" class="h-full min-w-0 w-full">
-                            @if (item.center_name) {
-                              <a
-                                tuiLink
-                                [routerLink]="
-                                  isEditing() || !item.center_slug
-                                    ? null
-                                    : ['/indoor', item.center_slug]
-                                "
-                                class="text-sm min-w-0 max-w-full break-words"
-                              >
-                                {{ item.center_name }}
-                              </a>
-                            } @else {
-                              <span class="opacity-50 text-xs">-</span>
-                            }
-                          </div>
-                        }
-                        @case ('height') {
-                          <div
-                            tuiCell
-                            size="m"
-                            class="justify-center h-full min-w-0 w-full"
-                          >
-                            @if (isCellActive && canEditRoute) {
-                              <tui-textfield
-                                tuiTextfieldSize="s"
-                                class="h-full! w-full! items-center"
-                              >
-                                <input
-                                  tuiInputNumber
-                                  class="text-center h-full! border-none! p-0! route-height-input"
-                                  [ngModel]="item.height"
-                                  (blur)="onBlurHeight(item, $event)"
-                                  (keydown.enter)="onEnterHeight(item, $event)"
-                                  autocomplete="off"
-                                />
-                                <span
-                                  class="tui-textfield__suffix flex items-center self-center"
-                                  >m</span
+                            </div>
+                          }
+                          @case ('crag') {
+                            <div tuiCell size="m" class="h-full min-w-0 w-full">
+                              @if (
+                                isCellActive &&
+                                canEditRoute &&
+                                availableCrags().length > 0
+                              ) {
+                                <tui-textfield
+                                  tuiChevron
+                                  [stringify]="cragStringify"
+                                  tuiTextfieldSize="s"
+                                  class="h-full! w-full! items-center"
                                 >
-                              </tui-textfield>
-                            } @else {
-                              {{ item.height ? item.height + 'm' : '-' }}
-                            }
-                          </div>
-                        }
-                        @case ('color') {
-                          <div tuiCell size="m" class="min-w-0 w-full">
-                            <div
-                              class="flex items-center gap-2 min-w-0 w-full max-w-full"
-                            >
-                              @if (item.color) {
-                                <div
-                                  tuiPin
-                                  [style.backgroundColor]="item.color"
-                                  style="position: static; transform: scale(0.75); margin: 0;"
-                                  class="shrink-0"
-                                ></div>
-                                <span class="text-sm truncate min-w-0">
-                                  @let colorName =
-                                    item.color
-                                      ? indoorRouteColors[item.color] || ''
-                                      : '';
-                                  @if (colorName) {
-                                    {{ 'colors.' + colorName | translate }}
-                                  } @else {
-                                    {{ item.color }}
-                                  }
-                                </span>
+                                  <input
+                                    tuiSelect
+                                    class="h-full! border-none! crag-select text-sm"
+                                    [ngModel]="cragIdsMap[item.key]"
+                                    (ngModelChange)="onSelectCrag(item, $event)"
+                                    autocomplete="off"
+                                  />
+                                  <tui-data-list-wrapper
+                                    *tuiDropdown
+                                    new
+                                    [items]="availableCragIds()"
+                                  />
+                                </tui-textfield>
+                              } @else {
+                                @if (item.crag_name) {
+                                  <a
+                                    tuiLink
+                                    [routerLink]="
+                                      isEditing()
+                                        ? null
+                                        : [
+                                            '/area',
+                                            item.area_slug,
+                                            item.crag_slug || 'general',
+                                          ]
+                                    "
+                                    class="text-sm min-w-0 max-w-full break-words"
+                                  >
+                                    {{ item.crag_name }}
+                                  </a>
+                                } @else {
+                                  <span class="opacity-50 text-xs">-</span>
+                                }
+                              }
+                            </div>
+                          }
+                          @case ('center') {
+                            <div tuiCell size="m" class="h-full min-w-0 w-full">
+                              @if (item.center_name) {
+                                <a
+                                  tuiLink
+                                  [routerLink]="
+                                    isEditing() || !item.center_slug
+                                      ? null
+                                      : ['/indoor', item.center_slug]
+                                  "
+                                  class="text-sm min-w-0 max-w-full break-words"
+                                >
+                                  {{ item.center_name }}
+                                </a>
                               } @else {
                                 <span class="opacity-50 text-xs">-</span>
                               }
                             </div>
-                          </div>
-                        }
-                        @case ('ascents') {
-                          <div
-                            tuiCell
-                            size="m"
-                            class="justify-center min-w-0 w-full"
-                          >
-                            <span [appAscentCount]="item.ascents"></span>
-                          </div>
-                        }
-                        @case ('topo') {
-                          <div tuiCell size="m" class="h-full min-w-0 w-full">
-                            @let toposForCrag = toposByRow[item.key] || [];
-                            @if (isCellActive && canEditRoute) {
-                              <tui-textfield
-                                multi
-                                tuiChevron
-                                tuiTextfieldSize="s"
-                                [stringify]="topoStringify"
-                                [disabledItemHandler]="strings"
-                                [identityMatcher]="topoIdentityMatcher"
-                                class="h-full! w-full! items-center border-none! bg-transparent!"
-                              >
-                                <input
-                                  #tuiDropdownHost
-                                  tuiInputChip
-                                  class="topo-multiselect"
-                                  [ngModel]="selectedToposMap[item.key]"
-                                  (ngModelChange)="onToposChange(item, $event)"
-                                  (keydown.enter)="
-                                    onEnterTopoInput(item, $event)
-                                  "
-                                  [placeholder]="'select' | translate"
-                                  autocomplete="off"
-                                />
-                                <tui-input-chip *tuiItem />
-                                <tui-data-list *tuiDropdown tuiMultiSelectGroup>
-                                  @for (
-                                    topo of toposForCrag
-                                      | tuiFilterByInput: topoFilter;
-                                    track topo.id
-                                  ) {
-                                    <button
-                                      type="button"
-                                      tuiOption
-                                      new
-                                      [value]="topo"
-                                    >
-                                      {{ topo.name }}
-                                    </button>
-                                  }
-                                </tui-data-list>
-                              </tui-textfield>
-                            } @else {
-                              @let displayTopos =
-                                isEditing()
-                                  ? selectedToposMap[item.key] || item.topos
-                                  : item.topos;
+                          }
+                          @case ('height') {
+                            <div
+                              tuiCell
+                              size="m"
+                              class="justify-center h-full min-w-0 w-full"
+                            >
+                              @if (isCellActive && canEditRoute) {
+                                <tui-textfield
+                                  tuiTextfieldSize="s"
+                                  class="h-full! w-full! items-center"
+                                >
+                                  <input
+                                    tuiInputNumber
+                                    class="text-center h-full! border-none! p-0! route-height-input"
+                                    [ngModel]="item.height"
+                                    (blur)="onBlurHeight(item, $event)"
+                                    (keydown.enter)="
+                                      onEnterHeight(item, $event)
+                                    "
+                                    autocomplete="off"
+                                  />
+                                  <span
+                                    class="tui-textfield__suffix flex items-center self-center"
+                                    >m</span
+                                  >
+                                </tui-textfield>
+                              } @else {
+                                {{ item.height ? item.height + 'm' : '-' }}
+                              }
+                            </div>
+                          }
+                          @case ('color') {
+                            <div tuiCell size="m" class="min-w-0 w-full">
                               <div
-                                class="flex flex-wrap gap-1 min-w-0 w-full max-w-full"
+                                class="flex items-center gap-2 min-w-0 w-full max-w-full"
                               >
-                                @if (displayTopos.length > 0) {
-                                  @for (t of displayTopos; track t.id) {
-                                    <app-topo-chip
-                                      [name]="t.name"
-                                      [appearance]="
-                                        t.has_path === false
-                                          ? 'warning'
-                                          : 'info'
-                                      "
-                                      [link]="
-                                        isEditing() || !t.link ? null : t.link
-                                      "
-                                      [queryParams]="{ route: item.id }"
-                                    />
-                                  }
+                                @if (item.color) {
+                                  <div
+                                    tuiPin
+                                    [style.backgroundColor]="item.color"
+                                    style="position: static; transform: scale(0.75); margin: 0;"
+                                    class="shrink-0"
+                                  ></div>
+                                  <span class="text-sm truncate min-w-0">
+                                    @let colorName =
+                                      item.color
+                                        ? indoorRouteColors[item.color] || ''
+                                        : '';
+                                    @if (colorName) {
+                                      {{ 'colors.' + colorName | translate }}
+                                    } @else {
+                                      {{ item.color }}
+                                    }
+                                  </span>
                                 } @else {
                                   <span class="opacity-50 text-xs">-</span>
                                 }
                               </div>
-                            }
-                          </div>
-                        }
-                        @case ('equippers') {
-                          <div
-                            tuiCell
-                            size="m"
-                            class="h-full py-0 grow min-w-0 w-full"
-                          >
-                            @if (equippersTemplate(); as tpl) {
-                              <ng-container
-                                *ngTemplateOutlet="
-                                  tpl;
-                                  context: {
-                                    $implicit: item,
-                                    isEditing: isCellActive && canEditRoute,
-                                  }
-                                "
-                              />
-                            } @else {
-                              <div
-                                class="flex flex-wrap gap-x-1 gap-y-0.5 items-center min-w-0 w-full max-w-full"
-                              >
-                                @for (
-                                  e of item.equippers;
-                                  track e.id;
-                                  let last = $last
-                                ) {
-                                  <span
-                                    class="inline-flex items-center min-w-0 max-w-full"
-                                  >
-                                    <a
-                                      tuiLink
-                                      class="text-xs bg-(--tui-background-neutral-1) hover:bg-(--tui-background-neutral-1-hover) text-(--tui-text-primary) px-2 py-0.5 rounded-md transition-colors truncate max-w-full font-medium"
-                                      [routerLink]="
-                                        isEditing() ? null : ['/equipper', e.id]
-                                      "
-                                    >
-                                      {{ e.name }}
-                                    </a>
-                                    @if (!last) {
-                                      <span class="text-xs opacity-60">,</span>
-                                    }
-                                  </span>
-                                } @empty {
-                                  <span class="opacity-50 text-xs">-</span>
-                                }
-                              </div>
-                            }
-                          </div>
-                        }
-                        @case ('actions') {
-                          <div
-                            tuiCell
-                            size="m"
-                            class="flex items-center justify-end gap-1 shrink-0 whitespace-nowrap"
-                          >
-                            @if (isEditing()) {
-                              @let hasAscents =
-                                item.hasAscents ??
-                                (item.ascents > 0 || !!item.own_ascent);
-                              @if (
-                                (item.canDelete ?? item.canEdit) && !hasAscents
-                              ) {
-                                <button
-                                  [size]="isMobile ? 's' : 'm'"
-                                  appearance="negative"
-                                  iconStart="@tui.trash"
-                                  tuiIconButton
-                                  type="button"
-                                  class="rounded-full!"
-                                  [tuiHint]="'delete' | translate"
-                                  (click)="
-                                    deleteRoute.emit(item);
-                                    $event.stopPropagation()
-                                  "
+                            </div>
+                          }
+                          @case ('ascents') {
+                            <div
+                              tuiCell
+                              size="m"
+                              class="justify-center min-w-0 w-full"
+                            >
+                              <span [appAscentCount]="item.ascents"></span>
+                            </div>
+                          }
+                          @case ('topo') {
+                            <div tuiCell size="m" class="h-full min-w-0 w-full">
+                              @let toposForCrag = toposByRow[item.key] || [];
+                              @if (isCellActive && canEditRoute) {
+                                <tui-textfield
+                                  multi
+                                  tuiChevron
+                                  tuiTextfieldSize="s"
+                                  [stringify]="topoStringify"
+                                  [disabledItemHandler]="strings"
+                                  [identityMatcher]="topoIdentityMatcher"
+                                  class="h-full! w-full! items-center border-none! bg-transparent!"
                                 >
-                                  {{ 'delete' | translate }}
-                                </button>
+                                  <input
+                                    #tuiDropdownHost
+                                    tuiInputChip
+                                    class="topo-multiselect"
+                                    [ngModel]="selectedToposMap[item.key]"
+                                    (ngModelChange)="
+                                      onToposChange(item, $event)
+                                    "
+                                    (keydown.enter)="
+                                      onEnterTopoInput(item, $event)
+                                    "
+                                    [placeholder]="'select' | translate"
+                                    autocomplete="off"
+                                  />
+                                  <tui-input-chip *tuiItem />
+                                  <tui-data-list
+                                    *tuiDropdown
+                                    tuiMultiSelectGroup
+                                  >
+                                    @for (
+                                      topo of toposForCrag
+                                        | tuiFilterByInput: topoFilter;
+                                      track topo.id
+                                    ) {
+                                      <button
+                                        type="button"
+                                        tuiOption
+                                        new
+                                        [value]="topo"
+                                      >
+                                        {{ topo.name }}
+                                      </button>
+                                    }
+                                  </tui-data-list>
+                                </tui-textfield>
+                              } @else {
+                                @let displayTopos =
+                                  isEditing()
+                                    ? selectedToposMap[item.key] || item.topos
+                                    : item.topos;
+                                <div
+                                  class="flex flex-wrap gap-1 min-w-0 w-full max-w-full"
+                                >
+                                  @if (displayTopos.length > 0) {
+                                    @for (t of displayTopos; track t.id) {
+                                      <app-topo-chip
+                                        [name]="t.name"
+                                        [appearance]="
+                                          t.has_path === false
+                                            ? 'warning'
+                                            : 'info'
+                                        "
+                                        [link]="
+                                          isEditing() || !t.link ? null : t.link
+                                        "
+                                        [queryParams]="{ route: item.id }"
+                                      />
+                                    }
+                                  } @else {
+                                    <span class="opacity-50 text-xs">-</span>
+                                  }
+                                </div>
                               }
-                            } @else {
-                              @let isAttemptProject =
-                                item.own_ascent?.type === 'attempt' &&
-                                item.project;
-                              @let showAscentBtn =
-                                item.own_ascent && !isAttemptProject;
-                              @if (showAscentBtn) {
-                                <app-button-ascent-type
-                                  [size]="isMobile ? 's' : 'm'"
-                                  [type]="item.own_ascent!.type"
-                                  [active]="true"
-                                  class="cursor-pointer"
-                                  [tuiHint]="'ascent.view' | translate"
-                                  (click.zoneless)="
-                                    viewAscent.emit({
-                                      row: item,
-                                      ascent: item.own_ascent!,
-                                    })
+                            </div>
+                          }
+                          @case ('equippers') {
+                            <div
+                              tuiCell
+                              size="m"
+                              class="h-full py-0 grow min-w-0 w-full"
+                            >
+                              @if (equippersTemplate(); as tpl) {
+                                <ng-container
+                                  *ngTemplateOutlet="
+                                    tpl;
+                                    context: {
+                                      $implicit: item,
+                                      isEditing: isCellActive && canEditRoute,
+                                    }
                                   "
                                 />
                               } @else {
-                                <app-route-ascent-action-menu
-                                  [size]="isMobile ? 's' : 'm'"
-                                  [isAttemptProject]="!!isAttemptProject"
-                                  [isProject]="!!item.project"
-                                  [hasOwnAscent]="!!item.own_ascent"
-                                  [canToggleProject]="
-                                    !item.isIndoor && !item.climbed
-                                  "
-                                  [open]="openActionId() === item.key"
-                                  (openChange)="
-                                    openActionId.set($event ? item.key : null)
-                                  "
-                                  (viewAscent)="
-                                    viewAscent.emit({
-                                      row: item,
-                                      ascent: item.own_ascent!,
-                                    })
-                                  "
-                                  (logAscent)="logAscent.emit(item)"
-                                  (toggleProject)="toggleProject.emit(item)"
-                                />
+                                <div
+                                  class="flex flex-wrap gap-x-1 gap-y-0.5 items-center min-w-0 w-full max-w-full"
+                                >
+                                  @for (
+                                    e of item.equippers;
+                                    track e.id;
+                                    let last = $last
+                                  ) {
+                                    <span
+                                      class="inline-flex items-center min-w-0 max-w-full"
+                                    >
+                                      <a
+                                        tuiLink
+                                        class="text-xs bg-(--tui-background-neutral-1) hover:bg-(--tui-background-neutral-1-hover) text-(--tui-text-primary) px-2 py-0.5 rounded-md transition-colors truncate max-w-full font-medium"
+                                        [routerLink]="
+                                          isEditing()
+                                            ? null
+                                            : ['/equipper', e.id]
+                                        "
+                                      >
+                                        {{ e.name }}
+                                      </a>
+                                      @if (!last) {
+                                        <span class="text-xs opacity-60"
+                                          >,</span
+                                        >
+                                      }
+                                    </span>
+                                  } @empty {
+                                    <span class="opacity-50 text-xs">-</span>
+                                  }
+                                </div>
                               }
-                            }
-                          </div>
+                            </div>
+                          }
+                          @case ('actions') {
+                            <div
+                              tuiCell
+                              size="m"
+                              class="flex items-center justify-end gap-1 shrink-0 whitespace-nowrap"
+                            >
+                              @if (isEditing()) {
+                                @let hasAscents =
+                                  item.hasAscents ??
+                                  (item.ascents > 0 || !!item.own_ascent);
+                                @if (
+                                  (item.canDelete ?? item.canEdit) &&
+                                  !hasAscents
+                                ) {
+                                  <button
+                                    [size]="isMobile ? 's' : 'm'"
+                                    appearance="negative"
+                                    iconStart="@tui.trash"
+                                    tuiIconButton
+                                    type="button"
+                                    class="rounded-full!"
+                                    [tuiHint]="'delete' | translate"
+                                    (click)="
+                                      deleteRoute.emit(item);
+                                      $event.stopPropagation()
+                                    "
+                                  >
+                                    {{ 'delete' | translate }}
+                                  </button>
+                                }
+                              } @else {
+                                @let isAttemptProject =
+                                  item.own_ascent?.type === 'attempt' &&
+                                  item.project;
+                                @let showAscentBtn =
+                                  item.own_ascent && !isAttemptProject;
+                                @if (showAscentBtn) {
+                                  <app-button-ascent-type
+                                    [size]="isMobile ? 's' : 'm'"
+                                    [type]="item.own_ascent!.type"
+                                    [active]="true"
+                                    class="cursor-pointer"
+                                    [tuiHint]="'ascent.view' | translate"
+                                    (click.zoneless)="
+                                      viewAscent.emit({
+                                        row: item,
+                                        ascent: item.own_ascent!,
+                                      })
+                                    "
+                                  />
+                                } @else {
+                                  <app-route-ascent-action-menu
+                                    [size]="isMobile ? 's' : 'm'"
+                                    [isAttemptProject]="!!isAttemptProject"
+                                    [isProject]="!!item.project"
+                                    [hasOwnAscent]="!!item.own_ascent"
+                                    [canToggleProject]="
+                                      !item.isIndoor && !item.climbed
+                                    "
+                                    [open]="openActionId() === item.key"
+                                    (openChange)="
+                                      openActionId.set($event ? item.key : null)
+                                    "
+                                    (viewAscent)="
+                                      viewAscent.emit({
+                                        row: item,
+                                        ascent: item.own_ascent!,
+                                      })
+                                    "
+                                    (logAscent)="logAscent.emit(item)"
+                                    (toggleProject)="toggleProject.emit(item)"
+                                  />
+                                }
+                              }
+                            </div>
+                          }
                         }
-                      }
-                    </td>
-                  }
-                </tr>
+                      </td>
+                    }
+                  </tr>
+                }
               }
             </tbody>
           </table>
-          @if (sortedData.length > visibleLimit()) {
+          @if (!loading() && sortedData.length > visibleLimit()) {
             <app-infinite-scroll-trigger (intersect)="loadMoreRows()" />
             <div class="flex justify-center py-4">
               <button
@@ -1010,7 +1088,13 @@ import {
 export class RoutesTableComponent {
   // Inputs
   data = input<RoutesTableRow[]>([]);
+  loading = input(false);
+  skeletonRows = input(10);
   columns = input<string[]>([]);
+
+  protected readonly skeletonRowItems = computed(() =>
+    Array.from({ length: this.skeletonRows() }, (_, i) => i),
+  );
   direction = input<TuiSortDirection>(TuiSortDirection.Desc);
   activeCol = input<RoutesTableKey>('ascents');
   showRowColors = input(true);

@@ -33,6 +33,7 @@ import {
   SectionHeaderAction,
   SectionHeaderComponent,
 } from '../../components/ui/section-header';
+import { SectionHeaderSkeletonComponent } from '../../components/ui/section-header-skeleton';
 
 import { type IndoorTopoDto, type TopoDetail } from '../../models';
 
@@ -46,6 +47,7 @@ import { TopoPageBase } from '../area/topo-page-base';
   imports: [
     OfflineNotCachedComponent,
     SectionHeaderComponent,
+    SectionHeaderSkeletonComponent,
     TopoRoutesTableComponent,
     TopoViewerComponent,
     TranslatePipe,
@@ -183,31 +185,30 @@ import { TopoPageBase } from '../area/topo-page-base';
             class="flex flex-col gap-4 w-full h-full min-h-0 p-4 md:p-0"
             aria-busy="true"
           >
-            <div class="flex items-center justify-between gap-3 shrink-0">
-              <div
-                [tuiSkeleton]="true"
-                class="h-9 w-56 max-w-[60%] rounded-full"
-              ></div>
-              <div class="flex items-center gap-2">
-                <div [tuiSkeleton]="true" class="h-9 w-9 rounded-full"></div>
-                <div [tuiSkeleton]="true" class="h-9 w-9 rounded-full"></div>
-              </div>
-            </div>
+            <app-section-header-skeleton
+              [breadcrumbCount]="2"
+              [showLike]="false"
+              class="shrink-0"
+            />
             <div
-              class="flex flex-col md:flex-row gap-4 flex-1 min-h-0 overflow-hidden"
+              class="grid grid-cols-1 grid-rows-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-cols-3 lg:grid-rows-1 w-full flex-1 min-h-0 gap-0 lg:gap-4 overflow-hidden"
             >
               <div
                 [tuiSkeleton]="true"
-                class="w-full md:flex-1 h-72 md:h-full rounded-3xl"
+                class="w-full h-full lg:col-span-2 rounded-3xl"
               ></div>
-              <div class="flex flex-col gap-2 w-full md:w-96 shrink-0">
-                @for (i of [1, 2, 3, 4, 5, 6]; track i) {
-                  <div
-                    [tuiSkeleton]="true"
-                    class="h-12 w-full rounded-2xl"
-                  ></div>
-                }
-              </div>
+              <app-topo-routes-table
+                class="w-full h-full min-w-0 min-h-0 overflow-hidden"
+                [sortedTableData]="[]"
+                [loading]="true"
+                [columns]="columns()"
+                [isMobile]="isMobile"
+                [hasAccess]="true"
+                [isIndoor]="true"
+                [direction]="direction()"
+                [sorter]="sorter()"
+                [topoId]="0"
+              />
             </div>
           </div>
         } @else {

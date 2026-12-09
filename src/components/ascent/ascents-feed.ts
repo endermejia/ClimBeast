@@ -129,7 +129,7 @@ export interface DateGroup {
             [class.md:grid-cols-2]="columns() >= 2"
             [class.lg:grid-cols-3]="columns() >= 3"
           >
-            @for (_ of [1, 2, 3, 4, 5, 6, 7, 8]; track $index) {
+            @for (_ of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track $index) {
               <app-ascent-card-skeleton
                 [showUser]="showUser()"
                 [showRoute]="showRoute()"
@@ -193,7 +193,7 @@ export interface DateGroup {
         }
 
         @if (isLoading()) {
-          @for (_ of [1, 2, 3, 4, 5, 6, 7, 8]; track $index) {
+          @for (_ of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track $index) {
             <app-ascent-card-skeleton
               [showUser]="showUser()"
               [showRoute]="showRoute()"
