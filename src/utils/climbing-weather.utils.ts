@@ -1,15 +1,35 @@
 import { WeatherDay, WeatherHour } from '../models';
 
 export type ClimbingConditionLevel = 'ideal' | 'good' | 'fair' | 'poor';
+export type RockDrynessLevel = 'dry' | 'damp' | 'wet';
 
 export interface ClimbingConditionStyle {
   level: ClimbingConditionLevel;
   labelKey: string;
   dotClass: string;
   barClass: string;
-  cardClass: string;
-  selectedCardClass: string;
+  badgeClass: string;
   textClass: string;
+}
+
+export interface RockDrynessStyle {
+  level: RockDrynessLevel;
+  labelKey: string;
+  textClass: string;
+  dotClass: string;
+}
+
+export interface ClimbingWindow {
+  startIdx: number;
+  endIdx: number;
+  startLabel: string;
+  endLabel: string;
+  avgTemp: number;
+  avgHumidity: number;
+  avgWind: number;
+  windDirIcon: string;
+  level: ClimbingConditionLevel;
+  condition: ClimbingConditionStyle;
 }
 
 const LEVEL_SCORE: Record<ClimbingConditionLevel, number> = {
@@ -28,21 +48,17 @@ export const CLIMBING_CONDITION_STYLES: Record<
     labelKey: 'weather.conditions.ideal',
     dotClass: 'bg-emerald-500',
     barClass: 'bg-emerald-500',
-    cardClass:
-      'bg-emerald-500/8 border-emerald-500/30 opacity-80 hover:opacity-100',
-    selectedCardClass:
-      'bg-emerald-500/25 border-emerald-500 ring-2 ring-emerald-500/80 shadow-sm',
+    badgeClass:
+      'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
     textClass: 'text-emerald-600 dark:text-emerald-400',
   },
   good: {
     level: 'good',
     labelKey: 'weather.conditions.good',
     dotClass: 'bg-neutral-400 dark:bg-neutral-500',
-    barClass: 'bg-neutral-400/70 dark:bg-neutral-500/70',
-    cardClass:
-      'bg-(--tui-background-base) border-(--tui-border-normal) opacity-85 hover:opacity-100',
-    selectedCardClass:
-      'bg-(--tui-background-neutral-1) border-(--tui-text-secondary) ring-2 ring-(--tui-text-tertiary)/60 shadow-sm',
+    barClass: 'bg-neutral-400/75 dark:bg-neutral-500/75',
+    badgeClass:
+      'bg-(--tui-background-neutral-1) text-(--tui-text-secondary) border-(--tui-border-normal)',
     textClass: 'text-(--tui-text-primary)',
   },
   fair: {
@@ -50,10 +66,8 @@ export const CLIMBING_CONDITION_STYLES: Record<
     labelKey: 'weather.conditions.fair',
     dotClass: 'bg-amber-400',
     barClass: 'bg-amber-400',
-    cardClass:
-      'bg-amber-400/10 border-amber-400/35 opacity-80 hover:opacity-100',
-    selectedCardClass:
-      'bg-amber-400/25 border-amber-400 ring-2 ring-amber-400/80 shadow-sm',
+    badgeClass:
+      'bg-amber-400/15 text-amber-700 dark:text-amber-400 border-amber-400/35',
     textClass: 'text-amber-500 dark:text-amber-400',
   },
   poor: {
@@ -61,10 +75,30 @@ export const CLIMBING_CONDITION_STYLES: Record<
     labelKey: 'weather.conditions.poor',
     dotClass: 'bg-red-500',
     barClass: 'bg-red-500',
-    cardClass: 'bg-red-500/8 border-red-500/30 opacity-80 hover:opacity-100',
-    selectedCardClass:
-      'bg-red-500/25 border-red-500 ring-2 ring-red-500/80 shadow-sm',
+    badgeClass:
+      'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30',
     textClass: 'text-red-600 dark:text-red-400',
+  },
+};
+
+export const ROCK_DRYNESS_STYLES: Record<RockDrynessLevel, RockDrynessStyle> = {
+  dry: {
+    level: 'dry',
+    labelKey: 'weather.rockStatus.dry',
+    textClass: 'text-emerald-600 dark:text-emerald-400',
+    dotClass: 'bg-emerald-500',
+  },
+  damp: {
+    level: 'damp',
+    labelKey: 'weather.rockStatus.damp',
+    textClass: 'text-amber-600 dark:text-amber-400',
+    dotClass: 'bg-amber-400',
+  },
+  wet: {
+    level: 'wet',
+    labelKey: 'weather.rockStatus.wet',
+    textClass: 'text-red-600 dark:text-red-400',
+    dotClass: 'bg-red-500',
   },
 };
 
@@ -127,6 +161,33 @@ function scoreToLevel(avg: number): ClimbingConditionLevel {
 }
 
 /**
+ * Continuous 0..100 score for tie-breaking between hours of the same level
+ * when selecting the best 3-hour climbing window (peak friction around 11°C,
+ * low humidity, dry, light breeze ~8 km/h).
+ */
+function fineHourlyScore(
+  hour: Pick<
+    WeatherHour,
+    'temp' | 'humidity' | 'precipProb' | 'windSpeed' | 'code'
+  >,
+): number {
+  const level = evaluateHourlyClimbingCondition(hour);
+  const base = LEVEL_SCORE[level] * 25;
+  const tempPenalty = Math.min(12, Math.abs(hour.temp - 11) * 0.8);
+  const humPenalty = Math.min(8, Math.max(0, hour.humidity - 35) * 0.15);
+  const rainPenalty = Math.min(10, hour.precipProb * 0.2);
+  const windPenalty = Math.min(5, Math.max(0, hour.windSpeed - 12) * 0.15);
+  return Math.max(
+    0,
+    base + 25 - tempPenalty - humPenalty - rainPenalty - windPenalty,
+  );
+}
+
+function formatHour(hour: number): string {
+  return `${String(hour).padStart(2, '0')}:00`;
+}
+
+/**
  * Evaluates hourly climbing conditions for fanatic outdoor climbers
  * (prime friction: cool temps 6-16°C, low humidity <= 55%, dry, light breeze).
  */
@@ -185,6 +246,97 @@ export function evaluateDailyClimbingCondition(
   }
 
   return level;
+}
+
+/**
+ * Estimates rock dryness from today's precipitation, weighted rainfall over the
+ * preceding 48 hours (`recentRainMm`), and average daytime humidity.
+ */
+export function evaluateRockDryness(
+  day: Pick<WeatherDay, 'precipitation' | 'recentRainMm' | 'hourly'>,
+): RockDrynessStyle {
+  const todayRain = day.precipitation ?? 0;
+  const recentRain = day.recentRainMm ?? 0;
+
+  const daytime = (day.hourly ?? []).filter((h) => {
+    const hr = h.time.getHours();
+    return hr >= 8 && hr <= 20;
+  });
+  const avgHumidity =
+    daytime.length > 0
+      ? daytime.reduce((sum, h) => sum + h.humidity, 0) / daytime.length
+      : 55;
+
+  if (
+    todayRain >= 3 ||
+    recentRain >= 10 ||
+    (recentRain >= 5 && avgHumidity >= 75)
+  ) {
+    return ROCK_DRYNESS_STYLES.wet;
+  }
+
+  if (
+    todayRain >= 0.5 ||
+    recentRain >= 2 ||
+    (recentRain >= 1 && avgHumidity >= 70)
+  ) {
+    return ROCK_DRYNESS_STYLES.damp;
+  }
+
+  return ROCK_DRYNESS_STYLES.dry;
+}
+
+/**
+ * Finds the best contiguous 3-hour climbing window within the provided hours
+ * (typically 08:00–20:00).
+ */
+export function findBestClimbingWindow(
+  hours: readonly WeatherHour[],
+): ClimbingWindow | null {
+  if (hours.length === 0) return null;
+
+  const windowSize = Math.min(3, hours.length);
+  let bestStart = 0;
+  let bestScore = -1;
+
+  for (let i = 0; i <= hours.length - windowSize; i++) {
+    let sum = 0;
+    for (let j = i; j < i + windowSize; j++) {
+      sum += fineHourlyScore(hours[j]);
+    }
+    const avg = sum / windowSize;
+    if (avg > bestScore) {
+      bestScore = avg;
+      bestStart = i;
+    }
+  }
+
+  const endIdx = bestStart + windowSize - 1;
+  const slice = hours.slice(bestStart, endIdx + 1);
+  const avgTemp = slice.reduce((sum, h) => sum + h.temp, 0) / slice.length;
+  const avgHumidity =
+    slice.reduce((sum, h) => sum + h.humidity, 0) / slice.length;
+  const avgWind = slice.reduce((sum, h) => sum + h.windSpeed, 0) / slice.length;
+  const avgLevelScore =
+    slice.reduce(
+      (sum, h) => sum + LEVEL_SCORE[evaluateHourlyClimbingCondition(h)],
+      0,
+    ) / slice.length;
+  const level = scoreToLevel(avgLevelScore);
+  const mid = slice[Math.floor(slice.length / 2)];
+
+  return {
+    startIdx: bestStart,
+    endIdx,
+    startLabel: formatHour(slice[0].time.getHours()),
+    endLabel: formatHour((slice[slice.length - 1].time.getHours() + 1) % 24),
+    avgTemp,
+    avgHumidity,
+    avgWind,
+    windDirIcon: mid.windDirIcon,
+    level,
+    condition: CLIMBING_CONDITION_STYLES[level],
+  };
 }
 
 export function getClimbingConditionStyle(

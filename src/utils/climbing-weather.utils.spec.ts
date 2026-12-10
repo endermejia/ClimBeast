@@ -6,6 +6,8 @@ import {
   CLIMBING_CONDITION_SCALE,
   evaluateDailyClimbingCondition,
   evaluateHourlyClimbingCondition,
+  evaluateRockDryness,
+  findBestClimbingWindow,
   getClimbingConditionStyle,
 } from './climbing-weather.utils';
 
@@ -123,5 +125,49 @@ describe('climbing-weather.utils', () => {
     expect(getClimbingConditionStyle('good').dotClass).toContain('neutral');
     expect(getClimbingConditionStyle('fair').dotClass).toContain('amber');
     expect(getClimbingConditionStyle('poor').dotClass).toContain('red');
+  });
+
+  it('estimates rock dryness from recent 48h rainfall and today precipitation', () => {
+    expect(
+      evaluateRockDryness({
+        precipitation: 0,
+        recentRainMm: 0,
+        hourly: [makeHour(12, { humidity: 45 })],
+      }).level,
+    ).toBe('dry');
+
+    expect(
+      evaluateRockDryness({
+        precipitation: 0,
+        recentRainMm: 3,
+        hourly: [makeHour(12, { humidity: 55 })],
+      }).level,
+    ).toBe('damp');
+
+    expect(
+      evaluateRockDryness({
+        precipitation: 0,
+        recentRainMm: 12,
+        hourly: [makeHour(12, { humidity: 55 })],
+      }).level,
+    ).toBe('wet');
+  });
+
+  it('finds the best contiguous 3-hour climbing window', () => {
+    const hours = [
+      makeHour(8, { temp: 4, humidity: 75 }),
+      makeHour(9, { temp: 8, humidity: 60 }),
+      makeHour(10, { temp: 11, humidity: 42 }),
+      makeHour(11, { temp: 12, humidity: 40 }),
+      makeHour(12, { temp: 13, humidity: 42 }),
+      makeHour(13, { temp: 21, humidity: 55 }),
+      makeHour(14, { temp: 25, humidity: 60 }),
+    ];
+
+    const window = findBestClimbingWindow(hours);
+    expect(window).not.toBeNull();
+    expect(window?.startLabel).toBe('10:00');
+    expect(window?.endLabel).toBe('13:00');
+    expect(window?.level).toBe('ideal');
   });
 });

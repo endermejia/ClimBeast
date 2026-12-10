@@ -21,27 +21,33 @@ export class WeatherService {
       hourly:
         'temperature_2m,weather_code,precipitation_probability,relative_humidity_2m,wind_speed_10m,wind_direction_10m',
       timezone: 'auto',
+      past_days: '2',
       forecast_days: '7',
     };
 
     return this.http.get<WeatherForecast>(this.apiUrl, { params }).pipe(
       map((response) => {
-        return response.daily.time.map((time, index) => {
-          const date = new Date(time);
+        const totalDays = response.daily.time.length;
+        const startIdx = Math.max(0, totalDays - 7);
+        const days: WeatherDay[] = [];
+
+        for (let index = startIdx; index < totalDays; index++) {
+          const time = response.daily.time[index];
+          const [year, month, day] = time.split('-').map(Number);
+          const date = new Date(year, month - 1, day);
           const dailyCode = response.daily.weather_code[index];
 
-          // Filter hourly data for this day
-          const dayStart = new Date(date);
-          dayStart.setHours(0, 0, 0, 0);
-          const dayEnd = new Date(date);
-          dayEnd.setHours(23, 59, 59, 999);
+          const prev1 =
+            index > 0 ? (response.daily.precipitation_sum[index - 1] ?? 0) : 0;
+          const prev2 =
+            index > 1 ? (response.daily.precipitation_sum[index - 2] ?? 0) : 0;
+          const recentRainMm = prev1 + prev2 * 0.5;
 
           const dayHours: WeatherHour[] = [];
           response.hourly.time.forEach((hTime, hIdx) => {
-            const hDate = new Date(hTime);
-            if (hDate >= dayStart && hDate <= dayEnd) {
+            if (hTime.startsWith(time)) {
               dayHours.push({
-                time: hDate,
+                time: new Date(hTime),
                 temp: response.hourly.temperature_2m[hIdx],
                 code: response.hourly.weather_code[hIdx],
                 icon: this.getWeatherIcon(response.hourly.weather_code[hIdx]),
@@ -56,16 +62,19 @@ export class WeatherService {
             }
           });
 
-          return {
+          days.push({
             date,
             code: dailyCode,
             maxTemp: response.daily.temperature_2m_max[index],
             minTemp: response.daily.temperature_2m_min[index],
-            precipitation: response.daily.precipitation_sum[index],
+            precipitation: response.daily.precipitation_sum[index] ?? 0,
+            recentRainMm,
             icon: this.getWeatherIcon(dailyCode),
             hourly: dayHours,
-          };
-        });
+          });
+        }
+
+        return days;
       }),
     );
   }

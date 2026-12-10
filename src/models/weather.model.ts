@@ -23,6 +23,8 @@ export interface WeatherDay {
   maxTemp: number;
   minTemp: number;
   precipitation: number;
+  /** Weighted rainfall (mm) from the 2 preceding days to estimate rock dryness. */
+  recentRainMm?: number;
   icon: string;
   hourly?: WeatherHour[];
 }
