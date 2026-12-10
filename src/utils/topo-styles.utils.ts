@@ -144,12 +144,19 @@ export function getRouteColor(
   return colorForGrade(label as GradeLabel) || GRADE_COLORS[5];
 }
 
+export function isRouteClimbed(
+  route?: { own_ascent?: { type?: string | null } | null } | null,
+): boolean {
+  return !!route?.own_ascent && route.own_ascent.type !== 'attempt';
+}
+
 export function getRouteStyleProperties(
   isSelected: boolean,
   isHovered: boolean,
   grade: string | number | null | undefined,
   customColor?: string | null,
   hasSelection = false,
+  isClimbed = false,
 ): { stroke: string; opacity: number; isDashed: boolean } {
   const isZero =
     grade === null ||
@@ -174,16 +181,20 @@ export function getRouteStyleProperties(
   // Opacity:
   // If a route is selected:
   //   Selected or hovered route = 1
-  //   Other routes = 0.5 (reduced opacity)
+  //   Other routes = 0.5 (climbed = 0.38)
   // If no route is selected:
-  //   Hovered = 1, Default = 0.8
+  //   Hovered = 1, Default = 0.9 (climbed = 0.65)
   const opacity = hasSelection
     ? isSelected || isHovered
       ? 1
-      : 0.5
+      : isClimbed
+        ? 0.38
+        : 0.5
     : isHovered
       ? 1
-      : 0.8;
+      : isClimbed
+        ? 0.65
+        : 0.9;
 
   // Dash: Selected/Hovered = Solid, Default = Dashed
   const isDashed = !isSelected && !isHovered;

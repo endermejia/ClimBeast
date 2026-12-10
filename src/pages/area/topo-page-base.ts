@@ -47,6 +47,7 @@ import {
   getRouteStyleProperties,
   getRouteStrokeWidth,
   getPointsString as getPointsStringUtil,
+  isRouteClimbed,
 } from '../../utils/topo-styles.utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
@@ -156,6 +157,7 @@ export abstract class TopoPageBase {
         tr.route.grade,
         routeColor,
         hasSelection,
+        isRouteClimbed(tr.route),
       );
       const width = getRouteStrokeWidth(
         isSelected,
@@ -350,7 +352,7 @@ export abstract class TopoPageBase {
       height: r.height || null,
       slug: r.slug,
       link,
-      climbed: !!r.own_ascent && r.own_ascent.type !== 'attempt',
+      climbed: isRouteClimbed(r),
       project: !!r.project,
       ...extra,
       _ref: tr,

@@ -13,7 +13,7 @@ import {
   viewChildren,
 } from '@angular/core';
 
-import { TuiButton, TuiDataList, TuiDropdown } from '@taiga-ui/core';
+import { TuiButton, TuiDataList, TuiDropdown, TuiIcon } from '@taiga-ui/core';
 import { TuiChevron } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -21,6 +21,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import type { TopoRouteWithRoute } from '../../models';
 
 import { IconSrcPipe } from '../../pipes';
+import { isRouteClimbed } from '../../utils';
 
 import { ZoomPanController } from '../../utils/zoom-pan.controller';
 import {
@@ -48,6 +49,7 @@ import {
     TuiChevron,
     TuiDataList,
     TuiDropdown,
+    TuiIcon,
   ],
   template: `
     <!-- Normal view -->
@@ -230,6 +232,12 @@ import {
                 <span class="truncate min-w-0">
                   {{ sel.route.name }}
                 </span>
+                @if (selectedRouteClimbed()) {
+                  <tui-icon
+                    icon="@tui.circle-check"
+                    class="shrink-0 text-(--tui-status-positive) text-base!"
+                  />
+                }
               </button>
               <ng-template #routeDropdownContent>
                 <tui-data-list size="l">
@@ -244,6 +252,11 @@ import {
                       type="button"
                       [attr.data-route-id]="item.route_id"
                       [class.bg-(--tui-background-neutral-1)]="isSelected"
+                      [style.background]="
+                        item.climbed && !isSelected
+                          ? 'var(--tui-status-positive-pale)'
+                          : null
+                      "
                       (click)="onRouteSelect(item.route_id)"
                     >
                       <span
@@ -257,6 +270,12 @@ import {
                         <span class="truncate" [class.font-bold]="isSelected">
                           {{ item.route.name }}
                         </span>
+                        @if (item.climbed) {
+                          <tui-icon
+                            icon="@tui.circle-check"
+                            class="shrink-0 ml-auto text-(--tui-status-positive) text-base!"
+                          />
+                        }
                       </span>
                     </button>
                   }
@@ -368,12 +387,17 @@ export class TopoViewerComponent {
     );
   });
 
+  protected readonly selectedRouteClimbed = computed(() =>
+    isRouteClimbed(this.selectedRouteInfo()?.route),
+  );
+
   protected readonly selectableRoutes = computed(() => {
     const routes = this.renderedRoutes();
     const drawn = routes
       .filter((tr) => tr.path && tr.path.points.length > 0)
       .sort((a, b) => a.number - b.number);
-    return drawn.length > 0 ? drawn : routes;
+    const list = drawn.length > 0 ? drawn : routes;
+    return list.map((tr) => ({ ...tr, climbed: isRouteClimbed(tr.route) }));
   });
 
   protected onRouteSelect(routeId: string | number | null): void {

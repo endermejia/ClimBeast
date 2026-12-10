@@ -8,6 +8,7 @@ import {
   getPointsString,
   getRouteStrokeWidth,
   getRouteStyleProperties,
+  isRouteClimbed,
 } from '../../utils/topo-styles.utils';
 
 import { TopoChipComponent } from '../ui/topo-chip';
@@ -107,6 +108,7 @@ export class RouteTopoPreviewComponent {
       route.grade,
       routeColor,
       true,
+      isRouteClimbed(route),
     );
     const width = getRouteStrokeWidth(true, false, 5, 'viewer', path.width);
 

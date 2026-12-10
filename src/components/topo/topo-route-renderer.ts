@@ -13,6 +13,7 @@ import {
 import {
   computeRouteRenderMetrics,
   findNearestPolylineItem,
+  isRouteClimbed,
 } from '../../utils';
 
 export interface RenderedRoute extends TopoRouteWithRoute {
@@ -328,6 +329,17 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                   >
                     {{ tr.route.grade | gradeLabel }}
                   </text>
+                  @if (tr.climbedBadge; as cb) {
+                    <ng-container
+                      *ngTemplateOutlet="
+                        climbedBadgeTpl;
+                        context: {
+                          badge: cb,
+                          borderW: tr.markerBorderW,
+                        }
+                      "
+                    />
+                  }
                 </g>
               }
             } @else {
@@ -364,11 +376,47 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                   >
                     {{ tr.route.grade | gradeLabel }}
                   </text>
+                  @if (tr.climbedBadge; as cb) {
+                    <ng-container
+                      *ngTemplateOutlet="
+                        climbedBadgeTpl;
+                        context: {
+                          badge: cb,
+                          borderW: tr.markerBorderW,
+                        }
+                      "
+                    />
+                  }
                 }
               </g>
             }
           }
         }
+
+        <ng-template #climbedBadgeTpl let-badge="badge" let-borderW="borderW">
+          <svg:g
+            data-climbed-badge
+            class="pointer-events-none"
+            style="user-select: none"
+          >
+            <svg:circle
+              [attr.cx]="badge.cx"
+              [attr.cy]="badge.cy"
+              [attr.r]="badge.r"
+              fill="#22C55E"
+              stroke="white"
+              [attr.stroke-width]="borderW"
+            />
+            <svg:polyline
+              [attr.points]="badge.checkPoints"
+              fill="none"
+              stroke="white"
+              [attr.stroke-width]="badge.checkStrokeW"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg:g>
+        </ng-template>
 
         <ng-template
           #pointStatePill
@@ -425,12 +473,41 @@ export class TopoRouteRendererComponent {
   readonly hoverRoute = output<string | number>();
   readonly unhoverRoute = output<void>();
 
-  protected readonly routesWithMetrics = computed(() =>
-    this.renderedRoutes().map((tr) => ({
-      ...tr,
-      ...computeRouteRenderMetrics(tr.width, tr.style.isDashed, 1000),
-    })),
-  );
+  protected readonly routesWithMetrics = computed(() => {
+    const hScale = 1000 / this.imageRatio();
+    return this.renderedRoutes().map((tr) => {
+      const climbed = isRouteClimbed(tr.route);
+      const first = tr.path?.points?.[0];
+      let climbedBadge: {
+        cx: number;
+        cy: number;
+        r: number;
+        checkPoints: string;
+        checkStrokeW: number;
+      } | null = null;
+
+      if (climbed && first) {
+        const isTraverse = !!tr.path?.isTraverse;
+        const cx = first.x * 1000 + tr.width * (isTraverse ? 2050 : 1440);
+        const cy = first.y * hScale - tr.width * (isTraverse ? 3750 : 1440);
+        const r = tr.width * (isTraverse ? 850 : 950);
+        climbedBadge = {
+          cx,
+          cy,
+          r,
+          checkPoints: `${cx - r * 0.42},${cy + r * 0.02} ${cx - r * 0.1},${cy + r * 0.36} ${cx + r * 0.44},${cy - r * 0.3}`,
+          checkStrokeW: r * 0.32,
+        };
+      }
+
+      return {
+        ...tr,
+        climbed,
+        climbedBadge,
+        ...computeRouteRenderMetrics(tr.width, tr.style.isDashed, 1000),
+      };
+    });
+  });
 
   protected onPathClick(
     event: Event,

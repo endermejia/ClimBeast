@@ -77,6 +77,37 @@ describe('RouteTopoPreviewComponent', () => {
     // Only the single route is rendered (hit + halo + stroke = 3 polylines for 1 route)
     expect(polylines.length).toBeGreaterThan(0);
     expect(polylines.length).toBeLessThanOrEqual(3);
+    expect(hostEl.querySelector('[data-climbed-badge]')).toBeNull();
+  });
+
+  it('renders a green climbed badge when the route has a sent own_ascent', async () => {
+    await TestBed.configureTestingModule({
+      imports: [RouteTopoPreviewComponent],
+      providers: [provideRouter([])],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(RouteTopoPreviewComponent);
+    fixture.componentRef.setInput('imageUrl', 'https://example.com/topo.webp');
+    fixture.componentRef.setInput('topoName', 'Paredes del Pantano');
+    fixture.componentRef.setInput('topoId', 90);
+    fixture.componentRef.setInput('link', ['/area', 'a', 'c', 'topo', 90]);
+    fixture.componentRef.setInput('route', {
+      ...mockRoute,
+      own_ascent: { id: 1, type: 'rp' },
+    });
+    fixture.componentRef.setInput('path', mockPath);
+    fixture.detectChanges();
+
+    const img = (fixture.nativeElement as HTMLElement).querySelector(
+      'img',
+    ) as HTMLImageElement | null;
+    img?.dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+
+    const badge = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-climbed-badge]',
+    );
+    expect(badge).not.toBeNull();
   });
 
   it('renders nothing when imageUrl is null (e.g. no access)', async () => {

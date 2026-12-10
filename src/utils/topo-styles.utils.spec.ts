@@ -12,6 +12,7 @@ import {
   getRouteStyleProperties,
   getTopoPointPillWidthMultiplier,
   hasPath,
+  isRouteClimbed,
 } from './topo-styles.utils';
 
 describe('topo-styles.utils', () => {
@@ -160,9 +161,9 @@ describe('topo-styles.utils', () => {
       expect(style.isDashed).toBe(true);
     });
 
-    it('returns default opacity 0.8 when no selection is active', () => {
+    it('returns default opacity 0.9 when no selection is active', () => {
       const style = getRouteStyleProperties(false, false, '6a', null, false);
-      expect(style.opacity).toBe(0.8);
+      expect(style.opacity).toBe(0.9);
       expect(style.isDashed).toBe(true);
     });
 
@@ -170,6 +171,56 @@ describe('topo-styles.utils', () => {
       const style = getRouteStyleProperties(false, true, '6a', null, true);
       expect(style.opacity).toBe(1);
       expect(style.isDashed).toBe(false);
+    });
+
+    it('attenuates unselected climbed routes when no selection is active', () => {
+      const style = getRouteStyleProperties(
+        false,
+        false,
+        '6a',
+        null,
+        false,
+        true,
+      );
+      expect(style.opacity).toBe(0.65);
+      expect(style.isDashed).toBe(true);
+    });
+
+    it('further attenuates unselected climbed routes when another route is selected', () => {
+      const style = getRouteStyleProperties(
+        false,
+        false,
+        '6a',
+        null,
+        true,
+        true,
+      );
+      expect(style.opacity).toBe(0.38);
+      expect(style.isDashed).toBe(true);
+    });
+
+    it('keeps opacity 1 for selected or hovered climbed routes', () => {
+      expect(
+        getRouteStyleProperties(true, false, '6a', null, true, true).opacity,
+      ).toBe(1);
+      expect(
+        getRouteStyleProperties(false, true, '6a', null, false, true).opacity,
+      ).toBe(1);
+    });
+  });
+
+  describe('isRouteClimbed', () => {
+    it('returns true for non-attempt own_ascent types', () => {
+      expect(isRouteClimbed({ own_ascent: { type: 'rp' } })).toBe(true);
+      expect(isRouteClimbed({ own_ascent: { type: 'os' } })).toBe(true);
+      expect(isRouteClimbed({ own_ascent: { type: 'f' } })).toBe(true);
+    });
+
+    it('returns false for attempts or missing own_ascent', () => {
+      expect(isRouteClimbed({ own_ascent: { type: 'attempt' } })).toBe(false);
+      expect(isRouteClimbed({ own_ascent: null })).toBe(false);
+      expect(isRouteClimbed({})).toBe(false);
+      expect(isRouteClimbed(null)).toBe(false);
     });
   });
 
