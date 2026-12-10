@@ -658,8 +658,8 @@ app-undo-toast {
   }
 }
 
-tui-hint:has(app-user-info-hint[data-hint-loading]),
-.mention-hint-overlay-panel:has(app-user-info-hint[data-hint-loading]) {
+tui-hint:has([data-hint-loading]),
+.mention-hint-overlay-panel:has([data-hint-loading]) {
   opacity: 0 !important;
   visibility: hidden !important;
   pointer-events: none !important;
@@ -667,8 +667,8 @@ tui-hint:has(app-user-info-hint[data-hint-loading]),
   transition: none !important;
 }
 
-tui-hint:has(app-user-info-hint[data-hint-ready]):not(.tui-leave),
-.mention-hint-overlay-panel:has(app-user-info-hint[data-hint-ready]) {
+tui-hint:has([data-hint-ready]):not(.tui-leave),
+.mention-hint-overlay-panel:has([data-hint-ready]) {
   animation: userHintFadeIn var(--tui-duration, 200ms)
     var(--tui-curve-expressive-standard, ease-out) !important;
 }

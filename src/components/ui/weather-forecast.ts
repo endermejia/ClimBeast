@@ -24,7 +24,24 @@ import { catchError, filter, map, of, switchMap } from 'rxjs';
 import { LanguageService } from '../../services/language.service';
 import { WeatherService } from '../../services/weather.service';
 
-import { WeatherDay } from '../../models';
+import { WeatherDay, WeatherHour } from '../../models';
+
+import {
+  CLIMBING_CONDITION_SCALE,
+  ClimbingConditionStyle,
+  evaluateDailyClimbingCondition,
+  evaluateHourlyClimbingCondition,
+  getClimbingConditionStyle,
+} from '../../utils';
+
+interface WeatherHourWithCondition extends WeatherHour {
+  condition: ClimbingConditionStyle;
+}
+
+interface WeatherDayWithCondition extends Omit<WeatherDay, 'hourly'> {
+  condition: ClimbingConditionStyle;
+  hourly: WeatherHourWithCondition[];
+}
 
 @Component({
   selector: 'app-weather-forecast',
@@ -48,14 +65,27 @@ import { WeatherDay } from '../../models';
           {{ 'weather.unavailable' | translate }}
         </p>
       </div>
-    } @else if (weather(); as days) {
+    } @else if (daysWithConditions(); as days) {
       <div class="flex flex-col gap-4">
-        <h3
-          class="text-sm font-semibold flex items-center gap-2 opacity-70 uppercase tracking-wider"
-        >
-          <tui-icon icon="@tui.cloud-sun" class="size-4!" />
-          {{ 'weather.title' | translate }}
-        </h3>
+        <div class="flex flex-col gap-2">
+          <h3
+            class="text-sm font-semibold flex items-center gap-2 opacity-70 uppercase tracking-wider m-0 pr-10"
+          >
+            <tui-icon icon="@tui.cloud-sun" class="size-4!" />
+            {{ 'weather.title' | translate }}
+          </h3>
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+            @for (item of conditionScale; track item.level) {
+              <span class="inline-flex items-center gap-1 opacity-85">
+                <span
+                  class="w-2 h-2 rounded-full shrink-0"
+                  [class]="item.dotClass"
+                ></span>
+                <span>{{ item.labelKey | translate }}</span>
+              </span>
+            }
+          </div>
+        </div>
 
         <!-- Days Selection -->
         <tui-scrollbar
@@ -64,21 +94,22 @@ import { WeatherDay } from '../../models';
           (touchmove)="$event.stopPropagation()"
           (touchend)="$event.stopPropagation()"
         >
-          <div class="flex gap-2 px-2 pb-4">
+          <div class="flex gap-2 px-2 pt-1 pb-4">
             @for (day of days; track day.date; let idx = $index) {
               <button
                 type="button"
                 (click)="selectedDayIdx.set(idx)"
-                class="flex flex-col items-center gap-1 p-3 rounded-2xl border transition-all min-w-[70px] hover:bg-(--tui-background-neutral-1-hover) cursor-pointer"
-                [class.bg-(--tui-background-neutral-1)]="
+                class="flex flex-col items-center gap-1 p-3 rounded-2xl border transition-all min-w-[70px] cursor-pointer"
+                [class]="
                   selectedDayIdx() === idx
+                    ? day.condition.selectedCardClass
+                    : day.condition.cardClass
                 "
-                [class.border-(--tui-border-normal-hover)]="
-                  selectedDayIdx() === idx
-                "
-                [class.bg-(--tui-background-base)]="selectedDayIdx() !== idx"
-                [class.border-(--tui-border-normal)]="selectedDayIdx() !== idx"
               >
+                <span
+                  class="w-6 h-1 rounded-full shrink-0"
+                  [class]="day.condition.barClass"
+                ></span>
                 <span class="text-xs opacity-70 capitalize">
                   {{
                     day.date
@@ -111,7 +142,7 @@ import { WeatherDay } from '../../models';
             (touchmove)="$event.stopPropagation()"
             (touchend)="$event.stopPropagation()"
           >
-            <div class="flex gap-3 px-2 pb-4">
+            <div class="flex gap-3 px-2 pt-1 pb-4">
               @for (
                 hour of selectedDay.hourly;
                 track hour.time;
@@ -120,16 +151,16 @@ import { WeatherDay } from '../../models';
                 <div
                   #hourItem
                   class="flex flex-col items-center min-w-[50px] min-h-[120px] p-1 rounded-xl transition-colors border hour-item select-none"
-                  [class.bg-(--tui-background-neutral-1)]="
+                  [class]="
                     i === currentHourIndex()
-                  "
-                  [class.border-(--tui-border-normal-hover)]="
-                    i === currentHourIndex()
-                  "
-                  [class.border-(--tui-border-normal)]="
-                    i !== currentHourIndex()
+                      ? hour.condition.selectedCardClass
+                      : hour.condition.cardClass
                   "
                 >
+                  <span
+                    class="w-5 h-1 rounded-full shrink-0 mb-0.5"
+                    [class]="hour.condition.barClass"
+                  ></span>
                   <span class="text-[10px] opacity-60">
                     {{ hour.time | date: 'HH:mm' }}
                   </span>
@@ -261,7 +292,8 @@ export class WeatherForecastComponent {
   private readonly weatherService = inject(WeatherService);
   protected readonly languageService = inject(LanguageService);
   protected readonly selectedDayIdx = signal(0);
-  protected readonly hoursSkeleton = Array.from({ length: 24 }, (_, i) => i);
+  protected readonly hoursSkeleton = Array.from({ length: 13 }, (_, i) => i);
+  protected readonly conditionScale = CLIMBING_CONDITION_SCALE;
 
   protected readonly hourlyScroll: Signal<ElementRef<HTMLElement> | undefined> =
     viewChild('hourlyScroll', { read: ElementRef });
@@ -293,14 +325,38 @@ export class WeatherForecastComponent {
   /** Days of the forecast, or null while nothing has loaded yet. */
   readonly weather = computed(() => this.forecastResult()?.days ?? null);
 
+  /** Forecast days enriched with fanatic climbing condition ratings & styles. */
+  protected readonly daysWithConditions = computed<
+    WeatherDayWithCondition[] | null
+  >(() => {
+    const days = this.weather();
+    if (!days) return null;
+
+    return days.map((day) => ({
+      ...day,
+      condition: getClimbingConditionStyle(evaluateDailyClimbingCondition(day)),
+      hourly: (day.hourly ?? [])
+        .filter((hour) => {
+          const h = hour.time.getHours();
+          return h >= 8 && h <= 20;
+        })
+        .map((hour) => ({
+          ...hour,
+          condition: getClimbingConditionStyle(
+            evaluateHourlyClimbingCondition(hour),
+          ),
+        })),
+    }));
+  });
+
   /** True when the last forecast request failed (e.g. offline). */
   protected readonly loadFailed = computed(
     () => this.forecastResult()?.ok === false,
   );
 
-  /** Index of the current hour within the selected day's hourly forecast, or -1 if not today. */
+  /** Index of the current hour within the selected day's hourly forecast, or -1 if not today/out of range. */
   protected readonly currentHourIndex = computed<number>(() => {
-    const days = this.weather();
+    const days = this.daysWithConditions();
     const dayIdx = this.selectedDayIdx();
     const currentDay = days?.[dayIdx];
     if (!currentDay || !currentDay.hourly) return -1;

@@ -1,4 +1,12 @@
-import { Component, computed, inject, input, resource } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  resource,
+  signal,
+} from '@angular/core';
 
 import { IndoorService } from '../../services/indoor.service';
 import { SupabaseService } from '../../services/supabase.service';
@@ -14,12 +22,19 @@ import {
 
 import { safeResourceValue } from '../../utils';
 
+import { IS_BROWSER } from '../../app/is-browser';
+
 @Component({
   selector: 'app-route-info-hint',
   imports: [ChartAscentsByGradeComponent, ChartAscentsByStyleComponent],
+  host: {
+    class: 'block w-80 max-w-full',
+    '[attr.data-hint-loading]': 'isReady() ? null : ""',
+    '[attr.data-hint-ready]': 'isReady() ? "" : null',
+  },
   template: `
     <div
-      class="w-80 max-w-full p-2 text-(--tui-text-primary) overflow-hidden min-w-0 flex flex-col gap-3"
+      class="w-full p-2 text-(--tui-text-primary) overflow-hidden min-w-0 flex flex-col gap-3"
     >
       <app-chart-ascents-by-grade
         [ascents]="ascents()"
@@ -40,6 +55,7 @@ export class RouteInfoHintComponent {
 
   private readonly supabase = inject(SupabaseService);
   private readonly indoor = inject(IndoorService);
+  private readonly isBrowser = inject(IS_BROWSER);
 
   readonly gradeLabel = computed(() => {
     const g = this.grade();
@@ -84,4 +100,36 @@ export class RouteInfoHintComponent {
     // `value()` throws when the query failed (offline) → degrade to [].
     () => safeResourceValue(this.ascentsResource) ?? [],
   );
+
+  protected readonly isReady = signal(false);
+
+  constructor() {
+    effect((onCleanup) => {
+      if (this.ascentsResource.isLoading()) {
+        this.isReady.set(false);
+        return;
+      }
+
+      if (!this.isBrowser || typeof requestAnimationFrame === 'undefined') {
+        this.isReady.set(true);
+        return;
+      }
+
+      let frame1: number | null = null;
+      let frame2: number | null = null;
+
+      frame1 = requestAnimationFrame(() => {
+        frame1 = null;
+        frame2 = requestAnimationFrame(() => {
+          frame2 = null;
+          this.isReady.set(true);
+        });
+      });
+
+      onCleanup(() => {
+        if (frame1 !== null) cancelAnimationFrame(frame1);
+        if (frame2 !== null) cancelAnimationFrame(frame2);
+      });
+    });
+  }
 }

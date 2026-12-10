@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 
-import { TuiButton, TuiDialogService } from '@taiga-ui/core';
+import { TuiButton, TuiDialogService, TuiIcon } from '@taiga-ui/core';
 
 import { TranslatePipe } from '@ngx-translate/core';
 import { catchError, filter, firstValueFrom, of, switchMap } from 'rxjs';
@@ -18,20 +18,36 @@ import { WeatherService } from '../../services/weather.service';
 
 import { WeatherForecastComponent } from '../../components/ui/weather-forecast';
 
+import {
+  evaluateDailyClimbingCondition,
+  getClimbingConditionStyle,
+} from '../../utils';
+
 @Component({
   selector: 'app-meteo-button',
-  imports: [DecimalPipe, TuiButton, TranslatePipe, WeatherForecastComponent],
+  imports: [
+    DecimalPipe,
+    TranslatePipe,
+    TuiButton,
+    TuiIcon,
+    WeatherForecastComponent,
+  ],
   template: `
     @if (todayWeather(); as today) {
+      @let condition = todayCondition();
       <button
         appearance="flat-grayscale"
         size="m"
         tuiButton
         type="button"
-        [iconStart]="today.icon"
         (click.zoneless)="openDialog()"
         [attr.aria-label]="'weather.title' | translate"
       >
+        <tui-icon
+          [icon]="today.icon"
+          class="size-5! shrink-0"
+          [class]="condition?.textClass ?? ''"
+        />
         {{ today.minTemp | number: '1.0-0' }}° /
         {{ today.maxTemp | number: '1.0-0' }}°
       </button>
@@ -70,6 +86,12 @@ export class MeteoButtonComponent {
   protected readonly todayWeather = computed(() => {
     const days = this.weatherForecast();
     return days?.[0];
+  });
+
+  protected readonly todayCondition = computed(() => {
+    const today = this.todayWeather();
+    if (!today) return null;
+    return getClimbingConditionStyle(evaluateDailyClimbingCondition(today));
   });
 
   protected openDialog(): void {

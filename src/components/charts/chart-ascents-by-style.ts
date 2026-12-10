@@ -2,7 +2,7 @@ import { LowerCasePipe, PercentPipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 
 import { TuiHint } from '@taiga-ui/core';
-import { TuiProgress, TuiSkeleton } from '@taiga-ui/kit';
+import { TuiSkeleton } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -15,14 +15,7 @@ export type AscentStyleRecord =
 
 @Component({
   selector: 'app-chart-ascents-by-style',
-  imports: [
-    LowerCasePipe,
-    PercentPipe,
-    TranslatePipe,
-    TuiHint,
-    TuiProgress,
-    TuiSkeleton,
-  ],
+  imports: [LowerCasePipe, PercentPipe, TranslatePipe, TuiHint, TuiSkeleton],
   host: { class: 'block w-full min-w-0' },
   template: `
     @if (loading()) {
@@ -30,17 +23,7 @@ export type AscentStyleRecord =
         class="w-full max-w-sm mx-auto select-none flex flex-col gap-2 min-w-0"
         aria-busy="true"
       >
-        <div class="relative w-full overflow-hidden rounded-full">
-          <label tuiProgressLabel class="w-full block">
-            <progress
-              [max]="1"
-              size="s"
-              tuiProgressBar
-              [tuiSkeleton]="true"
-              [value]="0"
-            ></progress>
-          </label>
-        </div>
+        <div [tuiSkeleton]="true" class="w-full h-2 rounded-full"></div>
 
         <div class="flex items-center justify-between text-xs px-1">
           <div class="flex items-center gap-1.5">
@@ -76,89 +59,64 @@ export type AscentStyleRecord =
       <div
         class="w-full max-w-sm mx-auto select-none flex flex-col gap-2 min-w-0"
       >
-        <!-- Stacked Taiga UI Progress Bar with interactive hover zones -->
-        <div class="relative w-full overflow-hidden rounded-full">
-          <label tuiProgressLabel class="w-full block">
-            <progress
-              [max]="effectiveTotal()"
-              size="s"
-              tuiProgressBar
-              [style.color]="'var(--tui-status-positive)'"
-              [value]="effectiveTotal()"
-            ></progress>
-            <progress
-              [max]="effectiveTotal()"
-              size="s"
-              tuiProgressBar
-              [style.color]="'var(--tui-status-warning)'"
-              [value]="rpPlusFlash()"
-            ></progress>
-            <progress
-              [max]="effectiveTotal()"
-              size="s"
-              tuiProgressBar
-              [style.color]="'var(--tui-status-negative)'"
-              [value]="effectiveRp()"
-            ></progress>
-          </label>
-
-          <!-- Hover Overlay across bar segments -->
-          <div class="absolute inset-0 flex">
-            @if (effectiveRp() > 0) {
-              <div
-                class="h-full cursor-pointer transition-opacity hover:opacity-80"
-                [style.width.%]="rpRatio() * 100"
-                [tuiHint]="
-                  ('ascentTypes.rp' | translate) +
-                  ': ' +
-                  effectiveRp() +
-                  ' ' +
-                  ((effectiveRp() === 1 ? 'ascent' : 'ascents')
-                    | translate
-                    | lowercase) +
-                  ' (' +
-                  (rpRatio() | percent: '1.0-0') +
-                  ')'
-                "
-              ></div>
-            }
-            @if (effectiveFlash() > 0) {
-              <div
-                class="h-full cursor-pointer transition-opacity hover:opacity-80"
-                [style.width.%]="flashRatio() * 100"
-                [tuiHint]="
-                  ('ascentTypes.f' | translate) +
-                  ': ' +
-                  effectiveFlash() +
-                  ' ' +
-                  ((effectiveFlash() === 1 ? 'ascent' : 'ascents')
-                    | translate
-                    | lowercase) +
-                  ' (' +
-                  (flashRatio() | percent: '1.0-0') +
-                  ')'
-                "
-              ></div>
-            }
-            @if (effectiveOs() > 0) {
-              <div
-                class="h-full cursor-pointer transition-opacity hover:opacity-80"
-                [style.width.%]="osRatio() * 100"
-                [tuiHint]="
-                  ('ascentTypes.os' | translate) +
-                  ': ' +
-                  effectiveOs() +
-                  ' ' +
-                  ((effectiveOs() === 1 ? 'ascent' : 'ascents')
-                    | translate
-                    | lowercase) +
-                  ' (' +
-                  (osRatio() | percent: '1.0-0') +
-                  ')'
-                "
-              ></div>
-            }
-          </div>
+        <!-- Proportional Style Distribution Bar -->
+        <div
+          class="w-full h-2 rounded-full overflow-hidden flex bg-(--tui-background-neutral-2)"
+        >
+          @if (effectiveRp() > 0) {
+            <div
+              class="h-full bg-(--tui-status-negative) cursor-pointer transition-opacity hover:opacity-80"
+              [style.width.%]="rpRatio() * 100"
+              [tuiHint]="
+                ('ascentTypes.rp' | translate) +
+                ': ' +
+                effectiveRp() +
+                ' ' +
+                ((effectiveRp() === 1 ? 'ascent' : 'ascents')
+                  | translate
+                  | lowercase) +
+                ' (' +
+                (rpRatio() | percent: '1.0-0') +
+                ')'
+              "
+            ></div>
+          }
+          @if (effectiveFlash() > 0) {
+            <div
+              class="h-full bg-(--tui-status-warning) cursor-pointer transition-opacity hover:opacity-80"
+              [style.width.%]="flashRatio() * 100"
+              [tuiHint]="
+                ('ascentTypes.f' | translate) +
+                ': ' +
+                effectiveFlash() +
+                ' ' +
+                ((effectiveFlash() === 1 ? 'ascent' : 'ascents')
+                  | translate
+                  | lowercase) +
+                ' (' +
+                (flashRatio() | percent: '1.0-0') +
+                ')'
+              "
+            ></div>
+          }
+          @if (effectiveOs() > 0) {
+            <div
+              class="h-full bg-(--tui-status-positive) cursor-pointer transition-opacity hover:opacity-80"
+              [style.width.%]="osRatio() * 100"
+              [tuiHint]="
+                ('ascentTypes.os' | translate) +
+                ': ' +
+                effectiveOs() +
+                ' ' +
+                ((effectiveOs() === 1 ? 'ascent' : 'ascents')
+                  | translate
+                  | lowercase) +
+                ' (' +
+                (osRatio() | percent: '1.0-0') +
+                ')'
+              "
+            ></div>
+          }
         </div>
 
         <!-- Clean Legend: Colored dots + percentages (no label text, hover shows detail) -->
@@ -306,8 +264,4 @@ export class ChartAscentsByStyleComponent {
     const tot = this.effectiveTotal();
     return tot > 0 ? this.effectiveOs() / tot : 0;
   });
-
-  protected readonly rpPlusFlash = computed(
-    () => this.effectiveRp() + this.effectiveFlash(),
-  );
 }

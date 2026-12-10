@@ -71,6 +71,8 @@ import { ButtonAscentTypeComponent } from '../ascent/button-ascent-type';
 import { GradeComponent } from '../ui/avatar-grade';
 import { EmptyStateComponent } from '../ui/empty-state';
 import { InfiniteScrollTriggerComponent } from '../ui/infinite-scroll-trigger';
+import { RouteFriendsAscentsHintComponent } from '../ui/route-friends-ascents-hint';
+import { RouteInfoHintComponent } from '../ui/route-info-hint';
 import { TopoChipComponent } from '../ui/topo-chip';
 import { RouteAscentActionMenuComponent } from './route-ascent-action-menu';
 import {
@@ -97,6 +99,8 @@ import {
     InfiniteScrollTriggerComponent,
     NgTemplateOutlet,
     RouteAscentActionMenuComponent,
+    RouteFriendsAscentsHintComponent,
+    RouteInfoHintComponent,
     RouterLink,
     SlicePipe,
     TopoChipComponent,
@@ -373,6 +377,19 @@ import {
                                       tuiLink
                                       [routerLink]="
                                         isEditing() ? null : item.link
+                                      "
+                                      [tuiHint]="
+                                        isEditing()
+                                          ? null
+                                          : routeInfoHintTemplate
+                                      "
+                                      [tuiHintContext]="{
+                                        routeId: item.id,
+                                        isIndoor: item.isIndoor,
+                                        grade: item.gradeValue,
+                                      }"
+                                      (contextmenu.zoneless)="
+                                        !isEditing() && $event.preventDefault()
                                       "
                                       [style.color]="
                                         item.liked
@@ -761,7 +778,24 @@ import {
                               size="m"
                               class="justify-center min-w-0 w-full"
                             >
-                              <span [appAscentCount]="item.ascents"></span>
+                              <span
+                                class="inline-block px-1"
+                                [appAscentCount]="item.ascents"
+                                [tuiHint]="
+                                  !isEditing() && item.ascents > 0
+                                    ? routeFriendsAscentsHintTemplate
+                                    : null
+                                "
+                                [tuiHintContext]="{
+                                  routeId: item.id,
+                                  isIndoor: item.isIndoor,
+                                }"
+                                (contextmenu.zoneless)="
+                                  !isEditing() &&
+                                    item.ascents > 0 &&
+                                    $event.preventDefault()
+                                "
+                              ></span>
                             </div>
                           }
                           @case ('topo') {
@@ -998,6 +1032,30 @@ import {
         <app-empty-state icon="@tui.list" />
       }
     }
+
+    <ng-template
+      #routeInfoHintTemplate
+      let-routeId="routeId"
+      let-isIndoor="isIndoor"
+      let-grade="grade"
+    >
+      <app-route-info-hint
+        [routeId]="routeId"
+        [isIndoor]="isIndoor"
+        [grade]="grade"
+      />
+    </ng-template>
+
+    <ng-template
+      #routeFriendsAscentsHintTemplate
+      let-routeId="routeId"
+      let-isIndoor="isIndoor"
+    >
+      <app-route-friends-ascents-hint
+        [routeId]="routeId"
+        [isIndoor]="isIndoor"
+      />
+    </ng-template>
   `,
   host: { class: 'flex flex-col min-h-0 min-w-0' },
   styles: `

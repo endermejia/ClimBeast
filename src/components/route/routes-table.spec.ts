@@ -1,9 +1,15 @@
 import { Component, PLATFORM_ID, TemplateRef, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { TuiSortDirection } from '@taiga-ui/addon-table';
-import { provideTaiga, TuiRoot, TuiScrollbar } from '@taiga-ui/core';
+import {
+  provideTaiga,
+  TuiHintDirective,
+  TuiRoot,
+  TuiScrollbar,
+} from '@taiga-ui/core';
 
 import { TranslateModule } from '@ngx-translate/core';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
@@ -1613,5 +1619,45 @@ describe('RoutesTableComponent focused edit mode', () => {
       (a) => a.textContent?.trim() === 'Sharma Climbing',
     );
     expect(mobileCenter?.getAttribute('href')).toBe('/indoor/sharma-climbing');
+  });
+
+  it('attaches route-info-hint on route name only outside edit mode and friends-ascents-hint on ascents > 0 outside edit mode', () => {
+    const rowWithAscents: RoutesTableRow = {
+      ...createMockRow(1, 20, true),
+      ascents: 5,
+    };
+    const rowWithoutAscents: RoutesTableRow = {
+      ...createMockRow(2, 15, true),
+      ascents: 0,
+    };
+
+    const fixture = TestBed.createComponent(RoutesTableComponent);
+    fixture.componentRef.setInput('data', [rowWithAscents, rowWithoutAscents]);
+    fixture.componentRef.setInput('columns', ['route', 'ascents']);
+    fixture.componentRef.setInput('direction', TuiSortDirection.Desc);
+    fixture.detectChanges();
+
+    const getRouteNameHints = () =>
+      fixture.debugElement
+        .queryAll(By.css('td[data-col="route"] a[tuiLink]'))
+        .map((de) => de.injector.get(TuiHintDirective).content());
+
+    const getAscentsHints = () =>
+      fixture.debugElement
+        .queryAll(By.css('td[data-col="ascents"] span'))
+        .map((de) => de.injector.get(TuiHintDirective).content());
+
+    // Outside edit mode: both route names have route-info-hint template
+    expect(getRouteNameHints().every((c) => c !== null)).toBe(true);
+    // Row 1 (ascents = 5) has friends-ascents-hint, row 2 (ascents = 0) has null
+    expect(getAscentsHints()[0]).not.toBeNull();
+    expect(getAscentsHints()[1]).toBeNull();
+
+    // In edit mode: neither route name nor ascents count has a hint
+    fixture.componentInstance.isEditing.set(true);
+    fixture.detectChanges();
+
+    expect(getRouteNameHints().every((c) => c === null)).toBe(true);
+    expect(getAscentsHints().every((c) => c === null)).toBe(true);
   });
 });
