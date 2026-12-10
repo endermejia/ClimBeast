@@ -34,7 +34,11 @@ import {
   RoutesTableRow,
 } from '../../models';
 
-import { handleErrorToast, mapRouteToTableRow } from '../../utils';
+import {
+  handleErrorToast,
+  mapRouteToTableRow,
+  reactToObservable,
+} from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
 import { RouteEquippersInputComponent } from './route-equippers-input';
@@ -148,6 +152,22 @@ export class OutdoorRoutesTableComponent {
       this.data();
       this.equippersQueue.reconcileWithData();
     });
+
+    if (this.ascentsService.ascentCreated) {
+      reactToObservable(this.ascentsService.ascentCreated, () => {
+        this.routeUpdated.emit();
+      });
+    }
+    if (this.ascentsService.ascentUpdated) {
+      reactToObservable(this.ascentsService.ascentUpdated, () => {
+        this.routeUpdated.emit();
+      });
+    }
+    if (this.ascentsService.ascentDeleted) {
+      reactToObservable(this.ascentsService.ascentDeleted, () => {
+        this.routeUpdated.emit();
+      });
+    }
   }
 
   protected readonly mappedData = computed(() => {
@@ -397,9 +417,12 @@ export class OutdoorRoutesTableComponent {
     this.ascentsService.viewAscent(ascent.id);
   }
 
-  protected onToggleProject(item: RoutesTableRow): void {
+  protected async onToggleProject(item: RoutesTableRow): Promise<void> {
     const r = item._ref as RouteItem;
-    this.routesService.toggleRouteProject(r.id, r);
+    const result = await this.routesService.toggleRouteProject(r.id, r);
+    if (result !== null) {
+      this.routeUpdated.emit();
+    }
   }
 
   protected openEditRoute(

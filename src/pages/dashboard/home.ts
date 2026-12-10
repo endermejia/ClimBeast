@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   Component,
   DestroyRef,
   ElementRef,
@@ -10,7 +11,7 @@ import {
   effect,
   untracked,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { NavigationEnd, NavigationStart, Router } from '@angular/router';
 
 import { TuiDay } from '@taiga-ui/cdk';
 import {
@@ -34,6 +35,7 @@ import { DesnivelService } from '../../services/desnivel.service';
 import { FavoritesDataService } from '../../services/favorites-data.service';
 import { FilterStateService } from '../../services/filter-state.service';
 import { FollowsService } from '../../services/follows.service';
+import { HomeFeedStateService } from '../../services/home-feed-state.service';
 import { LayoutService } from '../../services/layout.service';
 import { LocalStorage } from '../../services/local-storage';
 import { MessagingService } from '../../services/messaging.service';
@@ -131,91 +133,114 @@ import { IS_BROWSER } from '../../app/is-browser';
   template: `
     <div class="flex w-full max-w-[1600px] mx-auto h-full overflow-hidden">
       <!-- Main Content Area (Header + Ascents Feed) -->
-      <tui-scrollbar class="flex-1 min-w-0 h-full">
-        <div class="flex flex-col pb-32 px-4 sm:px-6 lg:px-8">
-          <!-- Unified Header: Filter + Crags -->
+      <div class="relative flex-1 min-w-0 h-full">
+        @if (homeFeedState.hasNewPosts()) {
           <div
-            class="flex flex-col -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8"
+            class="absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-none w-full flex justify-center z-20 px-4"
           >
-            <!-- Filter Bar -->
-            <app-home-filter-bar
-              [followsLoaded]="followsLoaded()"
-              [showFilterDropdown]="
-                followedIds().size > 0 ||
-                favoritesData.likedAreaIds().length > 0 ||
-                favoritesData.likedCragIds().length > 0 ||
-                favoritesData.likedRouteIds().length > 0
-              "
-              [feedFilterDropdown]="feedFilterDropdown"
-              [feedFilter]="feedFilter()"
-              [filterLabels]="filterLabels"
-              [filterCount]="filterOptions().length"
-              [(dropdownOpen)]="dropdownOpen"
-              [hasActiveFilters]="hasActiveFilters()"
-              [isAdmin]="authState.isAdmin()"
-              [cartTotalItems]="cart.totalItems()"
-              [unreadNotificationsCount]="notificationsService.unreadCount()"
-              (openFilters)="openFilters()"
-              (openNotifications)="openNotifications()"
-            />
-
-            <!-- Crags Row (when not in news mode) -->
-            @if (feedFilter() !== HomeFeedFilters.NEWS) {
-              <app-home-recent-places
-                [followsLoaded]="followsLoaded()"
-                [isLoading]="
-                  activeCragsResource.showSkeleton() ||
-                  activeIndoorCentersResource.showSkeleton() ||
-                  activeAreasResource.showSkeleton()
-                "
-                [items]="activeItems()"
-              />
-            }
+            <button
+              type="button"
+              tuiButton
+              size="s"
+              appearance="floating"
+              iconStart="@tui.arrow-up"
+              class="pointer-events-auto"
+              (click.zoneless)="refreshFromTop()"
+            >
+              {{ 'feed.newPosts' | translate }}
+            </button>
           </div>
+        }
+        <tui-scrollbar
+          #feedScrollbar
+          class="w-full h-full"
+          (scroll.zoneless)="onFeedScroll($event)"
+        >
+          <div class="flex flex-col pb-32 px-4 sm:px-6 lg:px-8">
+            <!-- Unified Header: Filter + Crags -->
+            <div
+              class="flex flex-col -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8"
+            >
+              <!-- Filter Bar -->
+              <app-home-filter-bar
+                [followsLoaded]="followsLoaded()"
+                [showFilterDropdown]="
+                  followedIds().size > 0 ||
+                  favoritesData.likedAreaIds().length > 0 ||
+                  favoritesData.likedCragIds().length > 0 ||
+                  favoritesData.likedRouteIds().length > 0
+                "
+                [feedFilterDropdown]="feedFilterDropdown"
+                [feedFilter]="feedFilter()"
+                [filterLabels]="filterLabels"
+                [filterCount]="filterOptions().length"
+                [(dropdownOpen)]="dropdownOpen"
+                [hasActiveFilters]="hasActiveFilters()"
+                [isAdmin]="authState.isAdmin()"
+                [cartTotalItems]="cart.totalItems()"
+                [unreadNotificationsCount]="notificationsService.unreadCount()"
+                (openFilters)="openFilters()"
+                (openNotifications)="openNotifications()"
+              />
 
-          <!-- Main Content (Feed or News) -->
-          <main class="flex flex-col gap-4 min-w-0 mt-4">
-            @if (feedFilter() === HomeFeedFilters.NEWS) {
-              <app-home-news-grid
-                [newsLoading]="newsLoading()"
-                [newsItems]="newsItems()"
-                [newsHasMore]="newsHasMore()"
-                [newsLoadingMore]="newsLoadingMore()"
-                (loadMoreNews)="loadMoreNews()"
-              />
-            } @else {
-              @if (feedAnchorDate(); as anchorDate) {
-                <div class="flex items-center gap-2 mt-2">
-                  <button
-                    type="button"
-                    size="s"
-                    tuiButton
-                    appearance="secondary"
-                    iconStart="@tui.calendar"
-                    iconEnd="@tui.x"
-                    (click)="clearDateAnchor()"
-                  >
-                    {{ anchorDate | ascentDate }}
-                  </button>
-                </div>
+              <!-- Crags Row (when not in news mode) -->
+              @if (feedFilter() !== HomeFeedFilters.NEWS) {
+                <app-home-recent-places
+                  [followsLoaded]="followsLoaded()"
+                  [isLoading]="
+                    activeCragsResource.showSkeleton() ||
+                    activeIndoorCentersResource.showSkeleton() ||
+                    activeAreasResource.showSkeleton()
+                  "
+                  [items]="activeItems()"
+                />
               }
-              <!-- Ascents Feed -->
-              <app-ascents-feed
-                [ascents]="ascents()"
-                [isLoading]="isLoading()"
-                [hasMore]="hasMore()"
-                [columns]="2"
-                [groupByDate]="true"
-                [groupByUser]="true"
-                [enableDateNavigation]="true"
-                [minDate]="oldestAscentDate()"
-                (dateSelected)="onDateSelected($event)"
-                (loadMore)="loadMore()"
-              />
-            }
-          </main>
-        </div>
-      </tui-scrollbar>
+            </div>
+
+            <!-- Main Content (Feed or News) -->
+            <main class="flex flex-col gap-4 min-w-0 mt-4">
+              @if (feedFilter() === HomeFeedFilters.NEWS) {
+                <app-home-news-grid
+                  [newsLoading]="newsLoading()"
+                  [newsItems]="newsItems()"
+                  [newsHasMore]="newsHasMore()"
+                  [newsLoadingMore]="newsLoadingMore()"
+                  (loadMoreNews)="loadMoreNews()"
+                />
+              } @else {
+                @if (feedAnchorDate(); as anchorDate) {
+                  <div class="flex items-center gap-2 mt-2">
+                    <button
+                      type="button"
+                      size="s"
+                      tuiButton
+                      appearance="secondary"
+                      iconStart="@tui.calendar"
+                      iconEnd="@tui.x"
+                      (click)="clearDateAnchor()"
+                    >
+                      {{ anchorDate | ascentDate }}
+                    </button>
+                  </div>
+                }
+                <!-- Ascents Feed -->
+                <app-ascents-feed
+                  [ascents]="ascents()"
+                  [isLoading]="isLoading()"
+                  [hasMore]="hasMore()"
+                  [columns]="2"
+                  [groupByDate]="true"
+                  [groupByUser]="true"
+                  [enableDateNavigation]="true"
+                  [minDate]="oldestAscentDate()"
+                  (dateSelected)="onDateSelected($event)"
+                  (loadMore)="loadMore()"
+                />
+              }
+            </main>
+          </div>
+        </tui-scrollbar>
+      </div>
 
       <!-- Right Sidebar (News) - Completely OUTSIDE the main scrollbar -->
       @if (feedFilter() !== HomeFeedFilters.NEWS) {
@@ -250,6 +275,7 @@ export class HomeComponent {
   protected readonly cart = inject(CartService);
   protected readonly favoritesData = inject(FavoritesDataService);
   protected readonly filterState = inject(FilterStateService);
+  protected readonly homeFeedState = inject(HomeFeedStateService);
   protected readonly layoutService = inject(LayoutService);
   protected readonly notificationsService = inject(AppNotificationsService);
   protected readonly messagingService = inject(MessagingService);
@@ -271,7 +297,10 @@ export class HomeComponent {
 
   private readonly STORAGE_KEY = STORAGE_KEYS.homeFeedFilter;
 
-  protected readonly scrollbar = viewChild(TuiScrollbar, { read: ElementRef });
+  protected readonly scrollbar = viewChild<
+    ElementRef<HTMLElement>,
+    ElementRef<HTMLElement>
+  >('feedScrollbar', { read: ElementRef });
 
   readonly roomId = input<string | undefined>();
   readonly ascent = input<string | undefined>();
@@ -455,52 +484,15 @@ export class HomeComponent {
     return gradeActive || categoriesActive || indoorAscents;
   });
 
+  private lastScrollTop = 0;
+  private isActiveOnHome = true;
+  private pendingRefreshOnAttach = false;
+  private restoredFromSnapshot = false;
+  private pendingRestoreScrollTop: number | null = null;
+  private readonly destroyRef = inject(DestroyRef);
+
   constructor() {
     if (this.isBrowser) {
-      // Stale-while-revalidate: paint immediately from cached data on revisit.
-      const filter = this.feedFilter();
-      const showIndoor = this.filterState.feedShowIndoorAscents();
-      const isMobile = this.layoutService.isMobile();
-      const showNews =
-        isMobile &&
-        (filter === HomeFeedFilters.ALL ||
-          (filter === HomeFeedFilters.FOLLOWING &&
-            this.followsService.followNews()));
-      const seedOutdoor = this.cache.get<FeedItem[] | undefined>(
-        CACHE_KEYS.homeFeed(filter, 0),
-        undefined,
-      );
-      const seedIndoor = showIndoor
-        ? this.cache.get<FeedItem[] | undefined>(
-            CACHE_KEYS.homeFeedIndoor(filter, 0),
-            undefined,
-          )
-        : undefined;
-      const seedNewsFeed = showNews
-        ? this.cache.get<NewsItem[] | undefined>(
-            CACHE_KEYS.homeFeedNews(1),
-            undefined,
-          )
-        : undefined;
-
-      const combinedSeed = [
-        ...(seedOutdoor ?? []),
-        ...(seedIndoor ?? []),
-        ...(seedNewsFeed ?? []),
-      ];
-
-      if (combinedSeed.length > 0) {
-        const seeded = deduplicateFeedItems(combinedSeed).sort((a, b) => {
-          const dateA = a.date ? new Date(a.date).getTime() : 0;
-          const dateB = b.date ? new Date(b.date).getTime() : 0;
-          return dateB - dateA;
-        });
-        this.ascents.set(seeded);
-        this.isLoading.set(false);
-        this.feedSeeded = true;
-        this.prefetchAscentPhotos(seeded);
-      }
-
       const seedFollowedIds = this.cache.get<string[] | undefined>(
         CACHE_KEYS.followedIds,
         undefined,
@@ -510,15 +502,144 @@ export class HomeComponent {
         this.followsLoaded.set(true);
       }
 
-      const seedNews = this.cache.get<NewsItem[] | undefined>(
-        CACHE_KEYS.homeNews,
-        undefined,
-      );
-      if (seedNews && seedNews.length > 0) {
-        this.newsItems.set(seedNews);
-        this.newsLoading.set(false);
-        this.newsSeeded = true;
+      // First try to restore full in-memory snapshot from previous visit to /home
+      // so we don't re-fetch or lose scroll position.
+      const saved = this.homeFeedState.snapshot();
+      const expectedKey = saved
+        ? this.computeFilterKey(saved.feedAnchorDate)
+        : null;
+      if (
+        saved &&
+        saved.ascents.length > 0 &&
+        saved.filterKey === expectedKey
+      ) {
+        this.ascents.set(saved.ascents);
+        this.isLoading.set(false);
+        this.hasMore.set(saved.hasMore);
+        this.outdoorPage = saved.outdoorPage;
+        this.indoorPage = saved.indoorPage;
+        this.newsFeedPage = saved.newsFeedPage;
+        this.outdoorHasMore = saved.outdoorHasMore;
+        this.indoorHasMore = saved.indoorHasMore;
+        this.newsFeedHasMore = saved.newsFeedHasMore;
+        this.feedAnchorDate.set(saved.feedAnchorDate);
+        if (saved.newsItems.length > 0) {
+          this.newsItems.set(saved.newsItems);
+          this.newsPage = saved.newsPage;
+          this.newsHasMore.set(saved.newsHasMore);
+          this.newsLoading.set(false);
+          this.newsSeeded = true;
+        }
+        this.restoredFromSnapshot = true;
+        this.lastScrollTop = saved.scrollTop;
+        this.pendingRestoreScrollTop = saved.scrollTop;
+        // Prevent ScrollService's generic rAF loop from fighting our exact restore.
+        this.scrollService.clearScroll('/home');
+        this.prefetchAscentPhotos(saved.ascents);
+      } else {
+        // Stale-while-revalidate: paint immediately from cached data on first visit.
+        const filter = this.feedFilter();
+        const showIndoor = this.filterState.feedShowIndoorAscents();
+        const isMobile = this.layoutService.isMobile();
+        const showNews =
+          isMobile &&
+          (filter === HomeFeedFilters.ALL ||
+            (filter === HomeFeedFilters.FOLLOWING &&
+              this.followsService.followNews()));
+        const seedOutdoor = this.cache.get<FeedItem[] | undefined>(
+          CACHE_KEYS.homeFeed(filter, 0),
+          undefined,
+        );
+        const seedIndoor = showIndoor
+          ? this.cache.get<FeedItem[] | undefined>(
+              CACHE_KEYS.homeFeedIndoor(filter, 0),
+              undefined,
+            )
+          : undefined;
+        const seedNewsFeed = showNews
+          ? this.cache.get<NewsItem[] | undefined>(
+              CACHE_KEYS.homeFeedNews(1),
+              undefined,
+            )
+          : undefined;
+
+        const combinedSeed = [
+          ...(seedOutdoor ?? []),
+          ...(seedIndoor ?? []),
+          ...(seedNewsFeed ?? []),
+        ];
+
+        if (combinedSeed.length > 0) {
+          const seeded = deduplicateFeedItems(combinedSeed).sort((a, b) => {
+            const dateA = a.date ? new Date(a.date).getTime() : 0;
+            const dateB = b.date ? new Date(b.date).getTime() : 0;
+            return dateB - dateA;
+          });
+          this.ascents.set(seeded);
+          this.isLoading.set(false);
+          this.feedSeeded = true;
+          this.prefetchAscentPhotos(seeded);
+        }
+
+        const seedNews = this.cache.get<NewsItem[] | undefined>(
+          CACHE_KEYS.homeNews,
+          undefined,
+        );
+        if (seedNews && seedNews.length > 0) {
+          this.newsItems.set(seedNews);
+          this.newsLoading.set(false);
+          this.newsSeeded = true;
+        }
       }
+
+      afterNextRender(() => {
+        this.restoreSnapshotScroll();
+      });
+
+      // Background check for new posts (polling + tab visibility)
+      const pollId = window.setInterval(() => {
+        if (this.isActiveOnHome && document.visibilityState === 'visible') {
+          void this.checkForNewPosts();
+        }
+      }, 60_000);
+
+      const onVisibilityChange = () => {
+        if (this.isActiveOnHome && document.visibilityState === 'visible') {
+          void this.checkForNewPosts();
+        }
+      };
+      document.addEventListener('visibilitychange', onVisibilityChange);
+
+      reactToObservable(this.router.events, (event) => {
+        if (event instanceof NavigationStart && this.isActiveOnHome) {
+          const el = this.scrollbar()?.nativeElement;
+          if (el) {
+            this.lastScrollTop = el.scrollTop;
+          }
+        } else if (event instanceof NavigationEnd) {
+          const path = event.urlAfterRedirects.split('?')[0].split('#')[0];
+          const nowHome = path === '/home';
+          if (nowHome && !this.isActiveOnHome) {
+            this.isActiveOnHome = true;
+            this.scrollService.clearScroll('/home');
+            if (this.pendingRefreshOnAttach) {
+              this.pendingRefreshOnAttach = false;
+              this.refreshFromTop();
+            } else {
+              this.restoreReattachedScroll();
+              void this.checkForNewPosts();
+            }
+          } else if (!nowHome && this.isActiveOnHome) {
+            this.isActiveOnHome = false;
+          }
+        }
+      });
+
+      this.destroyRef.onDestroy(() => {
+        window.clearInterval(pollId);
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+        this.saveCurrentSnapshot();
+      });
     }
 
     effect(() => {
@@ -527,11 +648,13 @@ export class HomeComponent {
         void this.loadFollowedIds();
       }
     });
-    void this.loadNews();
+    if (!this.restoredFromSnapshot || this.newsItems().length === 0) {
+      void this.loadNews();
+    }
     if (this.isBrowser) {
       void this.loadOldestAscentDate();
     }
-    inject(DestroyRef).onDestroy(() => this.loadMore$.complete());
+    this.destroyRef.onDestroy(() => this.loadMore$.complete());
 
     effect(() => {
       const id = this.roomId();
@@ -548,7 +671,9 @@ export class HomeComponent {
     });
 
     reactToObservable(this.scrollService.scrollToTop$, () => {
-      this.scrollToTop();
+      if (this.isActiveOnHome) {
+        this.refreshFromTop();
+      }
     });
 
     reactToObservable(this.ascentsService.ascentDeleted, (id) => {
@@ -581,7 +706,11 @@ export class HomeComponent {
     );
 
     reactToObservable(this.ascentsService.ascentCreated, () => {
-      this.resetFeed();
+      if (this.isActiveOnHome) {
+        this.resetFeed();
+      } else {
+        this.pendingRefreshOnAttach = true;
+      }
     });
 
     effect(() => {
@@ -605,6 +734,12 @@ export class HomeComponent {
       }
 
       untracked(() => {
+        if (this.restoredFromSnapshot) {
+          this.restoredFromSnapshot = false;
+          // Check in the background whether newer posts exist since we left /home.
+          void this.checkForNewPosts();
+          return;
+        }
         this.fetchVersion.set(0);
         this.resetFeed(this.feedSeeded ? { preserve: true } : undefined);
         this.feedSeeded = false;
@@ -1499,6 +1634,223 @@ export class HomeComponent {
     // Clean up URL after opening
     if (this.ascent() || this.ascentId()) {
       void this.router.navigate(['/home'], { replaceUrl: true });
+    }
+  }
+
+  protected onFeedScroll(event: Event): void {
+    const target = event.target as HTMLElement | null;
+    if (target) {
+      this.lastScrollTop = target.scrollTop;
+    }
+  }
+
+  protected refreshFromTop(): void {
+    this.homeFeedState.clear();
+    this.lastScrollTop = 0;
+    this.pendingRestoreScrollTop = null;
+    this.scrollToTop();
+    if (this.feedAnchorDate() !== null) {
+      this.feedAnchorDate.set(null);
+    }
+    this.resetFeed({ preserve: true });
+    void this.loadNews();
+  }
+
+  private computeFilterKey(
+    anchorDate: string | null = this.feedAnchorDate(),
+  ): string {
+    const filter = this.feedFilter();
+    const extra =
+      filter === HomeFeedFilters.FAVORITE_AREAS
+        ? this.favoritesData.likedAreaIds().join(',')
+        : filter === HomeFeedFilters.FAVORITE_CRAGS
+          ? this.favoritesData.likedCragIds().join(',')
+          : filter === HomeFeedFilters.FAVORITE_ROUTES
+            ? this.favoritesData.likedRouteIds().join(',')
+            : '';
+    return [
+      filter,
+      this.filterState.feedCategories().join(','),
+      this.filterState.feedGradeRange().join('-'),
+      this.filterState.feedShowIndoorAscents() ? '1' : '0',
+      this.followsService.followNews() ? '1' : '0',
+      this.layoutService.isMobile() ? '1' : '0',
+      anchorDate ?? '',
+      extra,
+    ].join('|');
+  }
+
+  private saveCurrentSnapshot(): void {
+    const items = this.ascents();
+    if (items.length === 0) return;
+
+    const currentScrollTop =
+      this.scrollbar()?.nativeElement.scrollTop || this.lastScrollTop;
+
+    this.homeFeedState.save({
+      filterKey: this.computeFilterKey(),
+      ascents: items,
+      outdoorPage: this.outdoorPage,
+      indoorPage: this.indoorPage,
+      newsFeedPage: this.newsFeedPage,
+      outdoorHasMore: this.outdoorHasMore,
+      indoorHasMore: this.indoorHasMore,
+      newsFeedHasMore: this.newsFeedHasMore,
+      hasMore: this.hasMore(),
+      feedAnchorDate: this.feedAnchorDate(),
+      newsItems: this.newsItems(),
+      newsPage: this.newsPage,
+      newsHasMore: this.newsHasMore(),
+      scrollTop: currentScrollTop,
+      savedAt: Date.now(),
+    });
+  }
+
+  private restoreReattachedScroll(): void {
+    const target = this.lastScrollTop;
+    const apply = () => {
+      const el = this.scrollbar()?.nativeElement;
+      if (el) {
+        el.scrollTop = target;
+      }
+    };
+    apply();
+    if (typeof requestAnimationFrame !== 'undefined') {
+      requestAnimationFrame(apply);
+    }
+  }
+
+  private restoreSnapshotScroll(): void {
+    const target = this.pendingRestoreScrollTop;
+    this.pendingRestoreScrollTop = null;
+    if (target == null || target <= 0) return;
+
+    const el = this.scrollbar()?.nativeElement;
+    if (!el) return;
+
+    el.scrollTop = target;
+    // One extra frame in case deferred card heights settle right after paint.
+    if (Math.abs(el.scrollTop - target) > 2) {
+      requestAnimationFrame(() => {
+        const currentEl = this.scrollbar()?.nativeElement;
+        if (currentEl) {
+          currentEl.scrollTop = target;
+        }
+      });
+    }
+  }
+
+  private async checkForNewPosts(): Promise<void> {
+    if (
+      !this.isBrowser ||
+      this.isLoading() ||
+      this.homeFeedState.hasNewPosts() ||
+      this.feedAnchorDate() !== null ||
+      this.feedFilter() === HomeFeedFilters.NEWS
+    ) {
+      return;
+    }
+
+    const loadedAscents = this.ascents().filter(
+      (item): item is RouteAscentFeedItem => item.kind === 'ascent',
+    );
+    if (loadedAscents.length === 0) return;
+
+    try {
+      await this.supabase.whenReady();
+      const userId = this.supabase.authUserId();
+      if (!userId) return;
+
+      const filter = this.feedFilter();
+      const filterOptions = this.buildFeedFilterOptions(filter, userId);
+
+      const loadedOutdoorIds = new Set<string>();
+      const loadedIndoorIds = new Set<string>();
+      let newestLoadedDate = '';
+
+      for (const item of loadedAscents) {
+        const isIndoor = Boolean(
+          item.route && 'center_slug' in item.route && item.route.center_slug,
+        );
+        if (isIndoor) {
+          loadedIndoorIds.add(String(item.id));
+        } else {
+          loadedOutdoorIds.add(String(item.id));
+        }
+        if (item.date && item.date > newestLoadedDate) {
+          newestLoadedDate = item.date;
+        }
+      }
+
+      // Check latest outdoor ascent matching current filters
+      if (!this.shouldSkipFeedQuery(filterOptions, false)) {
+        let query = this.supabase.client
+          .from('route_ascents')
+          .select(
+            'id, date, route:routes!inner(climbing_kind, crag:crags!inner(area_id))',
+          );
+        query = applyUserFilter(query, filterOptions);
+        query = applyCategoryFilter(
+          query,
+          filterOptions.categories,
+          'route.climbing_kind',
+          true,
+        );
+        query = applyGradeFilter(query, filterOptions.gradeRange, 'grade');
+
+        const { data } = await query
+          .order('date', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (
+          data &&
+          !loadedOutdoorIds.has(String(data.id)) &&
+          (!newestLoadedDate || (data.date ?? '') >= newestLoadedDate)
+        ) {
+          this.homeFeedState.hasNewPosts.set(true);
+          return;
+        }
+      }
+
+      // Check latest indoor ascent if indoor ascents are enabled
+      if (
+        this.filterState.feedShowIndoorAscents() &&
+        !this.shouldSkipFeedQuery(filterOptions, true)
+      ) {
+        let indoorQuery = this.supabase.client
+          .from('indoor_ascents')
+          .select('id, date, route:indoor_routes!inner(climbing_kind, grade)');
+        indoorQuery = applyIndoorUserFilter(indoorQuery, filterOptions);
+        indoorQuery = applyCategoryFilter(
+          indoorQuery,
+          filterOptions.categories,
+          'route.climbing_kind',
+          false,
+        );
+        indoorQuery = applyGradeFilter(
+          indoorQuery,
+          filterOptions.gradeRange,
+          'route.grade',
+        );
+
+        const { data: indoorData } = await indoorQuery
+          .order('date', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        if (
+          indoorData &&
+          !loadedIndoorIds.has(String(indoorData.id)) &&
+          (!newestLoadedDate || (indoorData.date ?? '') >= newestLoadedDate)
+        ) {
+          this.homeFeedState.hasNewPosts.set(true);
+        }
+      }
+    } catch {
+      // Offline / transient network error — ignore silently.
     }
   }
 

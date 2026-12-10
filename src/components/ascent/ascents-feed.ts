@@ -141,7 +141,11 @@ export interface DateGroup {
 
         @if (ascents().length > 0 && !isLoading() && hasMore()) {
           <div class="flex justify-center py-4">
-            <app-infinite-scroll-trigger (intersect)="loadMore.emit()" />
+            <app-infinite-scroll-trigger
+              rootMargin="1000px"
+              [requireScroll]="true"
+              (intersect)="loadMore.emit()"
+            />
           </div>
         }
       </div>
@@ -208,7 +212,11 @@ export interface DateGroup {
             [class.md:col-span-2]="columns() >= 2"
             [class.lg:col-span-3]="columns() >= 3"
           >
-            <app-infinite-scroll-trigger (intersect)="loadMore.emit()" />
+            <app-infinite-scroll-trigger
+              rootMargin="1000px"
+              [requireScroll]="true"
+              (intersect)="loadMore.emit()"
+            />
           </div>
         }
       </div>

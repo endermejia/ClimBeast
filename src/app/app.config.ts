@@ -25,6 +25,7 @@ import {
   provideRouter,
   RedirectCommand,
   Router,
+  RouteReuseStrategy,
   withComponentInputBinding,
   withNavigationErrorHandler,
   withPreloading,
@@ -62,6 +63,7 @@ import {
   ENV_SUPABASE_ANON_KEY,
   ENV_SUPABASE_URL,
 } from '../environments/environment';
+import { AppRouteReuseStrategy } from './app-route-reuse.strategy';
 import { routes } from './app.routes';
 
 import { IS_BROWSER } from './is-browser';
@@ -123,6 +125,7 @@ export const appConfig: ApplicationConfig = {
           inject(SwipeNavigationService).onViewTransitionCreated(transition),
       }),
     ),
+    { provide: RouteReuseStrategy, useClass: AppRouteReuseStrategy },
     provideHttpClient(withInterceptors([errorInterceptor])),
     provideClientHydration(
       withEventReplay(),

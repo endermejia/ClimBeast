@@ -165,6 +165,12 @@ describe('RouteFriendsAscentsHintComponent', () => {
     expect(neqSpy).toHaveBeenCalledWith('type', AscentTypes.ATTEMPT);
 
     const el = fixture.nativeElement as HTMLElement;
+    // Uses tui-scrollbar instead of native overflow-y-auto and marks hint ready
+    expect(el.querySelector('tui-scrollbar')).not.toBeNull();
+    expect(el.querySelector('.overflow-y-auto')).toBeNull();
+    expect(el.hasAttribute('data-hint-ready')).toBe(true);
+    expect(el.hasAttribute('data-hint-loading')).toBe(false);
+
     const links = Array.from(el.querySelectorAll('a'));
     expect(links.length).toBe(2);
     expect(links[0].getAttribute('href')).toBe('/profile/friend-1');

@@ -15,6 +15,7 @@ export const routes: Routes = [
   {
     path: 'home',
     canMatch: [authGuard],
+    data: { reuse: true },
     loadComponent: () =>
       import('../pages/dashboard/home').then((m) => m.HomeComponent),
   },
