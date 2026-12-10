@@ -7,46 +7,41 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 
-import { TuiScrollbar } from '@taiga-ui/core';
-import { TuiFilter } from '@taiga-ui/kit';
+import {
+  TuiDialogService,
+  TuiInput,
+  TuiLabel,
+  TuiScrollbar,
+} from '@taiga-ui/core';
+import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { ProjectClimbingKind } from '../../services/filter-state.service';
+import { firstValueFrom } from 'rxjs';
+
 import { ProfileDataService } from '../../services/profile-data.service';
 
-import { ClimbingKindIconComponent } from '../ui/climbing-kind-icon';
-
-import { ClimbingKinds } from '../../models';
-
+import { FilterDialog, FilterDialogComponent } from '../dialogs/filter-dialog';
+import { FilterButtonComponent } from '../ui/filter-button';
 import { UserProfileProjectsListComponent } from './projects/projects-list';
 
-interface ProjectKindOption {
-  readonly kind: ProjectClimbingKind;
-  readonly labelKey: string;
-}
+import { ORDERED_GRADE_VALUES } from '../../models';
 
-const PROJECT_KIND_OPTIONS: readonly ProjectKindOption[] = [
-  { kind: ClimbingKinds.SPORT, labelKey: 'filters.types.sport' },
-  { kind: ClimbingKinds.BOULDER, labelKey: 'filters.types.boulder' },
-  { kind: ClimbingKinds.MULTIPITCH, labelKey: 'filters.types.multipitch' },
-];
-
-const PROJECT_KIND_LABEL_KEYS: Record<string, string> = {
-  [ClimbingKinds.SPORT]: 'filters.types.sport',
-  [ClimbingKinds.BOULDER]: 'filters.types.boulder',
-  [ClimbingKinds.MULTIPITCH]: 'filters.types.multipitch',
-};
+import {
+  categoryMatchesRoute,
+  gradeMatchesRoute,
+  matchesQuery,
+  textMatchesRoute,
+} from '../../utils';
 
 @Component({
   selector: 'app-user-profile-projects',
   imports: [
-    ClimbingKindIconComponent,
-    FormsModule,
+    FilterButtonComponent,
     TranslatePipe,
-    TuiFilter,
+    TuiInput,
+    TuiLabel,
     TuiScrollbar,
     UserProfileProjectsListComponent,
   ],
@@ -54,21 +49,29 @@ const PROJECT_KIND_LABEL_KEYS: Record<string, string> = {
     <div
       class="flex flex-col gap-4 w-full lg:h-full min-w-0 lg:min-h-0 lg:overflow-hidden"
     >
-      <!-- Climbing Kind Multi-Select Filter -->
-      <div class="shrink-0">
-        <tui-filter
-          size="m"
-          [items]="kindItems"
-          [content]="climbingKindContent"
-          [ngModel]="selectedKinds()"
-          (ngModelChange)="selectedKinds.set($event ?? [])"
+      <!-- Search and Filters Bar -->
+      <div class="shrink-0 flex items-end gap-2">
+        <tui-textfield
+          appearance="floating"
+          class="grow block min-w-0"
+          tuiTextfieldSize="l"
+        >
+          <label tuiLabel for="projects-search">{{
+            'searchPlaceholder' | translate
+          }}</label>
+          <input
+            tuiInput
+            #projectsSearch
+            id="projects-search"
+            autocomplete="off"
+            [value]="query()"
+            (input.zoneless)="query.set(projectsSearch.value)"
+          />
+        </tui-textfield>
+        <app-filter-button
+          [hasActiveFilters]="hasActiveFilters()"
+          (clicked)="openFilters()"
         />
-        <ng-template #climbingKindContent let-kind>
-          <span class="inline-flex items-center gap-1.5">
-            <app-climbing-kind-icon [kind]="kind" [showHint]="false" />
-            <span>{{ kindLabelKeys[kind] | translate }}</span>
-          </span>
-        </ng-template>
       </div>
 
       <!-- Projects List -->
@@ -93,13 +96,23 @@ const PROJECT_KIND_LABEL_KEYS: Record<string, string> = {
 export class UserProfileProjectsComponent {
   userId = input.required<string>();
 
-  protected readonly kindItems: readonly ProjectClimbingKind[] =
-    PROJECT_KIND_OPTIONS.map((o) => o.kind);
-  protected readonly kindLabelKeys = PROJECT_KIND_LABEL_KEYS;
   protected readonly profileData = inject(ProfileDataService);
+  private readonly dialogs = inject(TuiDialogService);
+  private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly selectedKinds = signal<ProjectClimbingKind[]>([]);
+  readonly query = signal('');
+  readonly selectedCategories = signal<number[]>([]);
+  readonly selectedGradeRange = signal<[number, number]>([
+    0,
+    ORDERED_GRADE_VALUES.length - 1,
+  ]);
+
+  readonly hasActiveFilters = computed(() => {
+    const [lo, hi] = this.selectedGradeRange();
+    const gradeActive = !(lo === 0 && hi === ORDERED_GRADE_VALUES.length - 1);
+    return gradeActive || this.selectedCategories().length > 0;
+  });
 
   constructor() {
     effect(() => {
@@ -112,11 +125,53 @@ export class UserProfileProjectsComponent {
   }
 
   readonly filteredProjects = computed(() => {
-    const selected = this.selectedKinds();
+    const query = this.query().trim();
+    const [minIdx, maxIdx] = this.selectedGradeRange();
+    const categories = this.selectedCategories();
     const projects = this.profileData.userProjects();
-    if (!selected.length) return projects;
-    return projects.filter((project) =>
-      selected.includes(project.climbing_kind as ProjectClimbingKind),
-    );
+
+    return projects.filter((project) => {
+      const textMatch =
+        !query ||
+        textMatchesRoute(project, query) ||
+        matchesQuery(project.area_name, query) ||
+        matchesQuery(project.crag_name, query);
+
+      return (
+        textMatch &&
+        gradeMatchesRoute(project, minIdx, maxIdx) &&
+        categoryMatchesRoute(project, categories)
+      );
+    });
   });
+
+  protected openFilters(): void {
+    const data: FilterDialog = {
+      categories: this.selectedCategories(),
+      gradeRange: this.selectedGradeRange(),
+      showCategories: true,
+      showGradeRange: true,
+      showShade: false,
+      showIndoorOutdoor: false,
+    };
+
+    void firstValueFrom(
+      this.dialogs.open<FilterDialog>(
+        new PolymorpheusComponent(FilterDialogComponent),
+        {
+          label: this.translate.instant('filters'),
+          size: 'l',
+          data,
+          dismissible: false,
+        },
+      ),
+      { defaultValue: null },
+    ).then((result) => {
+      if (!result) return;
+      this.selectedCategories.set(result.categories ?? []);
+      if (result.gradeRange) {
+        this.selectedGradeRange.set(result.gradeRange);
+      }
+    });
+  }
 }

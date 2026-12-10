@@ -34,6 +34,7 @@ export class FilterStateService {
   private readonly areaListShowIndoorKey = STORAGE_KEYS.areaListShowIndoor;
   private readonly areaListShowOutdoorKey = STORAGE_KEYS.areaListShowOutdoor;
   private readonly areaListToposOnlyKey = STORAGE_KEYS.areaListToposOnly;
+  private readonly areaListShowClimbedKey = STORAGE_KEYS.areaListShowClimbed;
 
   areaListGradeRange: WritableSignal<[number, number]> = signal([
     0,
@@ -46,6 +47,7 @@ export class FilterStateService {
   areaListShowIndoor: WritableSignal<boolean> = signal(false);
   areaListShowOutdoor: WritableSignal<boolean> = signal(false);
   areaListToposOnly: WritableSignal<boolean> = signal(false);
+  areaListShowClimbed: WritableSignal<boolean> = signal(true);
 
   // ---- Home Feed List Filters ----
   private readonly feedGradeRangeKey = STORAGE_KEYS.feedGradeRange;
@@ -100,6 +102,8 @@ export class FilterStateService {
     STORAGE_KEYS.indoorRoutesCategories;
   private readonly indoorRoutesToposOnlyKey =
     STORAGE_KEYS.indoorRoutesToposOnly;
+  private readonly indoorRoutesShowClimbedKey =
+    STORAGE_KEYS.indoorRoutesShowClimbed;
 
   indoorRoutesGradeRange: WritableSignal<[number, number]> = signal([
     0,
@@ -107,6 +111,7 @@ export class FilterStateService {
   ]);
   indoorRoutesCategories: WritableSignal<number[]> = signal([]);
   indoorRoutesToposOnly: WritableSignal<boolean> = signal(false);
+  indoorRoutesShowClimbed: WritableSignal<boolean> = signal(true);
 
   // ---- Indoor Topo Filters ----
   private readonly indoorTopoGradeRangeKey = STORAGE_KEYS.indoorTopoGradeRange;
@@ -182,6 +187,12 @@ export class FilterStateService {
       this.localStorage.setItem(
         this.areaListToposOnlyKey,
         String(this.areaListToposOnly()),
+      );
+    });
+    effect(() => {
+      this.localStorage.setItem(
+        this.areaListShowClimbedKey,
+        String(this.areaListShowClimbed()),
       );
     });
 
@@ -284,6 +295,12 @@ export class FilterStateService {
         String(this.indoorRoutesToposOnly()),
       );
     });
+    effect(() => {
+      this.localStorage.setItem(
+        this.indoorRoutesShowClimbedKey,
+        String(this.indoorRoutesShowClimbed()),
+      );
+    });
 
     // Indoor topo persistence
     effect(() => {
@@ -378,6 +395,13 @@ export class FilterStateService {
         this.areaListToposOnly.set(rawToposOnly === 'true');
       }
 
+      const rawAreaListShowClimbed = this.localStorage.getItem(
+        this.areaListShowClimbedKey,
+      );
+      if (rawAreaListShowClimbed !== null) {
+        this.areaListShowClimbed.set(rawAreaListShowClimbed === 'true');
+      }
+
       // Home feed
       const rawFeedGradeRange = this.localStorage.getItem(
         this.feedGradeRangeKey,
@@ -456,6 +480,13 @@ export class FilterStateService {
       );
       if (rawIndoorToposOnly !== null) {
         this.indoorRoutesToposOnly.set(rawIndoorToposOnly === 'true');
+      }
+
+      const rawIndoorRoutesShowClimbed = this.localStorage.getItem(
+        this.indoorRoutesShowClimbedKey,
+      );
+      if (rawIndoorRoutesShowClimbed !== null) {
+        this.indoorRoutesShowClimbed.set(rawIndoorRoutesShowClimbed === 'true');
       }
 
       // Indoor topo

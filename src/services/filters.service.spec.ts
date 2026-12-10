@@ -95,6 +95,7 @@ describe('FiltersService', () => {
         showGradeRange: false,
         showIndoorOutdoor: true,
         showToposOnly: true,
+        showClimbed: true,
       });
       await flushAsync();
 
@@ -105,6 +106,8 @@ describe('FiltersService', () => {
         showGradeRange: false,
         showIndoorOutdoor: true,
         showToposOnly: true,
+        showClimbed: true,
+        showClimbedValue: true,
       });
     });
 
@@ -116,10 +119,11 @@ describe('FiltersService', () => {
         indoor: true,
         outdoor: false,
         toposOnly: true,
+        showClimbedValue: false,
       };
       dialogOpenSpy.mockReturnValue(of(dialogResult));
 
-      service.openFilters();
+      service.openFilters({ showClimbed: true });
       await flushAsync();
 
       expect(filterState.areaListGradeRange()).toEqual([0, maxIndex]);
@@ -131,6 +135,7 @@ describe('FiltersService', () => {
       expect(filterState.areaListShowIndoor()).toBe(true);
       expect(filterState.areaListShowOutdoor()).toBe(false);
       expect(filterState.areaListToposOnly()).toBe(true);
+      expect(filterState.areaListShowClimbed()).toBe(false);
     });
 
     it('handles reversed and fractional grade ranges and optional undefined flags', async () => {
@@ -243,6 +248,7 @@ describe('FiltersService', () => {
           categories: [0, 1],
           gradeRange: [14.7, 6.2],
           toposOnly: true,
+          showClimbedValue: false,
         } satisfies FilterDialog),
       );
 
@@ -259,11 +265,14 @@ describe('FiltersService', () => {
         showGradeRange: true,
         showIndoorOutdoor: false,
         showToposOnly: true,
+        showClimbed: true,
+        showClimbedValue: true,
       });
 
       expect(filterState.indoorRoutesGradeRange()).toEqual([6, 15]);
       expect(filterState.indoorRoutesCategories()).toEqual([0, 1]);
       expect(filterState.indoorRoutesToposOnly()).toBe(true);
+      expect(filterState.indoorRoutesShowClimbed()).toBe(false);
     });
 
     it('defaults missing gradeRange/categories and ignores cancel', async () => {

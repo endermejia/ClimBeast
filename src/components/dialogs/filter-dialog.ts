@@ -59,6 +59,8 @@ export interface FilterDialog {
   showIndoorAscents?: boolean;
   showIndoorAscentsValue?: boolean;
   showToposOnly?: boolean;
+  showClimbed?: boolean;
+  showClimbedValue?: boolean;
 }
 
 interface CategoryConfig {
@@ -185,6 +187,19 @@ const CATEGORY_CONFIGS: readonly CategoryConfig[] = [
             </section>
           }
 
+          @if (showClimbed) {
+            <section class="flex flex-col gap-3">
+              <label class="flex items-center gap-2">
+                <input
+                  tuiCheckbox
+                  type="checkbox"
+                  formControlName="showClimbed"
+                />
+                <span>{{ 'filters.showClimbed' | translate }}</span>
+              </label>
+            </section>
+          }
+
           @if (showShade) {
             <section>
               <tui-filter
@@ -231,6 +246,7 @@ export class FilterDialogComponent {
   protected readonly showIndoorAscents =
     this.context.data?.showIndoorAscents ?? false;
   protected readonly showToposOnly = this.context.data?.showToposOnly ?? false;
+  protected readonly showClimbed = this.context.data?.showClimbed ?? false;
 
   // Category items and kinds for TuiFilter
   protected readonly categoryIndices = CATEGORY_CONFIGS.map((c) => c.id);
@@ -277,6 +293,7 @@ export class FilterDialogComponent {
     }),
     showIndoorAscents: new FormControl<boolean>(false, { nonNullable: true }),
     toposOnly: new FormControl<boolean>(false, { nonNullable: true }),
+    showClimbed: new FormControl<boolean>(true, { nonNullable: true }),
   });
 
   // Bounds for indices
@@ -341,6 +358,9 @@ export class FilterDialogComponent {
       }
       if (d.showIndoorAscentsValue !== undefined) {
         this.form.patchValue({ showIndoorAscents: d.showIndoorAscentsValue });
+      }
+      if (d.showClimbedValue !== undefined) {
+        this.form.patchValue({ showClimbed: d.showClimbedValue });
       }
       if (
         d.toposOnly !== undefined &&
@@ -498,6 +518,8 @@ export class FilterDialogComponent {
       showIndoorAscents: this.context.data?.showIndoorAscents,
       showIndoorAscentsValue: this.form.value.showIndoorAscents ?? false,
       showToposOnly: this.context.data?.showToposOnly,
+      showClimbed: this.context.data?.showClimbed,
+      showClimbedValue: this.form.value.showClimbed ?? true,
     };
     this.context.completeWith(payload);
   }
@@ -511,6 +533,7 @@ export class FilterDialogComponent {
       indoorOutdoor: this.showIndoorOutdoor ? [ioNow[0], ioNow[1]] : [],
       showIndoorAscents: false,
       toposOnly: false,
+      showClimbed: true,
     });
     this.context.completeWith({
       categories: [],
@@ -526,6 +549,8 @@ export class FilterDialogComponent {
       showIndoorAscents: this.context.data?.showIndoorAscents,
       showIndoorAscentsValue: false,
       showToposOnly: this.context.data?.showToposOnly,
+      showClimbed: this.context.data?.showClimbed,
+      showClimbedValue: true,
     });
   }
 }

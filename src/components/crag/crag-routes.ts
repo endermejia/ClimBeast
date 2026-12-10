@@ -242,6 +242,7 @@ export class CragRoutesComponent {
   readonly query = signal('');
   readonly selectedGradeRange = this.filterState.areaListGradeRange;
   readonly selectedCategories = this.filterState.areaListCategories;
+  readonly selectedShowClimbed = this.filterState.areaListShowClimbed;
 
   readonly canEditAsAdmin = this.authState.canEditAsAdmin;
   readonly canAreaAdmin = computed(() => {
@@ -255,7 +256,11 @@ export class CragRoutesComponent {
   readonly hasActiveFilters = computed(() => {
     const [lo, hi] = this.selectedGradeRange();
     const gradeActive = !(lo === 0 && hi === ORDERED_GRADE_VALUES.length - 1);
-    return gradeActive || this.selectedCategories().length > 0;
+    return (
+      gradeActive ||
+      this.selectedCategories().length > 0 ||
+      !this.selectedShowClimbed()
+    );
   });
 
   protected readonly areaRoutesResource = resource({
@@ -286,10 +291,11 @@ export class CragRoutesComponent {
     const query = this.query();
     const gradeRange = this.selectedGradeRange();
     const categories = this.selectedCategories();
+    const showClimbed = this.selectedShowClimbed();
     const crag = this.crag();
     const localList = this.cragRoutesData.cragRoutes() ?? [];
 
-    const filterOpts = { query, gradeRange, categories };
+    const filterOpts = { query, gradeRange, categories, showClimbed };
     const filteredLocals = filterRoutes(localList, filterOpts);
 
     if (query.trim().length >= 2 && crag) {
@@ -434,6 +440,7 @@ export class CragRoutesComponent {
   openFilters(): void {
     this.filtersService.openFilters({
       showShade: false,
+      showClimbed: true,
     });
   }
 

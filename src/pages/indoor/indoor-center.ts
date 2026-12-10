@@ -91,6 +91,7 @@ import {
   createCachedResource,
   handleErrorToast,
   inputValueOrUndefined,
+  isRouteClimbed,
   matchesQuery,
 } from '../../utils';
 
@@ -806,6 +807,8 @@ export class IndoorCenterComponent {
   protected readonly selectedCategories =
     this.filterState.indoorRoutesCategories;
   protected readonly selectedToposOnly = this.filterState.indoorRoutesToposOnly;
+  protected readonly selectedShowClimbed =
+    this.filterState.indoorRoutesShowClimbed;
 
   protected readonly activeRouteFilterCount = computed(() => {
     let count = 0;
@@ -817,6 +820,9 @@ export class IndoorCenterComponent {
       count++;
     }
     if (this.selectedToposOnly()) {
+      count++;
+    }
+    if (!this.selectedShowClimbed()) {
       count++;
     }
     return count;
@@ -833,6 +839,7 @@ export class IndoorCenterComponent {
     const allowedLabels = ORDERED_GRADE_VALUES.slice(minIdx, maxIdx + 1);
     const categories = this.selectedCategories();
     const toposOnly = this.selectedToposOnly();
+    const showClimbed = this.selectedShowClimbed();
 
     const textMatches = (r: IndoorRouteWithExtras) => {
       if (!query) return true;
@@ -883,12 +890,18 @@ export class IndoorCenterComponent {
       return (r.topos && r.topos.length > 0) || !!r.topo_id;
     };
 
+    const climbedMatches = (r: IndoorRouteWithExtras) => {
+      if (showClimbed) return true;
+      return !isRouteClimbed(r);
+    };
+
     return routes.filter(
       (r) =>
         textMatches(r) &&
         gradeMatches(r) &&
         categoryMatches(r) &&
-        toposOnlyMatches(r),
+        toposOnlyMatches(r) &&
+        climbedMatches(r),
     );
   });
 

@@ -51,6 +51,8 @@ describe('FilterStateService', () => {
   it('should have default indoor/outdoor', () => {
     expect(service.areaListShowIndoor()).toBe(false);
     expect(service.areaListShowOutdoor()).toBe(false);
+    expect(service.areaListShowClimbed()).toBe(true);
+    expect(service.indoorRoutesShowClimbed()).toBe(true);
   });
 
   it('should have default feed indoor/outdoor', () => {

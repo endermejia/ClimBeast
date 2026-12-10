@@ -8,11 +8,13 @@ import {
 } from '../models';
 
 import { matchesQuery } from './slugify';
+import { isRouteClimbed } from './topo-styles.utils';
 
 export interface RouteFilterOptions {
   query: string;
   gradeRange: [number, number];
   categories: number[];
+  showClimbed?: boolean;
 }
 
 export function textMatchesRoute(
@@ -48,18 +50,27 @@ export function categoryMatchesRoute(
   return categories.includes(2) && kind === ClimbingKinds.MULTIPITCH;
 }
 
+export function climbedMatchesRoute(
+  r: Partial<RouteWithExtras>,
+  showClimbed = true,
+): boolean {
+  if (showClimbed) return true;
+  return !(r.climbed || isRouteClimbed(r));
+}
+
 export function filterRoutes<T extends Partial<RouteWithExtras>>(
   routes: T[],
   options: RouteFilterOptions,
 ): T[] {
-  const { query, gradeRange, categories } = options;
+  const { query, gradeRange, categories, showClimbed = true } = options;
   const [minIdx, maxIdx] = gradeRange;
 
   return routes.filter(
     (r) =>
       textMatchesRoute(r, query) &&
       gradeMatchesRoute(r, minIdx, maxIdx) &&
-      categoryMatchesRoute(r, categories),
+      categoryMatchesRoute(r, categories) &&
+      climbedMatchesRoute(r, showClimbed),
   );
 }
 

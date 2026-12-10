@@ -31,6 +31,7 @@ export class FiltersService {
       showGradeRange?: boolean;
       showIndoorOutdoor?: boolean;
       showToposOnly?: boolean;
+      showClimbed?: boolean;
     } = {},
   ): void {
     const data: FilterDialog = {
@@ -45,6 +46,8 @@ export class FiltersService {
       showGradeRange: options.showGradeRange ?? true,
       showIndoorOutdoor: options.showIndoorOutdoor ?? false,
       showToposOnly: options.showToposOnly ?? false,
+      showClimbed: options.showClimbed ?? false,
+      showClimbedValue: this.filterState.areaListShowClimbed(),
     };
 
     this.openFilterDialog(data, (result, gradeRange) => {
@@ -60,6 +63,9 @@ export class FiltersService {
       }
       if (result.toposOnly !== undefined) {
         this.filterState.areaListToposOnly.set(result.toposOnly);
+      }
+      if (options.showClimbed && result.showClimbedValue !== undefined) {
+        this.filterState.areaListShowClimbed.set(result.showClimbedValue);
       }
     });
   }
@@ -95,6 +101,8 @@ export class FiltersService {
       showGradeRange: true,
       showIndoorOutdoor: false,
       showToposOnly: true,
+      showClimbed: true,
+      showClimbedValue: this.filterState.indoorRoutesShowClimbed(),
     };
 
     this.openFilterDialog(data, (result, gradeRange) => {
@@ -103,6 +111,9 @@ export class FiltersService {
 
       if (result.toposOnly !== undefined) {
         this.filterState.indoorRoutesToposOnly.set(result.toposOnly);
+      }
+      if (result.showClimbedValue !== undefined) {
+        this.filterState.indoorRoutesShowClimbed.set(result.showClimbedValue);
       }
     });
   }

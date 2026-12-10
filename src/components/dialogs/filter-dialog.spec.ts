@@ -115,4 +115,49 @@ describe('FilterDialogComponent', () => {
       }),
     );
   });
+
+  it('supports showClimbed checkbox submit and reset on clear', async () => {
+    const fixture = await setup({
+      categories: [],
+      gradeRange: [0, 10],
+      showCategories: false,
+      showGradeRange: false,
+      showShade: false,
+      showClimbed: true,
+      showClimbedValue: false,
+    });
+
+    const el: HTMLElement = fixture.nativeElement;
+    const checkbox = el.querySelector<HTMLInputElement>(
+      'input[formControlName="showClimbed"]',
+    );
+    expect(checkbox).not.toBeNull();
+    expect(checkbox!.checked).toBe(false);
+
+    const form = el.querySelector<HTMLFormElement>('form.lw-form-sheet');
+    form!.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+
+    expect(completeWith).toHaveBeenCalledWith(
+      expect.objectContaining({
+        showClimbed: true,
+        showClimbedValue: false,
+      }),
+    );
+
+    const clearBtn = el.querySelector<HTMLButtonElement>(
+      '.lw-form-sheet-footer button[type="button"]',
+    );
+    clearBtn!.click();
+    fixture.detectChanges();
+
+    expect(completeWith).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        showClimbed: true,
+        showClimbedValue: true,
+      }),
+    );
+  });
 });

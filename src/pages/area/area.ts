@@ -903,6 +903,7 @@ export class AreaComponent {
   readonly selectedGradeRange = this.filterState.areaListGradeRange;
   readonly selectedCategories = this.filterState.areaListCategories;
   readonly selectedShade = this.filterState.areaListShade;
+  readonly selectedShowClimbed = this.filterState.areaListShowClimbed;
 
   protected readonly activeTabIndex = signal(0);
   protected readonly loadedTabs = signal<Set<number>>(new Set([0]));
@@ -1125,16 +1126,26 @@ export class AreaComponent {
   protected readonly hasActiveRouteFilters = computed(() => {
     const [lo, hi] = this.selectedGradeRange();
     const gradeActive = !(lo === 0 && hi === ORDERED_GRADE_VALUES.length - 1);
-    return gradeActive || this.selectedCategories().length > 0;
+    return (
+      gradeActive ||
+      this.selectedCategories().length > 0 ||
+      !this.selectedShowClimbed()
+    );
   });
 
   protected readonly filteredAreaRoutes = computed(() => {
     const query = this.routeQuery();
     const gradeRange = this.selectedGradeRange();
     const categories = this.selectedCategories();
+    const showClimbed = this.selectedShowClimbed();
     const allList = this.allRoutes();
 
-    return filterRoutes(allList, { query, gradeRange, categories });
+    return filterRoutes(allList, {
+      query,
+      gradeRange,
+      categories,
+      showClimbed,
+    });
   });
 
   protected readonly areaEightAnuResource = resource({
@@ -1564,7 +1575,7 @@ export class AreaComponent {
   }
 
   protected openRouteFilters(): void {
-    this.filtersService.openFilters({ showShade: false });
+    this.filtersService.openFilters({ showShade: false, showClimbed: true });
   }
 
   protected async importAreaRoute(item: SearchRouteItem): Promise<void> {
