@@ -29,7 +29,7 @@ describe('ScrollService', () => {
 
     // Prepare mock DOM
     mainEl = document.createElement('main');
-    mainEl.setAttribute('data-swipe-host', '');
+    mainEl.setAttribute('data-scroll-host', '');
     mainEl.scrollTo = vi.fn();
     scrollbarEl = document.createElement('tui-scrollbar');
     scrollbarEl.scrollTo = vi.fn();

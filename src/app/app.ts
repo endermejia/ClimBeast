@@ -11,7 +11,6 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 
-import { TuiSwipe } from '@taiga-ui/cdk';
 import { TuiRoot } from '@taiga-ui/core';
 
 import { TranslateService } from '@ngx-translate/core';
@@ -27,7 +26,6 @@ import { PwaInstallService } from '../services/pwa-install.service';
 import { RealtimeService } from '../services/realtime.service';
 import { ScrollService } from '../services/scroll.service';
 import { SeoService } from '../services/seo.service';
-import { SwipeNavigationService } from '../services/swipe-navigation.service';
 import { ThemeService } from '../services/theme.service';
 
 import { CartOverlayComponent } from '../components/cart-overlay/cart-overlay';
@@ -47,7 +45,6 @@ import { IS_BROWSER } from './is-browser';
     NavbarComponent,
     RouterOutlet,
     TuiRoot,
-    TuiSwipe,
   ],
   template: `
     <tui-root [attr.tuiTheme]="isDark() ? 'dark' : 'light'">
@@ -59,9 +56,8 @@ import { IS_BROWSER } from './is-browser';
           <app-navbar />
         }
         <main
-          data-swipe-host
+          data-scroll-host
           class="flex-1 min-h-0 relative flex flex-col overflow-y-auto"
-          (tuiSwipe)="swipeNav.onSwipe($event)"
         >
           <router-outlet />
         </main>
@@ -82,7 +78,6 @@ import { IS_BROWSER } from './is-browser';
 })
 export class AppComponent implements OnDestroy {
   protected readonly router = inject(Router);
-  protected readonly swipeNav = inject(SwipeNavigationService);
   protected readonly scrollService = inject(ScrollService);
   private readonly themeService = inject(ThemeService);
   protected readonly cartService = inject(CartService);

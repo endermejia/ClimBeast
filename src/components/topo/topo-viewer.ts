@@ -56,7 +56,6 @@ import {
     <div
       class="relative w-full h-full bg-(--tui-background-neutral-1) md:rounded-xl md:border md:border-(--tui-border-normal) overflow-hidden cursor-grab active:cursor-grabbing touch-none select-none"
       [style.contain]="'layout paint'"
-      data-swipe-block
       #scrollContainer
       (dragstart.zoneless)="$event.preventDefault()"
       (wheel.zoneless)="onWheel($event)"
@@ -118,7 +117,6 @@ import {
     @if (isFullscreen()) {
       <div
         class="fixed inset-0 z-1000 flex flex-col overflow-hidden select-none bg-black/95"
-        data-swipe-block
       >
         <div
           #fullscreenContainer

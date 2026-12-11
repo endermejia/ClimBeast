@@ -99,7 +99,9 @@ export class ScrollService {
       this.savedPositions.delete(current);
     }
     if (this.isBrowser) {
-      const main = this.doc.querySelector<HTMLElement>('main[data-swipe-host]');
+      const main = this.doc.querySelector<HTMLElement>(
+        'main[data-scroll-host]',
+      );
       if (main && main.scrollTop > 0) {
         if (typeof main.scrollTo === 'function') {
           main.scrollTo({ top: 0, behavior: 'smooth' });
@@ -126,7 +128,7 @@ export class ScrollService {
   private captureScroll(path: string): void {
     if (!this.isBrowser) return;
 
-    const main = this.doc.querySelector<HTMLElement>('main[data-swipe-host]');
+    const main = this.doc.querySelector<HTMLElement>('main[data-scroll-host]');
     if (!main) return;
 
     const scrollbars = Array.from(
@@ -161,7 +163,7 @@ export class ScrollService {
     this.cancelActiveRestoration();
 
     const snapshot = this.savedPositions.get(path);
-    const main = this.doc.querySelector<HTMLElement>('main[data-swipe-host]');
+    const main = this.doc.querySelector<HTMLElement>('main[data-scroll-host]');
     if (!main) return;
 
     if (!snapshot) {
@@ -199,7 +201,7 @@ export class ScrollService {
     const attempt = () => {
       attempts++;
       const currentMain = this.doc.querySelector<HTMLElement>(
-        'main[data-swipe-host]',
+        'main[data-scroll-host]',
       );
       if (!currentMain) {
         this.cancelActiveRestoration();

@@ -54,7 +54,6 @@ import { LanguageService } from '../services/language.service';
 import { PushSubscriptionService } from '../services/push-subscription.service';
 import { PwaInstallService } from '../services/pwa-install.service';
 import { provideSupabaseConfig } from '../services/supabase.service';
-import { SwipeNavigationService } from '../services/swipe-navigation.service';
 import { ThemeService } from '../services/theme.service';
 
 import { pageNotFoundTree } from '../utils';
@@ -116,14 +115,7 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       withNavigationErrorHandler(handleNavigationError),
       withPreloading(SelectivePreloadingStrategy),
-      withViewTransitions({
-        skipInitialTransition: true,
-        // El swipe necesita `data-nav-dir` mientras viva la transición (el
-        // CSS que anima los snapshots es en vivo); al crearla, el servicio
-        // ata la limpieza a `transition.finished`.
-        onViewTransitionCreated: ({ transition }) =>
-          inject(SwipeNavigationService).onViewTransitionCreated(transition),
-      }),
+      withViewTransitions({ skipInitialTransition: true }),
     ),
     { provide: RouteReuseStrategy, useClass: AppRouteReuseStrategy },
     provideHttpClient(withInterceptors([errorInterceptor])),
