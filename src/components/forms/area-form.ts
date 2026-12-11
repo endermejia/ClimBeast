@@ -32,6 +32,7 @@ import { AreasService } from '../../services/areas.service';
 import { AuthStateService } from '../../services/auth-state.service';
 import { SlugService } from '../../services/slug.service';
 import { ToastService } from '../../services/toast.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import { handleErrorToast, slugify } from '../../utils';
 
@@ -375,7 +376,8 @@ interface MinimalArea {
         <button
           [disabled]="
             areaForm.name().invalid() ||
-            (isEdit() && canEditAdminSettings() && areaForm.slug().invalid())
+            (isEdit() && canEditAdminSettings() && areaForm.slug().invalid()) ||
+            areaForm().submitting()
           "
           tuiButton
           size="m"
@@ -395,6 +397,7 @@ export class AreaFormComponent {
   private readonly location = inject(Location);
   private readonly slugService = inject(SlugService);
   private readonly toast = inject(ToastService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
 
   private readonly _dialogCtx: TuiDialogContext<
     string | boolean | null,
@@ -408,6 +411,12 @@ export class AreaFormComponent {
       return null;
     }
   })();
+
+  private hasManualEdits = false;
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () => this.areaForm().dirty() || this.hasManualEdits,
+    { dialogContext: this._dialogCtx },
+  );
 
   // When using as a routed/page component, an input can provide the area data for editing
   areaData: InputSignal<MinimalArea | undefined> = input<
@@ -569,12 +578,13 @@ export class AreaFormComponent {
         } else {
           await this.areas.create(payload);
         }
+        this.unsavedGuard.markClean();
         if (this._dialogCtx) {
           this._dialogCtx.completeWith(
             this.isEdit() ? (payload.slug ?? true) : true,
           );
         } else {
-          this.goBack();
+          void this.goBack();
         }
       } catch (error) {
         console.error('[AreaFormComponent] Error submitting area:', error);
@@ -583,7 +593,8 @@ export class AreaFormComponent {
     });
   }
 
-  goBack(): void {
+  async goBack(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
     if (this._dialogCtx) {
       this._dialogCtx.$implicit.complete();
     } else {
@@ -592,10 +603,12 @@ export class AreaFormComponent {
   }
 
   onSlugsChange(slugs: string[]): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, eight_anu_crag_slugs: slugs }));
   }
 
   onVisibilityModeChange(mode: 'public' | 'secret' | 'paywalled'): void {
+    this.hasManualEdits = true;
     if (mode === 'public') {
       this.model.update((m) => ({ ...m, is_public: true, price: null }));
     } else if (mode === 'secret') {
@@ -610,14 +623,17 @@ export class AreaFormComponent {
   }
 
   onPriceChange(value: number | null): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, price: value }));
   }
 
   onWarningEsChange(value: string): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, warning_es: value }));
   }
 
   onWarningEnChange(value: string): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, warning_en: value }));
   }
 }

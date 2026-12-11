@@ -45,7 +45,7 @@ export class AreaMaterialRequestsService {
     items: { material_id: number; quantity: number }[],
     notes?: string,
   ): Promise<number | null> {
-    if (!this.isBrowser) return null;
+    if (!this.isBrowser || this.loading()) return null;
     this.loading.set(true);
     await this.supabase.whenReady();
     try {
@@ -72,7 +72,7 @@ export class AreaMaterialRequestsService {
   }
 
   async cancelRequest(requestId: number): Promise<boolean> {
-    if (!this.isBrowser) return false;
+    if (!this.isBrowser || this.loading()) return false;
     this.loading.set(true);
     await this.supabase.whenReady();
     try {

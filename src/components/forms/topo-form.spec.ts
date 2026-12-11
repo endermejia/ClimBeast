@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { IS_BROWSER } from '../../app/is-browser';
 
+import { AppDialogsService } from '../../services/app-dialogs.service';
 import { AuthStateService } from '../../services/auth-state.service';
 import { CragRoutesDataService } from '../../services/crag-routes-data.service';
 import { IndoorDataService } from '../../services/indoor-data.service';
@@ -183,6 +184,10 @@ describe('TopoFormComponent - Indoor Permissions & Route Creation', () => {
       providers: [
         { provide: PLATFORM_ID, useValue: 'browser' },
         { provide: IS_BROWSER, useValue: true },
+        {
+          provide: AppDialogsService,
+          useValue: { confirm: vi.fn().mockResolvedValue(true) },
+        },
         { provide: AuthStateService, useValue: mockAuthState },
         { provide: IndoorService, useValue: mockIndoorService },
         { provide: ToposService, useValue: mockToposService },
@@ -307,7 +312,7 @@ describe('TopoFormComponent - Indoor Permissions & Route Creation', () => {
     ).toContain('route-new-1');
   });
 
-  it('goBack deletes pending newly created indoor routes on cancel', () => {
+  it('goBack deletes pending newly created indoor routes on cancel', async () => {
     componentRef.setInput('typeInput', 'indoor');
     componentRef.setInput('centerIdInput', 'center-1');
     fixture.detectChanges();
@@ -318,7 +323,7 @@ describe('TopoFormComponent - Indoor Permissions & Route Creation', () => {
       }
     ).pendingNewIndoorRouteIds.set(['pending-route-1', 'pending-route-2']);
 
-    component.goBack();
+    await component.goBack();
 
     expect(mockIndoorService.deleteRoute).toHaveBeenCalledWith(
       'pending-route-1',

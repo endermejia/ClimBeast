@@ -43,6 +43,7 @@ import { RoutesService } from '../../services/routes.service';
 import { SlugService } from '../../services/slug.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import {
   ClimbingKind,
@@ -317,7 +318,11 @@ interface RouteFormModel {
           {{ 'cancel' | translate }}
         </button>
         <button
-          [disabled]="routeForm.name().invalid() || !model().crag"
+          [disabled]="
+            routeForm.name().invalid() ||
+            !model().crag ||
+            routeForm().submitting()
+          "
           tuiButton
           size="m"
           appearance="primary"
@@ -339,6 +344,7 @@ export class RouteFormComponent {
   private readonly toast = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly location = inject(Location);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
 
   private readonly _dialogCtx: TuiDialogContext<
     string | boolean | null,
@@ -355,6 +361,12 @@ export class RouteFormComponent {
       return null;
     }
   })();
+
+  private hasManualEdits = false;
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () => this.routeForm().dirty() || this.hasManualEdits,
+    { dialogContext: this._dialogCtx },
+  );
 
   cragId: InputSignal<number | undefined> = input<number | undefined>(
     undefined,
@@ -710,6 +722,7 @@ export class RouteFormComponent {
 
         if (result) {
           await this.routes.setRouteEquippers(result.id, equippers);
+          this.unsavedGuard.markClean();
           if (this._dialogCtx) {
             this._dialogCtx.completeWith(result.slug || true);
           }
@@ -721,7 +734,8 @@ export class RouteFormComponent {
     });
   }
 
-  goBack(): void {
+  async goBack(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
     if (this._dialogCtx) {
       this._dialogCtx.$implicit.complete();
     } else {
@@ -730,26 +744,32 @@ export class RouteFormComponent {
   }
 
   onHeightChange(height: number | null): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, height }));
   }
 
   onCragChange(crag: CragDto | null): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, crag }));
   }
 
   onEquippersChange(equippers: (EquipperDto | string)[]): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, equippers }));
   }
 
   onKindChange(climbing_kind: ClimbingKind): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, climbing_kind }));
   }
 
   onGradeChange(grade: number): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, grade }));
   }
 
   onRouteSlugsChange(eight_anu_route_slugs: string[]): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, eight_anu_route_slugs }));
   }
 }

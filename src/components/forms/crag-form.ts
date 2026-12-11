@@ -49,6 +49,7 @@ import { CragsService } from '../../services/crags.service';
 import { SlugService } from '../../services/slug.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import { AreaDto } from '../../models';
 
@@ -265,7 +266,8 @@ interface CragFormModel {
           [disabled]="
             cragForm.name().invalid() ||
             (isEdit() && cragForm.slug().invalid()) ||
-            (!cragForm.name().dirty() && !isEdit())
+            (!cragForm.name().dirty() && !isEdit()) ||
+            cragForm().submitting()
           "
           tuiButton
           size="m"
@@ -289,6 +291,7 @@ export class CragFormComponent {
 
   private readonly location = inject(Location);
   private readonly toast = inject(ToastService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
   private readonly _dialogCtx: TuiDialogContext<
     string | boolean | null,
     { areaId?: number; cragData?: MinimalCrag }
@@ -304,6 +307,12 @@ export class CragFormComponent {
       return null;
     }
   })();
+
+  private hasManualEdits = false;
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () => this.cragForm().dirty() || this.hasManualEdits,
+    { dialogContext: this._dialogCtx },
+  );
 
   // Alternative inputs for embedded or route use (edit/create)
   areaId: InputSignal<number | undefined> = input<number | undefined>(
@@ -519,12 +528,13 @@ export class CragFormComponent {
           if (!area_id) return; // area required to create
           await this.crags.create({ area_id, ...base, slug: value.slug });
         }
+        this.unsavedGuard.markClean();
         if (this._dialogCtx) {
           this._dialogCtx.completeWith(
             this.isEdit() ? value.slug || true : true,
           );
         } else {
-          this.goBack();
+          void this.goBack();
         }
       } catch (error) {
         console.error('[CragFormComponent] Error submitting crag:', error);
@@ -533,7 +543,8 @@ export class CragFormComponent {
     });
   }
 
-  goBack(): void {
+  async goBack(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
     if (this._dialogCtx) {
       this._dialogCtx.$implicit.complete();
     } else {
@@ -542,14 +553,17 @@ export class CragFormComponent {
   }
 
   onSlugsChange(slugs: string[] | null): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, eight_anu_sector_slugs: slugs }));
   }
 
   onCoordinatesChange({ latitude, longitude }: CoordinatesValue): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, latitude, longitude }));
   }
 
   onApproachChange(value: number | null): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, approach: value }));
   }
 }

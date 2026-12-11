@@ -92,7 +92,7 @@ export class AreaDonationsService {
     anonymous = false,
     message = '',
   ): Promise<boolean> {
-    if (!this.isBrowser) return false;
+    if (!this.isBrowser || this.loading()) return false;
     this.loading.set(true);
     await this.supabase.whenReady();
 

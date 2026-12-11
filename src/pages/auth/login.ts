@@ -528,6 +528,7 @@ export class LoginComponent {
 
   async submit(evt?: Event) {
     evt?.preventDefault?.();
+    if (this.loading()) return;
     this.error.set(null);
     this.validate.set(true);
     if (this.isRegister()) {
@@ -572,6 +573,7 @@ export class LoginComponent {
   }
 
   async submitRegister() {
+    if (this.loading()) return;
     this.error.set(null);
     this.validate.set(true);
     if (!this.canRegister()) {
@@ -641,6 +643,7 @@ export class LoginComponent {
   }
 
   async submitNewPassword() {
+    if (this.loading()) return;
     this.error.set(null);
     this.validate.set(true);
     const npw = this.newPassword();

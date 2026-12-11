@@ -352,6 +352,7 @@ export class EquipperComponent {
   }
 
   protected async requestEquipper(equipperId: number): Promise<void> {
+    if (this.requesting()) return;
     this.requesting.set(true);
     try {
       const ok = await this.equipperRequests.requestEquipper(equipperId);
@@ -364,6 +365,7 @@ export class EquipperComponent {
   }
 
   protected async cancelRequest(equipperId: number): Promise<void> {
+    if (this.requesting()) return;
     this.requesting.set(true);
     try {
       const ok = await this.equipperRequests.cancelRequest(equipperId);

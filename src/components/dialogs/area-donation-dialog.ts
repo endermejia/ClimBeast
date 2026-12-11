@@ -476,6 +476,7 @@ export class AreaDonationDialogComponent {
   }
 
   async submitDonation(): Promise<void> {
+    if (this.donationsService.loading()) return;
     const amount = this.effectiveAmount();
     if (amount < 2) return;
 

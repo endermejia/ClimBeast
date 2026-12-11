@@ -378,7 +378,7 @@ export class CheckoutComponent {
   }
 
   async onSubmit(): Promise<void> {
-    if (this.shippingForm.invalid) return;
+    if (this.shippingForm.invalid || this.loading()) return;
 
     await this.checkoutService.startStripeCheckout(
       this.shippingForm.getRawValue(),

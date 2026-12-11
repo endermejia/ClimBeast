@@ -27,6 +27,7 @@ import { RoutesService } from '../../services/routes.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
 import { ToposService } from '../../services/topos.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import {
   ClimbingKind,
@@ -410,8 +411,14 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   private readonly supabase = inject(SupabaseService);
   private readonly toast = inject(ToastService);
   private readonly appDialogs = inject(AppDialogsService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
+
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () => this.hasUnsavedChanges(),
+    { dialogContext: this.context },
+  );
 
   private readonly unlinkedRouteIds = new Set<string | number>();
   private readonly newlyLinkedRouteIds = new Set<string | number>();
@@ -843,6 +850,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   );
 
   routesReordered = false;
+  private readonly initialLineWidth: number;
   private readonly initialPathsSerialized = new Map<string, string>();
 
   constructor() {
@@ -869,8 +877,20 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
         this.initialPathsSerialized.set(String(tr.route_id), '');
       }
     });
+    this.initialLineWidth = this.lineWidth();
     this.historyState.set(
       createHistoryState(createPathsSnapshot(this.pathsMap)),
+    );
+  }
+
+  private hasUnsavedChanges(): boolean {
+    return (
+      this.canUndo() ||
+      this.routesReordered ||
+      this.newIndoorRoutes.length > 0 ||
+      this.newlyLinkedRouteIds.size > 0 ||
+      this.unlinkedRouteIds.size > 0 ||
+      this.lineWidth() !== this.initialLineWidth
     );
   }
 
@@ -1582,7 +1602,8 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     }
   }
 
-  close(): void {
+  async close(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
     if (this.newIndoorRoutes.length > 0) {
       const idsToDelete = this.newIndoorRoutes.map((r) => r.id);
       void Promise.all(idsToDelete.map((id) => this.indoor.deleteRoute(id)));
@@ -1595,10 +1616,12 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.indoorData.topoDetailResource.reload();
       this.indoor.reloadCenterRoutes();
     }
+    this.unsavedGuard.markClean();
     this.context.completeWith(false);
   }
 
   async saveAll(): Promise<void> {
+    if (this.loading()) return;
     this.loading.set(true);
     try {
       const pathsToUpdate = buildPathsToUpdate(
@@ -1610,6 +1633,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
 
       if (!this.context.data.standalone) {
         // Return paths to caller
+        this.unsavedGuard.markClean();
         this.context.completeWith({
           saved: true,
           paths: pathsToUpdate,
@@ -1716,6 +1740,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       }
 
       this.toast.success('messages.toasts.pathsSaved');
+      this.unsavedGuard.markClean();
       this.context.completeWith(true);
     } catch (error) {
       console.error('Error saving paths:', error);

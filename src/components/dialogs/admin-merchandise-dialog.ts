@@ -29,8 +29,8 @@ import { injectContext } from '@taiga-ui/polymorpheus';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { MerchandiseService } from '../../services/merchandise.service';
-
 import { ToastService } from '../../services/toast.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import { MerchandiseItemDetail, MerchandiseStock } from '../../models';
 
@@ -335,7 +335,7 @@ const MERCHANDISE_CATEGORIES = [
           appearance="flat"
           size="m"
           type="button"
-          (click)="context.completeWith(null)"
+          (click)="cancel()"
         >
           {{ 'cancel' | translate }}
         </button>
@@ -345,6 +345,7 @@ const MERCHANDISE_CATEGORIES = [
             appearance="primary"
             size="m"
             type="button"
+            [disabled]="isSaving() || isUploading()"
             (click)="save()"
           >
             {{ 'save' | translate }}
@@ -366,6 +367,7 @@ export class AdminMerchandiseDialogComponent {
   private readonly toast = inject(ToastService);
   private readonly translate = inject(TranslateService);
   private readonly dialogs = inject(TuiDialogService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
 
   readonly isSaving = signal(false);
   readonly isUploading = signal(false);
@@ -395,6 +397,19 @@ export class AdminMerchandiseDialogComponent {
     available_sizes: this.context.data?.available_sizes || [],
     available_colors: this.context.data?.available_colors || [],
   });
+
+  private readonly initialModelJson = JSON.stringify(this.model());
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () =>
+      JSON.stringify(this.model()) !== this.initialModelJson ||
+      this.newPhotos().length > 0,
+    { dialogContext: this.context },
+  );
+
+  async cancel(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
+    this.context.completeWith(null);
+  }
 
   protected onSizesChange(sizes: string[]): void {
     this.updateModel('available_sizes', sizes);
@@ -522,6 +537,7 @@ export class AdminMerchandiseDialogComponent {
   }
 
   async save() {
+    if (this.isSaving() || this.isUploading()) return;
     this.isSaving.set(true);
     try {
       const model = this.model();
@@ -549,6 +565,7 @@ export class AdminMerchandiseDialogComponent {
         this.toast.success(
           this.translate.instant('merchandising.items.saveSuccess'),
         );
+        this.unsavedGuard.markClean();
         this.context.completeWith(result);
       } else {
         this.toast.error(

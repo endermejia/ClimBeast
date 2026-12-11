@@ -137,6 +137,7 @@ interface ProfileSearchResult {
                         size="xs"
                         appearance="primary"
                         type="button"
+                        [disabled]="grantingUserId() !== null"
                         (click)="grantAccess(user)"
                       >
                         {{ 'areas.grantAccess' | translate }}
@@ -261,6 +262,7 @@ export class AreaAccessManagerDialogComponent {
   readonly areaId = this.context.data.areaId;
   readonly searchQuery = signal('');
   readonly isSearching = signal(false);
+  readonly grantingUserId = signal<string | null>(null);
 
   // List of users who currently have access
   readonly accessListResource = resource({
@@ -358,6 +360,8 @@ export class AreaAccessManagerDialogComponent {
   }).value;
 
   async grantAccess(user: ProfileSearchResult): Promise<void> {
+    if (this.grantingUserId() !== null) return;
+    this.grantingUserId.set(user.id);
     try {
       await this.supabase.whenReady();
       const { error } = await this.supabase.client
@@ -377,6 +381,8 @@ export class AreaAccessManagerDialogComponent {
     } catch (err) {
       console.error('[AreaAccessManager] Error granting access', err);
       handleErrorToast(err, this.toast);
+    } finally {
+      this.grantingUserId.set(null);
     }
   }
 

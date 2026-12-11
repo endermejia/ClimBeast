@@ -182,7 +182,8 @@ import { CustomCarouselComponent } from '../ui/custom-carousel';
               (item.available_sizes?.length &&
                 (!selectedSize() || !stockMap()[selectedSize()!])) ||
               (item.available_colors?.length && !selectedColor()) ||
-              !canAddMore()
+              !canAddMore() ||
+              isAdding()
             "
           >
             {{ 'merchandising.buy' | translate }}
@@ -275,19 +276,27 @@ export class MerchandiseItemDialogComponent {
     return this.cartQtyForSelection() < max;
   });
 
-  async addToCart(): Promise<void> {
-    await this.cartService.addItem({
-      id: this.item.id,
-      name: this.item.name,
-      price: this.item.price,
-      image_urls: this.item.image_urls,
-      type: 'merchandise',
-      selectedSize: this.selectedSize(),
-      selectedColor: this.selectedColor(),
-      maxStock: this.stockForSelection(),
-    });
+  protected readonly isAdding = signal(false);
 
-    this.cartService.showCart.set(true);
-    this.context.completeWith(undefined);
+  async addToCart(): Promise<void> {
+    if (this.isAdding()) return;
+    this.isAdding.set(true);
+    try {
+      await this.cartService.addItem({
+        id: this.item.id,
+        name: this.item.name,
+        price: this.item.price,
+        image_urls: this.item.image_urls,
+        type: 'merchandise',
+        selectedSize: this.selectedSize(),
+        selectedColor: this.selectedColor(),
+        maxStock: this.stockForSelection(),
+      });
+
+      this.cartService.showCart.set(true);
+      this.context.completeWith(undefined);
+    } finally {
+      this.isAdding.set(false);
+    }
   }
 }

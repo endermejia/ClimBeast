@@ -44,6 +44,7 @@ import { IndoorService } from '../../services/indoor.service';
 import { SlugService } from '../../services/slug.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import {
   DEFAULT_INDOOR_CENTER_PERMISSIONS,
@@ -396,7 +397,12 @@ import {
         </button>
         <tui-loader [loading]="isSaving() || isUploading()" [overlay]="true">
           <button
-            [disabled]="centerForm.name().invalid()"
+            [disabled]="
+              centerForm.name().invalid() ||
+              isSaving() ||
+              isUploading() ||
+              centerForm().submitting()
+            "
             tuiButton
             size="m"
             appearance="primary"
@@ -420,6 +426,7 @@ export class IndoorCenterFormComponent {
   private readonly dialogs = inject(TuiDialogService);
   private readonly cache = inject(CacheService);
   private readonly translate = inject(TranslateService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
   private readonly isBrowser = inject(IS_BROWSER);
 
   private readonly _dialogCtx: TuiDialogContext<
@@ -437,6 +444,16 @@ export class IndoorCenterFormComponent {
       return null;
     }
   })();
+
+  private hasManualEdits = false;
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () =>
+      this.centerForm().dirty() ||
+      this.hasManualEdits ||
+      this.newPhotos().length > 0 ||
+      this.newAvatarPhoto() !== null,
+    { dialogContext: this._dialogCtx },
+  );
 
   centerData: InputSignal<Partial<IndoorCenterDto> | undefined> = input<
     Partial<IndoorCenterDto> | undefined
@@ -802,6 +819,7 @@ export class IndoorCenterFormComponent {
           this.translate.instant('merchandising.items.saveSuccess'),
         );
 
+        this.unsavedGuard.markClean();
         if (this._dialogCtx) {
           this._dialogCtx.completeWith(true);
         }
@@ -816,7 +834,8 @@ export class IndoorCenterFormComponent {
     });
   }
 
-  goBack(): void {
+  async goBack(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
     if (this._dialogCtx) {
       this._dialogCtx.$implicit.complete();
     } else {
@@ -825,14 +844,17 @@ export class IndoorCenterFormComponent {
   }
 
   onCoordinatesChange({ latitude, longitude }: CoordinatesValue): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, latitude, longitude }));
   }
 
   onDescriptionChange(value: string): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, description: value }));
   }
 
   onWarningChange(value: string): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, warning: value }));
   }
 }

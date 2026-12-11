@@ -39,6 +39,7 @@ import { AuthStateService } from '../../services/auth-state.service';
 import { IndoorService } from '../../services/indoor.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import {
   ClimbingKind,
@@ -285,6 +286,7 @@ export default class IndoorRouteFormComponent {
   private readonly supabase = inject(SupabaseService);
   private readonly isBrowser = inject(IS_BROWSER);
   private readonly toast = inject(ToastService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
   protected readonly translate = inject(TranslateService);
 
   private equippersTouched = false;
@@ -293,6 +295,11 @@ export default class IndoorRouteFormComponent {
     injectContext<
       TuiDialogContext<boolean | IndoorRouteDto, IndoorRouteFormData>
     >();
+
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () => this.rForm().dirty() || this.equippersTouched,
+    { dialogContext: this.context },
+  );
 
   protected readonly hideTopo = computed(() => !!this.context.data.hideTopo);
   protected readonly isSaving = signal(false);
@@ -523,7 +530,8 @@ export default class IndoorRouteFormComponent {
     };
   }
 
-  protected onCancel(): void {
+  protected async onCancel(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
     this.context.completeWith(false);
   }
 
@@ -634,6 +642,7 @@ export default class IndoorRouteFormComponent {
           }
         }
 
+        this.unsavedGuard.markClean();
         this.context.completeWith(savedRoute ?? true);
       } catch (e) {
         console.error('[IndoorRouteFormComponent] Error saving route:', e);

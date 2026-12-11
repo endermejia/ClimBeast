@@ -104,7 +104,9 @@ import { IS_BROWSER } from '../../app/is-browser';
           {{ 'cancel' | translate }}
         </button>
         <button
-          [disabled]="model().selectedParkings.length === 0"
+          [disabled]="
+            model().selectedParkings.length === 0 || linkForm().submitting()
+          "
           tuiButton
           size="m"
           appearance="primary"

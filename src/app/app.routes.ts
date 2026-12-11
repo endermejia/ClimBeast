@@ -1,4 +1,4 @@
-import { Routes } from '@angular/router';
+import { Route, Routes } from '@angular/router';
 
 import {
   adminGuard,
@@ -9,9 +9,23 @@ import {
 import { authGuard } from '../guard/auth.guard';
 import { noAuthGuard } from '../guard/no-auth.guard';
 import { rootRedirectGuard } from '../guard/root-redirect.guard';
+import { unsavedChangesGuard } from '../guard/unsaved-changes.guard';
 import { PageNotFoundComponent } from '../pages/marketing/page-not-found';
 
-export const routes: Routes = [
+function withUnsavedChangesGuard(routeList: Routes): Routes {
+  return routeList.map((route): Route => {
+    const next: Route = { ...route };
+    if (next.children) {
+      next.children = withUnsavedChangesGuard(next.children);
+    }
+    if (next.component || next.loadComponent) {
+      next.canDeactivate = [...(next.canDeactivate ?? []), unsavedChangesGuard];
+    }
+    return next;
+  });
+}
+
+const rawRoutes: Routes = [
   {
     path: 'home',
     canMatch: [authGuard],
@@ -375,3 +389,5 @@ export const routes: Routes = [
     component: PageNotFoundComponent,
   },
 ];
+
+export const routes: Routes = withUnsavedChangesGuard(rawRoutes);

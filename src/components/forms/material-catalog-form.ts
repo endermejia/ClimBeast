@@ -24,6 +24,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { MaterialCatalogService } from '../../services/material-catalog.service';
 import { ToastService } from '../../services/toast.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import type { MaterialCatalogItem } from '../../models';
 
@@ -259,7 +260,12 @@ export interface MaterialCatalogFormData {
             appearance="primary"
             type="button"
             (click)="save()"
-            [disabled]="!model().name.trim() || model().price <= 0"
+            [disabled]="
+              !model().name.trim() ||
+              model().price <= 0 ||
+              isSaving() ||
+              isUploading()
+            "
           >
             {{ 'save' | translate }}
           </button>
@@ -275,6 +281,7 @@ export class MaterialCatalogFormComponent {
   private readonly toast = inject(ToastService);
   private readonly dialogs = inject(TuiDialogService);
   private readonly translate = inject(TranslateService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
 
   readonly isSaving = signal(false);
   readonly isUploading = signal(false);
@@ -291,6 +298,14 @@ export class MaterialCatalogFormComponent {
     active: true,
   });
 
+  private readonly initialModelJson: string;
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () =>
+      JSON.stringify(this.model()) !== this.initialModelJson ||
+      this.newPhoto() !== null,
+    { dialogContext: this.context },
+  );
+
   constructor() {
     const item = this.context.data?.itemData;
     if (item) {
@@ -302,6 +317,7 @@ export class MaterialCatalogFormComponent {
         active: item.active,
       });
     }
+    this.initialModelJson = JSON.stringify(this.model());
   }
 
   updateModel<K extends keyof ReturnType<typeof this.model>>(
@@ -355,11 +371,13 @@ export class MaterialCatalogFormComponent {
     this.model.update((m) => ({ ...m, image_url: '' }));
   }
 
-  onCancel(): void {
+  async onCancel(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
     this.context.completeWith(false);
   }
 
   async save(): Promise<void> {
+    if (this.isSaving() || this.isUploading()) return;
     const m = this.model();
     if (!m.name.trim() || m.price <= 0) return;
 
@@ -398,11 +416,13 @@ export class MaterialCatalogFormComponent {
           payload,
         );
         if (ok) {
+          this.unsavedGuard.markClean();
           this.context.completeWith(true);
         }
       } else {
         const res = await this.catalogService.createMaterialItem(payload);
         if (res) {
+          this.unsavedGuard.markClean();
           this.context.completeWith(true);
         }
       }

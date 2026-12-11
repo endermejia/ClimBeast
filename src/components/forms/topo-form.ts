@@ -52,6 +52,7 @@ import { OutdoorDataService } from '../../services/outdoor-data.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
 import { ToposService } from '../../services/topos.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import {
   GRADE_NUMBER_TO_LABEL,
@@ -463,7 +464,9 @@ import { GradeComponent } from '../ui/avatar-grade';
         </button>
         <button
           [disabled]="
-            topoForm.name().invalid() || topoForm.shade_change_hour().invalid()
+            topoForm.name().invalid() ||
+            topoForm.shade_change_hour().invalid() ||
+            topoForm().submitting()
           "
           tuiButton
           size="m"
@@ -489,6 +492,7 @@ export class TopoFormComponent {
   private readonly supabase = inject(SupabaseService);
   protected readonly indoor = inject(IndoorService);
   private readonly authState = inject(AuthStateService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
 
   private readonly _dialogCtx: TuiDialogContext<
     string | boolean | null,
@@ -815,12 +819,24 @@ export class TopoFormComponent {
     return val ? TuiTime.fromString(val) : null;
   });
 
+  private hasManualEdits = false;
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () =>
+      this.topoForm().dirty() ||
+      this.hasManualEdits ||
+      this.pendingPaths().length > 0 ||
+      this.pendingNewIndoorRouteIds().length > 0,
+    { dialogContext: this._dialogCtx },
+  );
+
   onShadeChangeHourChange(time: TuiTime | null): void {
+    this.hasManualEdits = true;
     const val = time ? time.toString().slice(0, 5) : null;
     this.model.update((m) => ({ ...m, shade_change_hour: val }));
   }
 
   onPhotoControlChange(file: File | null): void {
+    this.hasManualEdits = true;
     if (file && file.size > 50 * 1024 * 1024) {
       this.toast.error('topos.fileTooLarge');
       this.model.update((m) => ({ ...m, photoControl: null }));
@@ -835,10 +851,12 @@ export class TopoFormComponent {
   onSelectedCragsChange(
     crags: { id: number; name: string; slug: string }[],
   ): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, selectedCrags: crags }));
   }
 
   onSelectedRoutesChange(routes: RouteDto[]): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, selectedRoutes: routes }));
   }
 
@@ -1116,6 +1134,7 @@ export class TopoFormComponent {
             this.indoor.reloadCenterRoutes();
           }
 
+          this.unsavedGuard.markClean();
           if (this._dialogCtx) {
             this._dialogCtx.completeWith(true);
           }
@@ -1163,6 +1182,7 @@ export class TopoFormComponent {
           await this.handleTopoPaths(topo);
           this.outdoorDataService.cragsListResource.reload();
           this.outdoorDataService.cragDetailResource.reload();
+          this.unsavedGuard.markClean();
           if (this._dialogCtx) {
             this._dialogCtx.completeWith(topo?.slug || true);
           }
@@ -1193,6 +1213,7 @@ export class TopoFormComponent {
           await this.handleTopoPaths(topo);
           this.outdoorDataService.cragsListResource.reload();
           this.outdoorDataService.cragDetailResource.reload();
+          this.unsavedGuard.markClean();
           if (this._dialogCtx) {
             this._dialogCtx.completeWith(topo?.slug || true);
           }
@@ -1506,7 +1527,8 @@ export class TopoFormComponent {
     }
   }
 
-  goBack(): void {
+  async goBack(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
     const idsToDelete = this.pendingNewIndoorRouteIds();
     if (idsToDelete.length > 0) {
       void Promise.all(idsToDelete.map((id) => this.indoor.deleteRoute(id)));

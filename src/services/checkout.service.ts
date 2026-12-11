@@ -21,7 +21,7 @@ export class CheckoutService {
   async startStripeCheckout(
     shippingInfo: Record<string, unknown>,
   ): Promise<void> {
-    if (!this.isBrowser) return;
+    if (!this.isBrowser || this.loading()) return;
     this.loading.set(true);
     this.error.set(null);
 

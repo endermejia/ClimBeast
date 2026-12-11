@@ -34,6 +34,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { ParkingsService } from '../../services/parkings.service';
 import { ToastService } from '../../services/toast.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import { ParkingDto } from '../../models';
 
@@ -116,7 +117,8 @@ interface MinimalParking {
             parkingForm.name().invalid() ||
             !model().latitude ||
             !model().longitude ||
-            (!parkingForm.name().dirty() && !isEdit())
+            (!parkingForm.name().dirty() && !isEdit()) ||
+            parkingForm().submitting()
           "
           tuiButton
           size="m"
@@ -134,6 +136,7 @@ export class ParkingFormComponent {
   private readonly parkings = inject(ParkingsService);
   private readonly location = inject(Location);
   private readonly toast = inject(ToastService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
   private readonly _dialogCtx: TuiDialogContext<
     ParkingDto | boolean | null,
     {
@@ -157,6 +160,12 @@ export class ParkingFormComponent {
       return null;
     }
   })();
+
+  private hasManualEdits = false;
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () => this.parkingForm().dirty() || this.hasManualEdits,
+    { dialogContext: this._dialogCtx },
+  );
 
   // Alternative inputs for embedded use
   cragId: InputSignal<number | undefined> = input<number | undefined>(
@@ -264,10 +273,11 @@ export class ParkingFormComponent {
           }
         }
 
+        this.unsavedGuard.markClean();
         if (this._dialogCtx) {
           this._dialogCtx.completeWith(result || true);
         } else {
-          this.goBack();
+          void this.goBack();
         }
       } catch (error) {
         console.error(
@@ -279,7 +289,8 @@ export class ParkingFormComponent {
     });
   }
 
-  goBack(): void {
+  async goBack(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
     if (this._dialogCtx) {
       this._dialogCtx.$implicit.complete();
     } else {
@@ -288,10 +299,12 @@ export class ParkingFormComponent {
   }
 
   onCoordinatesChange({ latitude, longitude }: CoordinatesValue): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, latitude, longitude }));
   }
 
   onSizeChange(value: number | null): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, size: value ?? 0 }));
   }
 }

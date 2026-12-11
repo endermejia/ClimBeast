@@ -49,6 +49,7 @@ import { IndoorService } from '../../services/indoor.service';
 import { RoutesService } from '../../services/routes.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import {
   AscentDialogData,
@@ -619,7 +620,9 @@ import { CounterComponent } from '../ui/counter';
         </button>
         <button
           [disabled]="
-            ascentForm.date().invalid() || ascentForm.type().invalid()
+            ascentForm.date().invalid() ||
+            ascentForm.type().invalid() ||
+            ascentForm().submitting()
           "
           tuiButton
           size="m"
@@ -642,6 +645,7 @@ export default class AscentFormComponent {
   private readonly appDialogs = inject(AppDialogsService);
   private readonly dialogs = inject(TuiDialogService);
   private readonly indoorService = inject(IndoorService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
   private readonly ascentDatePipe = new AscentDatePipe();
 
   private readonly _dialogCtx: TuiDialogContext<
@@ -654,6 +658,12 @@ export default class AscentFormComponent {
       return null;
     }
   })();
+
+  private hasManualEdits = false;
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () => this.ascentForm().dirty() || this.hasManualEdits,
+    { dialogContext: this._dialogCtx },
+  );
 
   routeId: InputSignal<number | string | undefined> = input<
     number | string | undefined
@@ -1171,6 +1181,7 @@ export default class AscentFormComponent {
       } catch (error) {
         handleErrorToast(error, this.toast);
       } finally {
+        this.unsavedGuard.markClean();
         this._dialogCtx?.completeWith(true);
       }
     });
@@ -1282,15 +1293,18 @@ export default class AscentFormComponent {
     } catch (error) {
       handleErrorToast(error, this.toast);
     } finally {
+      this.unsavedGuard.markClean();
       this._dialogCtx?.completeWith(true);
     }
   }
 
-  cancel(): void {
+  async cancel(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
     this._dialogCtx?.completeWith(false);
   }
 
   setType(id: AscentType): void {
+    this.hasManualEdits = true;
     if (id === AscentTypes.ATTEMPT) {
       this.attemptSelected();
     } else {
@@ -1300,15 +1314,18 @@ export default class AscentFormComponent {
 
   onDateChange(date: TuiDay | null): void {
     if (date) {
+      this.hasManualEdits = true;
       this.model.update((m) => ({ ...m, date }));
     }
   }
 
   onAttemptsChange(attempts: number | null): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, attempts }));
   }
 
   onPhotoFileChange(file: File | null): void {
+    this.hasManualEdits = true;
     if (file) {
       this.isProcessingPhoto.set(true);
       this.editPhoto(file, undefined);
@@ -1318,14 +1335,17 @@ export default class AscentFormComponent {
   }
 
   onRateChange(rate: number): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, rate }));
   }
 
   onGradeChange(grade: number | null): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, grade }));
   }
 
   onCommentChange(comment: string): void {
+    this.hasManualEdits = true;
     this.model.update((m) => ({ ...m, comment }));
   }
 }

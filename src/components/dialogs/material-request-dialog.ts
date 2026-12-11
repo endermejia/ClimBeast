@@ -18,6 +18,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { AreaMaterialRequestsService } from '../../services/area-material-requests.service';
 import { MaterialCatalogService } from '../../services/material-catalog.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import type { MaterialCatalogItem } from '../../models';
 
@@ -230,7 +231,7 @@ export interface MaterialRequestDialogData {
             appearance="flat"
             size="m"
             type="button"
-            (click)="context.completeWith(false)"
+            (click)="cancel()"
           >
             {{ 'cancel' | translate }}
           </button>
@@ -255,6 +256,14 @@ export class MaterialRequestDialogComponent {
     injectContext<TuiDialogContext<boolean, MaterialRequestDialogData>>();
   protected readonly catalogService = inject(MaterialCatalogService);
   protected readonly requestsService = inject(AreaMaterialRequestsService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
+
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () =>
+      Object.keys(this.quantities()).length > 0 ||
+      this.notes().trim().length > 0,
+    { dialogContext: this.context },
+  );
 
   readonly catalogResource = resource<MaterialCatalogItem[], void>({
     loader: () => this.catalogService.loadCatalog(false),
@@ -309,6 +318,11 @@ export class MaterialRequestDialogComponent {
     );
   });
 
+  async cancel(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
+    this.context.completeWith(false);
+  }
+
   async submitRequest(): Promise<void> {
     if (!this.canSubmit()) return;
 
@@ -329,6 +343,7 @@ export class MaterialRequestDialogComponent {
     );
 
     if (result !== null) {
+      this.unsavedGuard.markClean();
       this.context.completeWith(true);
     }
   }
