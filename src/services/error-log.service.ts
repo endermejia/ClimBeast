@@ -3,7 +3,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { SupabaseNotInitializedError } from '../models';
 
 import { STORAGE_KEYS } from '../constants';
-import { isNetworkError, safeStringify } from '../utils';
+import { classifyAuthError, isNetworkError, safeStringify } from '../utils';
 
 import { IS_BROWSER } from '../app/is-browser';
 import { SsrError } from '../errors/ssr.error';
@@ -59,12 +59,15 @@ export class ErrorLogService {
     error: unknown,
     severity: ErrorSeverity = 'error',
     context?: string,
+    options: { includeNetwork?: boolean } = {},
   ): Promise<void> {
     if (!this.isBrowser) return;
+    const includeNetwork = options.includeNetwork === true;
 
     // Do not log client network disconnects, aborted fetches, or SSR/init guards to database
+    // (unless the caller explicitly needs them, e.g. critical auth flows)
     if (
-      isNetworkError(error) ||
+      (!includeNetwork && isNetworkError(error)) ||
       error instanceof SupabaseNotInitializedError ||
       error instanceof SsrError
     ) {
@@ -90,7 +93,10 @@ export class ErrorLogService {
     }
 
     // Do not log network drops or load failures to database
-    if (/Load failed|Failed to fetch|NetworkError/i.test(trimmed)) {
+    if (
+      !includeNetwork &&
+      /Load failed|Failed to fetch|NetworkError/i.test(trimmed)
+    ) {
       return;
     }
 
@@ -134,6 +140,18 @@ export class ErrorLogService {
     } catch {
       // Suppress console output if DB insert fails
     }
+  }
+
+  /**
+   * Logs a Supabase Auth failure with a classified severity and a context that
+   * identifies the failing step (e.g. `auth.updatePassword:updateUser`).
+   * Network failures are included, since in auth flows they are meaningful.
+   */
+  async logAuthError(error: unknown, context: string): Promise<void> {
+    const { severity, kind } = classifyAuthError(error);
+    await this.logError(error, severity, `${context} [${kind}]`, {
+      includeNetwork: true,
+    });
   }
 
   async getErrorLogsCount(): Promise<number> {
@@ -290,13 +308,30 @@ export class ErrorLogService {
       let stack = error.stack ?? null;
       let code: string | null = null;
 
+      // Supabase Auth/Postgrest errors expose `code` (error_code) and `status`
+      const errRec = error as unknown as Record<string, unknown>;
+      if (typeof errRec['code'] === 'string' && errRec['code']) {
+        code = errRec['code'];
+      } else if (typeof errRec['status'] === 'number') {
+        code = String(errRec['status']);
+      }
+      if (
+        message &&
+        message !== '[object Object]' &&
+        error.name &&
+        error.name !== 'Error' &&
+        !message.startsWith(error.name)
+      ) {
+        message = `${error.name}: ${message}`;
+      }
+
       if (
         'context' in error &&
         error.context &&
         typeof error.context === 'object'
       ) {
         const ctx = error.context as Record<string, unknown>;
-        if (typeof ctx['status'] === 'number') {
+        if (typeof ctx['status'] === 'number' && !code) {
           code = String(ctx['status']);
         }
       }

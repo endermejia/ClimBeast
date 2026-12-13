@@ -72,7 +72,7 @@ export class ToastService {
     severity: ErrorSeverity = 'error',
     context?: string,
   ): void {
-    this.errorLog.logError(error, severity, context);
+    void this.errorLog.logError(error, severity, context);
   }
 
   showWithUndo(

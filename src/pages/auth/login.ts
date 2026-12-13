@@ -25,11 +25,16 @@ import { TuiCardLarge, TuiForm, TuiHeader } from '@taiga-ui/layout';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { ErrorLogService } from '../../services/error-log.service';
 import { SupabaseService } from '../../services/supabase.service';
 
 import { CONSENT_VERSION } from '../../models';
 
-import { isComplexPassword, isValidEmail } from '../../utils';
+import {
+  classifyAuthError,
+  isComplexPassword,
+  isValidEmail,
+} from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
 
@@ -404,6 +409,7 @@ import { IS_BROWSER } from '../../app/is-browser';
 })
 export class LoginComponent {
   private readonly supabase = inject(SupabaseService);
+  private readonly errorLog = inject(ErrorLogService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly isBrowser = inject(IS_BROWSER);
@@ -546,7 +552,8 @@ export class LoginComponent {
       );
       if (error) {
         // Do not surface provider raw messages; show translated key
-        this.error.set('errors.invalidCredentials');
+        this.reportAuthError(error, 'auth.login');
+        this.error.set(this.authErrorKey(error, 'errors.invalidCredentials'));
         return;
       }
       // If email confirmation is required, Supabase may not return session immediately
@@ -556,8 +563,9 @@ export class LoginComponent {
       }
       this.error.set(null);
       void this.router.navigateByUrl('/home');
-    } catch {
-      this.error.set('errors.unexpected');
+    } catch (e) {
+      this.reportAuthError(e, 'auth.login:exception');
+      this.error.set(this.authErrorKey(e));
     } finally {
       this.loading.set(false);
     }
@@ -596,7 +604,8 @@ export class LoginComponent {
         },
       );
       if (error) {
-        this.error.set('auth.registrationError');
+        this.reportAuthError(error, 'auth.register');
+        this.error.set(this.authErrorKey(error, 'auth.registrationError'));
         return;
       }
       // In most projects, signup requires email confirmation
@@ -605,8 +614,9 @@ export class LoginComponent {
       this.isRegister.set(false);
       this.acceptTerms.set(false);
       this.acceptPrivacy.set(false);
-    } catch {
-      this.error.set('errors.unexpected');
+    } catch (e) {
+      this.reportAuthError(e, 'auth.register:exception');
+      this.error.set(this.authErrorKey(e));
     } finally {
       this.loading.set(false);
     }
@@ -631,12 +641,14 @@ export class LoginComponent {
       }
       const { error } = await this.supabase.resetPassword(email, redirectTo);
       if (error) {
-        this.error.set('errors.unexpected');
+        this.reportAuthError(error, 'auth.resetPassword');
+        this.error.set(this.authErrorKey(error));
         return;
       }
       this.error.set('auth.resetEmailSent');
-    } catch {
-      this.error.set('errors.unexpected');
+    } catch (e) {
+      this.reportAuthError(e, 'auth.resetPassword:exception');
+      this.error.set(this.authErrorKey(e));
     } finally {
       this.loading.set(false);
     }
@@ -660,21 +672,44 @@ export class LoginComponent {
       return;
     }
     this.loading.set(true);
+    // Tracks the failing step so the error log tells apart client-side failures
+    // (client not ready, lock, network) from rejections returned by Supabase.
+    let step = 'whenReady';
     try {
       await this.supabase.whenReady();
+      step = 'updateUser';
       const { error } = await this.supabase.updatePassword(npw);
       if (error) {
-        this.error.set('errors.unexpected');
+        this.reportAuthError(error, `auth.updatePassword:${step}`);
+        this.error.set(this.authErrorKey(error));
         return;
       }
       this.error.set('auth.passwordUpdated');
       this.newPassword.set('');
       this.confirmPassword.set('');
       void this.router.navigateByUrl('/home');
-    } catch {
-      this.error.set('errors.unexpected');
+    } catch (e) {
+      this.reportAuthError(e, `auth.updatePassword:${step}:exception`);
+      this.error.set(this.authErrorKey(e));
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** Translation key for an auth failure; unknown errors use `fallback`. */
+  private authErrorKey(error: unknown, fallback = 'errors.unexpected'): string {
+    const { kind, messageKey } = classifyAuthError(error);
+    return kind === 'unknown' ? fallback : messageKey;
+  }
+
+  /** Stores the auth failure in `error_logs` with session diagnostics. */
+  private reportAuthError(error: unknown, context: string): void {
+    const hasSession = this.supabase.session() ? 'yes' : 'no';
+    const event = this.supabase.lastAuthEvent() ?? 'none';
+    const recovery = this.isRecovery() ? 'yes' : 'no';
+    void this.errorLog.logAuthError(
+      error,
+      `${context} (session=${hasSession}, event=${event}, recovery=${recovery})`,
+    );
   }
 }
