@@ -267,6 +267,7 @@ export function calculateRouteMoves(path?: TopoPath | null): number {
 export interface RouteRenderMetrics {
   strokeW: number;
   haloW: number;
+  climbedGlowW: number;
   lineDash: string;
   circleDash: string;
   hitW: number;
@@ -290,6 +291,8 @@ export function computeRouteRenderMetrics(
     (isDashed ? 2.5 : 1.5) * scale,
     strokeW * (isDashed ? 0.85 : 0.55),
   );
+  const haloW = strokeW + haloDelta;
+  const climbedGlowW = haloW + Math.min(3.5 * scale, strokeW * 0.7);
   const dashLen = Math.max(1.2 * scale, Math.min(10 * scale, strokeW * 2.5));
   const circleDashLen = Math.max(
     1.2 * scale,
@@ -303,7 +306,8 @@ export function computeRouteRenderMetrics(
 
   return {
     strokeW,
-    haloW: strokeW + haloDelta,
+    haloW,
+    climbedGlowW,
     lineDash: isDashed ? `${dashLen}, ${dashLen}` : 'none',
     circleDash: isDashed ? `${circleDashLen}, ${circleDashLen}` : 'none',
     hitW,

@@ -95,13 +95,29 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                   @let ptColor =
                     pt.state | topoPointStateColor: tr.style.stroke;
                   @let badge = pt.state | topoPointStateBadge;
+                  @if (tr.climbed) {
+                    <circle
+                      data-climbed-glow
+                      [attr.cx]="pt.x * 1000"
+                      [attr.cy]="pt.y * hScale"
+                      [attr.r]="circleR"
+                      fill="none"
+                      stroke="#4ADE80"
+                      stroke-opacity="0.45"
+                      [attr.stroke-width]="tr.climbedGlowW"
+                      [attr.stroke-dasharray]="tr.circleDash"
+                      stroke-linejoin="round"
+                      stroke-linecap="round"
+                      class="transition-opacity duration-200"
+                    />
+                  }
                   <circle
                     [attr.cx]="pt.x * 1000"
                     [attr.cy]="pt.y * hScale"
                     [attr.r]="circleR"
                     fill="none"
-                    stroke="white"
-                    [style.opacity]="tr.style.isDashed ? 1 : 0.7"
+                    [attr.stroke]="tr.climbed ? '#22C55E' : 'white'"
+                    [style.opacity]="tr.climbed || tr.style.isDashed ? 1 : 0.7"
                     [attr.stroke-width]="tr.haloW"
                     [attr.stroke-dasharray]="tr.circleDash"
                     stroke-linejoin="round"
@@ -153,11 +169,25 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                   }
                 }
               } @else {
+                @if (tr.climbed) {
+                  <polyline
+                    data-climbed-glow
+                    [attr.points]="tr.pointsString"
+                    fill="none"
+                    stroke="#4ADE80"
+                    stroke-opacity="0.45"
+                    [attr.stroke-width]="tr.climbedGlowW"
+                    [attr.stroke-dasharray]="tr.lineDash"
+                    stroke-linejoin="round"
+                    stroke-linecap="round"
+                    class="transition-opacity duration-200"
+                  />
+                }
                 <polyline
                   [attr.points]="tr.pointsString"
                   fill="none"
-                  stroke="white"
-                  [style.opacity]="tr.style.isDashed ? 1 : 0.7"
+                  [attr.stroke]="tr.climbed ? '#22C55E' : 'white'"
+                  [style.opacity]="tr.climbed || tr.style.isDashed ? 1 : 0.7"
                   [attr.stroke-width]="tr.haloW"
                   [attr.stroke-dasharray]="tr.lineDash"
                   stroke-linejoin="round"

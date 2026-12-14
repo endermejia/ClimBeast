@@ -78,6 +78,7 @@ describe('RouteTopoPreviewComponent', () => {
     expect(polylines.length).toBeGreaterThan(0);
     expect(polylines.length).toBeLessThanOrEqual(3);
     expect(hostEl.querySelector('[data-climbed-badge]')).toBeNull();
+    expect(hostEl.querySelector('[data-climbed-glow]')).toBeNull();
   });
 
   it('renders a green climbed badge when the route has a sent own_ascent', async () => {
@@ -108,6 +109,10 @@ describe('RouteTopoPreviewComponent', () => {
       '[data-climbed-badge]',
     );
     expect(badge).not.toBeNull();
+    const glow = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-climbed-glow]',
+    );
+    expect(glow).not.toBeNull();
   });
 
   it('renders nothing when imageUrl is null (e.g. no access)', async () => {

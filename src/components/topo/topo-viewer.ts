@@ -218,6 +218,11 @@ import {
                 size="m"
                 type="button"
                 class="flex-1 min-w-0"
+                [style.background]="
+                  selectedRouteClimbed()
+                    ? 'var(--tui-status-positive-pale)'
+                    : null
+                "
                 [tuiDropdown]="routeDropdownContent"
                 [(tuiDropdownOpen)]="routeDropdownOpen"
                 (click)="$event.stopPropagation()"
@@ -249,10 +254,14 @@ import {
                       new
                       type="button"
                       [attr.data-route-id]="item.route_id"
-                      [class.bg-(--tui-background-neutral-1)]="isSelected"
+                      [class.bg-(--tui-background-neutral-1)]="
+                        isSelected && !item.climbed
+                      "
                       [style.background]="
-                        item.climbed && !isSelected
-                          ? 'var(--tui-status-positive-pale)'
+                        item.climbed
+                          ? isSelected
+                            ? 'var(--tui-status-positive-pale-hover, var(--tui-status-positive-pale))'
+                            : 'var(--tui-status-positive-pale)'
                           : null
                       "
                       (click)="onRouteSelect(item.route_id)"
