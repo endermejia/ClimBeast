@@ -35,6 +35,13 @@ interface DbCrag {
   icon: string;
 }
 
+interface DbTopo {
+  title: string;
+  subtitle: string;
+  href: string;
+  icon: string;
+}
+
 interface DbRoute {
   title: string;
   subtitle: string;
@@ -60,6 +67,7 @@ interface DbIndoor {
 interface DbSearchResponse {
   areas?: DbArea[];
   crags?: DbCrag[];
+  topos?: DbTopo[];
   routes?: DbRoute[];
   users?: DbUser[];
   indoors?: DbIndoor[];
@@ -117,6 +125,18 @@ export class SearchService {
           }));
         }
 
+        // Process Topos
+        const topos = dbData?.topos || [];
+        if (topos.length > 0) {
+          results['topos'] = topos.map((t) => ({
+            title: t.title,
+            subtitle: t.subtitle,
+            href: t.href,
+            icon: t.icon || '@tui.image',
+            type: 'topo',
+          }));
+        }
+
         // Process Routes
         const routes = dbData?.routes || [];
         if (routes.length > 0) {
@@ -170,6 +190,7 @@ export class SearchService {
         const hasSearchResults =
           areas.length > 0 ||
           crags.length > 0 ||
+          topos.length > 0 ||
           routes.length > 0 ||
           users.length > 0 ||
           indoors.length > 0 ||
