@@ -54,6 +54,7 @@ import {
   ActiveArea,
   ActiveCrag,
   ActiveIndoorCenter,
+  ClimbingKinds,
   MerchandiseItemDetail,
   SearchAreaItem,
   SearchCragItem,
@@ -63,7 +64,7 @@ import {
 } from '../../models';
 
 import { CACHE_KEYS } from '../../constants';
-import { gradeToNumber } from '../../utils';
+import { gradeToNumber, sectorSlug, slugify } from '../../utils';
 
 import { GradeComponent } from './avatar-grade';
 import { TourHintComponent } from './tour-hint';
@@ -872,14 +873,37 @@ export class SearchDropdownComponent {
         }
         case 'import-route': {
           const anuRoute = item.data as SearchRouteItem;
+          const areaName = (
+            anuRoute.cragName ||
+            anuRoute.areaName ||
+            ''
+          ).trim();
+          const areaSlug =
+            (anuRoute.cragSlug || anuRoute.areaSlug || '').trim() ||
+            slugify(areaName);
+          const cragName = (anuRoute.sectorName || '').trim() || 'General';
+          const cragSlug =
+            (anuRoute.sectorSlug || '').trim() || sectorSlug(cragName);
+
           this.routesService.openRouteForm({
-            cragId: this.outdoorData.selectedCrag()?.id,
             routeData: {
               name: anuRoute.zlaggableName,
               slug: anuRoute.zlaggableSlug,
               grade: gradeToNumber(anuRoute.difficulty),
+              climbing_kind:
+                anuRoute.category === 0
+                  ? ClimbingKinds.SPORT
+                  : ClimbingKinds.BOULDER,
               eight_anu_route_slugs: [anuRoute.zlaggableSlug],
             },
+            eightAnuHint: areaName
+              ? {
+                  areaName,
+                  areaSlug,
+                  cragName,
+                  cragSlug,
+                }
+              : undefined,
           });
           break;
         }

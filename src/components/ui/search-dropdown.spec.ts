@@ -224,4 +224,54 @@ describe('SearchDropdownComponent', () => {
     fixture.detectChanges();
     expect(comp.searchOpen()).toBe(false);
   });
+
+  it('should pass 8a.nu area and crag hint when clicking import-route', () => {
+    fixture.detectChanges();
+    const comp = getDropdownComponent();
+    const routesService = TestBed.inject(RoutesService);
+
+    (
+      comp as unknown as {
+        onResultClick: (item: unknown, event?: Event) => void;
+      }
+    ).onResultClick({
+      title: 'Importar Quimera',
+      href: '',
+      type: 'import-route',
+      data: {
+        type: 3,
+        zlaggableName: 'Quimera',
+        zlaggableSlug: 'quimera',
+        zlaggableId: 1,
+        sectorName: 'Barranc del Cint',
+        sectorSlug: 'barranc-del-cint',
+        sectorId: 2,
+        cragName: 'Alcoi',
+        cragSlug: 'alcoi',
+        cragId: 3,
+        areaName: 'Alicante',
+        areaSlug: 'alicante',
+        countryName: 'Spain',
+        countrySlug: 'spain',
+        difficulty: '6b',
+        category: 0,
+      },
+    });
+
+    expect(routesService.openRouteForm).toHaveBeenCalledWith(
+      expect.objectContaining({
+        routeData: expect.objectContaining({
+          name: 'Quimera',
+          slug: 'quimera',
+          eight_anu_route_slugs: ['quimera'],
+        }),
+        eightAnuHint: {
+          areaName: 'Alcoi',
+          areaSlug: 'alcoi',
+          cragName: 'Barranc del Cint',
+          cragSlug: 'barranc-del-cint',
+        },
+      }),
+    );
+  });
 });

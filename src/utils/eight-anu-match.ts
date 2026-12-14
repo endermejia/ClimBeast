@@ -187,3 +187,76 @@ export function collectCsvMatchInputs(
     csvCrags: [...cragByKey.values()],
   };
 }
+
+/**
+ * Finds a single existing database area matching an 8a.nu area (crag in 8a.nu
+ * terminology) by stored 8a.nu slugs first, then exact slug, then normalised
+ * name, then slugified name.
+ */
+export function findMatchingArea<
+  T extends Pick<DbAreaRecord, 'id' | 'slug' | 'name' | 'eight_anu_crag_slugs'>,
+>(areas: readonly T[], areaName: string, areaSlug: string): T | null {
+  const trimmedSlug = areaSlug.trim();
+  const normalizedName = normalizeName(areaName);
+  const nameSlug = slugify(areaName);
+
+  if (trimmedSlug) {
+    const byEightAnuSlug = areas.find((a) =>
+      a.eight_anu_crag_slugs?.includes(trimmedSlug),
+    );
+    if (byEightAnuSlug) return byEightAnuSlug;
+
+    const bySlug = areas.find((a) => a.slug === trimmedSlug);
+    if (bySlug) return bySlug;
+  }
+
+  if (normalizedName) {
+    const byName = areas.find((a) => normalizeName(a.name) === normalizedName);
+    if (byName) return byName;
+  }
+
+  if (nameSlug) {
+    const byNameSlug = areas.find((a) => a.slug === nameSlug);
+    if (byNameSlug) return byNameSlug;
+  }
+
+  return null;
+}
+
+/**
+ * Finds a single existing database crag (within a known area) matching an 8a.nu
+ * sector by stored 8a.nu sector slugs first, then exact slug, then normalised
+ * name, then sectorSlug(name).
+ */
+export function findMatchingCrag<
+  T extends Pick<
+    DbCragRecord,
+    'id' | 'slug' | 'name' | 'eight_anu_sector_slugs'
+  >,
+>(crags: readonly T[], cragName: string, cragSlug: string): T | null {
+  const trimmedSlug = cragSlug.trim();
+  const normalizedName = normalizeName(cragName);
+  const nameSlug = sectorSlug(cragName);
+
+  if (trimmedSlug) {
+    const byEightAnuSlug = crags.find((c) =>
+      c.eight_anu_sector_slugs?.includes(trimmedSlug),
+    );
+    if (byEightAnuSlug) return byEightAnuSlug;
+
+    const bySlug = crags.find((c) => c.slug === trimmedSlug);
+    if (bySlug) return bySlug;
+  }
+
+  if (normalizedName) {
+    const byName = crags.find((c) => normalizeName(c.name) === normalizedName);
+    if (byName) return byName;
+  }
+
+  if (nameSlug) {
+    const byNameSlug = crags.find((c) => c.slug === nameSlug);
+    if (byNameSlug) return byNameSlug;
+  }
+
+  return null;
+}

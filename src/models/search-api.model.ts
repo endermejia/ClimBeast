@@ -53,3 +53,10 @@ export interface SearchApiResponse {
   totalZlaggables?: number;
   totalUsers?: number;
 }
+
+export interface EightAnuRouteImportHint {
+  areaName: string;
+  areaSlug: string;
+  cragName: string;
+  cragSlug: string;
+}

@@ -23,6 +23,7 @@ import { RouteUnifyComponent } from '../components/forms/route-unify';
 
 import type {
   ClimbingKind,
+  EightAnuRouteImportHint,
   EquipperDto,
   EquipperWithAvatar,
   Json,
@@ -90,6 +91,7 @@ export class RoutesService {
       height?: number | null;
       eight_anu_route_slugs?: string[] | null;
     };
+    eightAnuHint?: EightAnuRouteImportHint;
   }): Promise<string | boolean | null> {
     const isEdit = !!data.routeData?.id;
     const oldSlug = data.routeData?.slug;

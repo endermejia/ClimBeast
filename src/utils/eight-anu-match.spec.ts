@@ -4,6 +4,8 @@ import {
   collectCsvMatchInputs,
   type DbAreaRecord,
   type DbCragRecord,
+  findMatchingArea,
+  findMatchingCrag,
   matchExistingAreas,
   matchExistingCrags,
 } from './eight-anu-match';
@@ -192,5 +194,50 @@ describe('collectCsvMatchInputs', () => {
       { areaSlug: 'sierra', cragSlug: 'muro', cragName: 'Muro' },
       { areaSlug: 'valle', cragSlug: 'cerro', cragName: 'Cerro' },
     ]);
+  });
+});
+
+describe('findMatchingArea', () => {
+  it('prefers stored 8a.nu crag slugs over name/slug', () => {
+    const areas = [
+      area({
+        id: 10,
+        slug: 'alcoy-alcoi',
+        name: 'Alcoy / Alcoi',
+        eight_anu_crag_slugs: ['alcoi'],
+      }),
+    ];
+
+    expect(findMatchingArea(areas, 'Alcoi', 'alcoi')?.id).toBe(10);
+  });
+
+  it('falls back to exact slug and normalised name', () => {
+    const areas = [
+      area({ id: 20, slug: 'chulilla', name: 'Chulilla' }),
+      area({ id: 21, slug: 'penya-roja', name: 'Peña Roja' }),
+    ];
+
+    expect(findMatchingArea(areas, 'Chulilla', 'chulilla')?.id).toBe(20);
+    expect(findMatchingArea(areas, '  peña roja ', 'other-slug')?.id).toBe(21);
+    expect(findMatchingArea(areas, 'Unknown', 'unknown')).toBeNull();
+  });
+});
+
+describe('findMatchingCrag', () => {
+  it('matches by 8a.nu sector slug, exact slug, or normalised name', () => {
+    const crags = [
+      crag({
+        id: 100,
+        area_id: 10,
+        slug: 'barranc-del-cint',
+        name: 'Barranc del Cint',
+        eight_anu_sector_slugs: ['mirador', 'barranc-del-cint'],
+      }),
+      crag({ id: 101, area_id: 10, slug: 'uxola', name: 'Uxola' }),
+    ];
+
+    expect(findMatchingCrag(crags, 'Mirador', 'mirador')?.id).toBe(100);
+    expect(findMatchingCrag(crags, 'Uxola', 'uxola')?.id).toBe(101);
+    expect(findMatchingCrag(crags, 'Nuevo Sector', 'nuevo-sector')).toBeNull();
   });
 });

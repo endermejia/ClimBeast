@@ -38,7 +38,9 @@ import { injectContext } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
+import { AreasService } from '../../services/areas.service';
 import { AuthStateService } from '../../services/auth-state.service';
+import { CragsService } from '../../services/crags.service';
 import { RoutesService } from '../../services/routes.service';
 import { SlugService } from '../../services/slug.service';
 import { SupabaseService } from '../../services/supabase.service';
@@ -46,17 +48,23 @@ import { ToastService } from '../../services/toast.service';
 import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import {
+  AreaDto,
   ClimbingKind,
   ClimbingKinds,
-  AreaDto,
   CragDto,
+  EightAnuRouteImportHint,
   EquipperDto,
+  GRADE_NUMBER_TO_LABEL,
   RouteDto,
   VERTICAL_LIFE_GRADES,
-  GRADE_NUMBER_TO_LABEL,
 } from '../../models';
 
-import { handleErrorToast, slugify } from '../../utils';
+import {
+  findMatchingArea,
+  findMatchingCrag,
+  handleErrorToast,
+  slugify,
+} from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
 
@@ -130,11 +138,16 @@ interface RouteFormModel {
             <tui-data-list-wrapper
               *tuiDropdown
               new
-              [items]="areaOptions.value() || [] | tuiFilterByInput"
+              [items]="areaSelectItems() | tuiFilterByInput"
             />
           </tui-textfield>
+          @if (isDraftArea()) {
+            <p class="text-xs opacity-70 -mt-2">
+              {{ 'routes.willCreateArea' | translate }}
+            </p>
+          }
 
-          @if (cragOptions.value()?.length || model().crag) {
+          @if (cragSelectItems().length || model().crag) {
             <tui-textfield
               tuiChevron
               [stringify]="cragStringify"
@@ -154,9 +167,14 @@ interface RouteFormModel {
               <tui-data-list-wrapper
                 *tuiDropdown
                 new
-                [items]="cragOptions.value() || [] | tuiFilterByInput"
+                [items]="cragSelectItems() | tuiFilterByInput"
               />
             </tui-textfield>
+            @if (isDraftCrag()) {
+              <p class="text-xs opacity-70 -mt-2">
+                {{ 'routes.willCreateCrag' | translate }}
+              </p>
+            }
           }
 
           <tui-textfield>
@@ -336,7 +354,12 @@ interface RouteFormModel {
   host: { class: 'block w-full' },
 })
 export class RouteFormComponent {
+  private static readonly DRAFT_NEW_AREA_ID = -1;
+  private static readonly DRAFT_NEW_CRAG_ID = -1;
+
   private readonly isBrowser = inject(IS_BROWSER);
+  private readonly areas = inject(AreasService);
+  private readonly crags = inject(CragsService);
   private readonly routes = inject(RoutesService);
   protected readonly authState = inject(AuthStateService);
   private readonly supabase = inject(SupabaseService);
@@ -348,13 +371,23 @@ export class RouteFormComponent {
 
   private readonly _dialogCtx: TuiDialogContext<
     string | boolean | null,
-    { cragId?: number; areaId?: number; routeData?: MinimalRoute }
+    {
+      cragId?: number;
+      areaId?: number;
+      routeData?: MinimalRoute;
+      eightAnuHint?: EightAnuRouteImportHint;
+    }
   > | null = (() => {
     try {
       return injectContext<
         TuiDialogContext<
           string | boolean | null,
-          { cragId?: number; areaId?: number; routeData?: MinimalRoute }
+          {
+            cragId?: number;
+            areaId?: number;
+            routeData?: MinimalRoute;
+            eightAnuHint?: EightAnuRouteImportHint;
+          }
         >
       >();
     } catch {
@@ -377,10 +410,14 @@ export class RouteFormComponent {
   routeData: InputSignal<MinimalRoute | undefined> = input<
     MinimalRoute | undefined
   >(undefined);
+  eightAnuHint: InputSignal<EightAnuRouteImportHint | undefined> = input<
+    EightAnuRouteImportHint | undefined
+  >(undefined);
 
   private readonly dialogCragId = this._dialogCtx?.data?.cragId;
   private readonly dialogAreaId = this._dialogCtx?.data?.areaId;
   private readonly dialogRouteData = this._dialogCtx?.data?.routeData;
+  private readonly dialogEightAnuHint = this._dialogCtx?.data?.eightAnuHint;
 
   private readonly effectiveCragId: Signal<number | undefined> = computed(
     () => this.dialogCragId ?? this.cragId(),
@@ -390,6 +427,9 @@ export class RouteFormComponent {
   );
   private readonly effectiveRouteData: Signal<MinimalRoute | undefined> =
     computed(() => this.dialogRouteData ?? this.routeData());
+  private readonly effectiveEightAnuHint: Signal<
+    EightAnuRouteImportHint | undefined
+  > = computed(() => this.dialogEightAnuHint ?? this.eightAnuHint());
 
   readonly isEdit: Signal<boolean> = computed(() => {
     const data = this.effectiveRouteData();
@@ -420,6 +460,8 @@ export class RouteFormComponent {
   private editingId: number | null = null;
   private isInitialized = false;
   private isInitialCragApplied = false;
+  private isEightAnuAreaApplied = false;
+  private isEightAnuCragApplied = false;
 
   protected readonly gradeOptions: readonly number[] = Object.keys(
     GRADE_NUMBER_TO_LABEL,
@@ -454,16 +496,27 @@ export class RouteFormComponent {
     loader: async () => {
       await this.supabase.whenReady();
       if (!this.isBrowser) return [];
-      const { data } = await this.supabase.client
-        .from('areas')
-        .select('*')
-        .order('name');
-      return (data as AreaDto[]) || [];
+      const rows: AreaDto[] = [];
+      const pageSize = 1000;
+      for (let from = 0; ; from += pageSize) {
+        const { data } = await this.supabase.client
+          .from('areas')
+          .select('*')
+          .order('name')
+          .range(from, from + pageSize - 1);
+        if (!data?.length) break;
+        rows.push(...(data as AreaDto[]));
+        if (data.length < pageSize) break;
+      }
+      return rows;
     },
   });
 
   protected readonly cragOptions = resource<CragDto[], number | null>({
-    params: () => this.model().area?.id ?? null,
+    params: () => {
+      const id = this.model().area?.id;
+      return id && id > 0 ? id : null;
+    },
     loader: async ({ params: areaId }) => {
       await this.supabase.whenReady();
       if (!this.isBrowser || !areaId) return [];
@@ -471,12 +524,87 @@ export class RouteFormComponent {
       // 2. Get all crags of that area
       const { data: crags } = await this.supabase.client
         .from('crags')
-        .select('id, name')
+        .select('id, name, slug, eight_anu_sector_slugs')
         .eq('area_id', areaId)
         .order('name');
 
       return (crags as CragDto[]) || [];
     },
+  });
+
+  protected readonly draftArea = computed<AreaDto | null>(() => {
+    const hint = this.effectiveEightAnuHint();
+    if (!hint?.areaName) return null;
+    return {
+      id: RouteFormComponent.DRAFT_NEW_AREA_ID,
+      name: hint.areaName,
+      slug: hint.areaSlug || slugify(hint.areaName),
+      eight_anu_crag_slugs: hint.areaSlug ? [hint.areaSlug] : [],
+      created_at: '',
+      is_public: true,
+      price: 0,
+      user_creator_id: null,
+      warning_en: null,
+      warning_es: null,
+    };
+  });
+
+  protected readonly draftCrag = computed<CragDto | null>(() => {
+    const hint = this.effectiveEightAnuHint();
+    if (!hint?.cragName) return null;
+    return {
+      id: RouteFormComponent.DRAFT_NEW_CRAG_ID,
+      area_id: this.model().area?.id ?? RouteFormComponent.DRAFT_NEW_AREA_ID,
+      name: hint.cragName,
+      slug: hint.cragSlug || slugify(hint.cragName),
+      eight_anu_sector_slugs: hint.cragSlug ? [hint.cragSlug] : [],
+      approach: null,
+      created_at: '',
+      description_en: null,
+      description_es: null,
+      latitude: null,
+      longitude: null,
+      user_creator_id: null,
+      warning_en: null,
+      warning_es: null,
+    };
+  });
+
+  protected readonly isDraftArea = computed(
+    () => this.model().area?.id === RouteFormComponent.DRAFT_NEW_AREA_ID,
+  );
+
+  protected readonly isDraftCrag = computed(
+    () => this.model().crag?.id === RouteFormComponent.DRAFT_NEW_CRAG_ID,
+  );
+
+  protected readonly areaSelectItems = computed<AreaDto[]>(() => {
+    const existing = this.areaOptions.value() || [];
+    const draft = this.draftArea();
+    if (!draft) return existing;
+    const hint = this.effectiveEightAnuHint();
+    if (
+      hint &&
+      findMatchingArea(existing, hint.areaName, hint.areaSlug) !== null
+    ) {
+      return existing;
+    }
+    return [draft, ...existing];
+  });
+
+  protected readonly cragSelectItems = computed<CragDto[]>(() => {
+    const existing = this.cragOptions.value() || [];
+    const draft = this.draftCrag();
+    if (!draft || !this.model().area) return existing;
+    const hint = this.effectiveEightAnuHint();
+    if (
+      hint &&
+      !this.isDraftArea() &&
+      findMatchingCrag(existing, hint.cragName, hint.cragSlug) !== null
+    ) {
+      return existing;
+    }
+    return [draft, ...existing];
   });
 
   protected readonly equipperStringify = (
@@ -517,7 +645,12 @@ export class RouteFormComponent {
   onAreaChange(area: AreaDto | null): void {
     const current = this.model();
     if (current.area?.id !== area?.id) {
-      this.model.update((m) => ({ ...m, area, crag: null }));
+      this.hasManualEdits = true;
+      const nextCrag =
+        area?.id === RouteFormComponent.DRAFT_NEW_AREA_ID
+          ? this.draftCrag()
+          : null;
+      this.model.update((m) => ({ ...m, area, crag: nextCrag }));
     }
   }
 
@@ -678,12 +811,81 @@ export class RouteFormComponent {
         }
       });
     });
+
+    // 4. Resolve 8a.nu import hint against existing areas (or prefill a new draft area + crag)
+    effect(() => {
+      const hint = this.effectiveEightAnuHint();
+      if (!hint || this.isEightAnuAreaApplied || this.isEdit()) return;
+      if (this.areaOptions.status() !== 'resolved') return;
+
+      const areas = this.areaOptions.value() || [];
+      const currentArea = untracked(() => this.model().area);
+      if (currentArea) {
+        this.isEightAnuAreaApplied = true;
+        return;
+      }
+
+      const matchedArea = findMatchingArea(areas, hint.areaName, hint.areaSlug);
+      this.isEightAnuAreaApplied = true;
+
+      if (matchedArea) {
+        untracked(() => {
+          this.model.update((m) => ({ ...m, area: matchedArea }));
+        });
+      } else {
+        const draftArea = untracked(() => this.draftArea());
+        const draftCrag = untracked(() => this.draftCrag());
+        this.isEightAnuCragApplied = true;
+        untracked(() => {
+          this.model.update((m) => ({
+            ...m,
+            area: draftArea,
+            crag: draftCrag,
+          }));
+        });
+      }
+    });
+
+    // 5. Once an existing area matched from 8a.nu hint, resolve its crag (or prefill a new draft crag)
+    effect(() => {
+      const hint = this.effectiveEightAnuHint();
+      if (
+        !hint ||
+        !this.isEightAnuAreaApplied ||
+        this.isEightAnuCragApplied ||
+        this.isEdit()
+      ) {
+        return;
+      }
+
+      const currentArea = this.model().area;
+      if (!currentArea || currentArea.id <= 0) return;
+      if (this.cragOptions.status() !== 'resolved') return;
+
+      const crags = this.cragOptions.value() || [];
+      const currentCrag = untracked(() => this.model().crag);
+      if (currentCrag) {
+        this.isEightAnuCragApplied = true;
+        return;
+      }
+
+      const matchedCrag = findMatchingCrag(crags, hint.cragName, hint.cragSlug);
+      const nextCrag = matchedCrag ?? untracked(() => this.draftCrag());
+      this.isEightAnuCragApplied = true;
+
+      if (nextCrag) {
+        untracked(() => {
+          this.model.update((m) => ({ ...m, crag: nextCrag }));
+        });
+      }
+    });
   }
 
   async onSubmit(event: Event): Promise<void> {
     event.preventDefault();
     submit(this.routeForm, async () => {
       const {
+        area,
         crag,
         name,
         slug,
@@ -693,14 +895,48 @@ export class RouteFormComponent {
         equippers,
         eight_anu_route_slugs,
       } = this.model();
-      const crag_id = crag?.id;
-      if (!crag_id) return;
+      if (!crag) return;
 
       try {
+        let resolvedAreaId = area?.id ?? null;
+        let resolvedCragId = crag.id;
+
+        if (area && area.id === RouteFormComponent.DRAFT_NEW_AREA_ID) {
+          const uniqueAreaSlug = await this.slugService.getUniqueSlug(
+            'areas',
+            slugify(area.name),
+          );
+          const createdArea = await this.areas.create({
+            name: area.name,
+            slug: uniqueAreaSlug,
+            eight_anu_crag_slugs: area.eight_anu_crag_slugs ?? [],
+          });
+          if (!createdArea) return;
+          resolvedAreaId = createdArea.id;
+        }
+
+        if (crag.id === RouteFormComponent.DRAFT_NEW_CRAG_ID) {
+          if (!resolvedAreaId || resolvedAreaId <= 0) return;
+          const uniqueCragSlug = await this.slugService.getUniqueSlug(
+            'crags',
+            slugify(crag.name),
+          );
+          const createdCrag = await this.crags.create({
+            area_id: resolvedAreaId,
+            name: crag.name,
+            slug: uniqueCragSlug,
+            eight_anu_sector_slugs: crag.eight_anu_sector_slugs ?? [],
+          });
+          if (!createdCrag) return;
+          resolvedCragId = createdCrag.id;
+        }
+
+        if (!resolvedCragId || resolvedCragId <= 0) return;
+
         let result: RouteDto | null = null;
         if (this.isEdit() && this.editingId) {
           result = await this.routes.update(this.editingId, {
-            crag_id,
+            crag_id: resolvedCragId,
             name,
             slug,
             grade,
@@ -710,9 +946,9 @@ export class RouteFormComponent {
           });
         } else {
           result = await this.routes.create({
-            crag_id,
+            crag_id: resolvedCragId,
             name,
-            slug,
+            slug: slug || slugify(name),
             grade,
             climbing_kind,
             height,
