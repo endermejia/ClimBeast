@@ -77,9 +77,14 @@ export class SupabaseService {
       this.initClient();
       // Hidrata la sesión de forma síncrona desde localStorage para que el
       // primer render y los guards no esperen a la red cuando hay mala cobertura.
-      const storedSession = this.readStoredSession();
-      if (storedSession) {
-        this.authService._session.set(storedSession);
+      // Si venimos de un callback en la URL (OAuth / recovery), dejamos que
+      // `supabase-js` procese primero el token del enlace para no disparar
+      // peticiones con una sesión anterior/caducada.
+      if (!this.hasAuthCallbackInUrl()) {
+        const storedSession = this.readStoredSession();
+        if (storedSession) {
+          this.authService._session.set(storedSession);
+        }
       }
       // El estado on/off lo gestiona OnlineStatusService; aquí solo se
       // reintenta el refresh del token al recuperar la conexión.
@@ -186,9 +191,12 @@ export class SupabaseService {
       });
 
       this._client.auth.onAuthStateChange((event, sess) => {
-        // Con la red caída el refresh falla y `sess` llega null: se conserva
-        // la sesión persistida en modo solo lectura (no se expulsa al usuario).
-        this.authService._session.set(sess ?? this.readStoredSession());
+        // En cierre de sesión explícito, limpiar siempre la sesión.
+        // En otros eventos, si la red está caída el refresh falla y `sess` llega
+        // null: se conserva la sesión persistida en modo solo lectura.
+        const nextSession =
+          event === 'SIGNED_OUT' ? null : (sess ?? this.readStoredSession());
+        this.authService._session.set(nextSession);
         this.authService._lastEvent.set(event ?? null);
         if (this._readyResolve) {
           this._readyResolve();

@@ -61,6 +61,16 @@ export class SupabaseAuthService {
     this.sessionFallback = getter;
   }
 
+  isPasswordRecoveryFlow(): boolean {
+    if (this._lastEvent() === 'PASSWORD_RECOVERY') return true;
+    if (this.isBrowser && typeof window !== 'undefined') {
+      const hash = window.location.hash || '';
+      const search = window.location.search || '';
+      return hash.includes('type=recovery') || search.includes('type=recovery');
+    }
+    return false;
+  }
+
   async getClient(): Promise<SupabaseClient<Database>> {
     if (this.whenReadyGetter) {
       await this.whenReadyGetter();
@@ -96,10 +106,22 @@ export class SupabaseAuthService {
 
           if (data) {
             return data;
-          } else {
-            await this.logout();
+          }
+
+          // Never sign out during a password recovery flow: killing the
+          // recovery session prevents `updateUser({ password })` from working.
+          if (this.isPasswordRecoveryFlow()) {
             return null;
           }
+
+          // Only sign out if the client actually has an active authenticated
+          // session for this user (avoids logging out on transient anon/stale
+          // requests where RLS returns 0 rows instead of an error).
+          const { data: sessionData } = await client.auth.getSession();
+          if (sessionData?.session?.user?.id === userId) {
+            await this.logout();
+          }
+          return null;
         },
         { fallbackValue: null, logTag: 'SupabaseAuthService' },
       );

@@ -518,6 +518,12 @@ export class LoginComponent {
     if (this.isBrowser && typeof window !== 'undefined') {
       afterNextRender(() => {
         if (this.isRecovery()) {
+          const urlError = this.readUrlAuthError();
+          if (urlError) {
+            this.reportAuthError(urlError, 'auth.recoveryLink:urlError');
+            this.error.set(this.authErrorKey(urlError));
+            return;
+          }
           void this.supabase.whenReady().then(() => this.supabase.getSession());
         }
       });
@@ -694,6 +700,31 @@ export class LoginComponent {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** Reads Supabase auth error parameters from the URL hash or query string. */
+  private readUrlAuthError(): {
+    code: string | null;
+    message: string;
+  } | null {
+    if (!this.isBrowser || typeof window === 'undefined') return null;
+    const hashRaw = (window.location.hash || '').replace(/^#/, '');
+    const searchRaw = (window.location.search || '').replace(/^\?/, '');
+    const hashParams = new URLSearchParams(hashRaw);
+    const searchParams = new URLSearchParams(searchRaw);
+    const code =
+      hashParams.get('error_code') ||
+      searchParams.get('error_code') ||
+      hashParams.get('error') ||
+      searchParams.get('error');
+    const description =
+      hashParams.get('error_description') ||
+      searchParams.get('error_description');
+    if (!code && !description) return null;
+    return {
+      code,
+      message: description || code || 'Auth URL error',
+    };
   }
 
   /** Translation key for an auth failure; unknown errors use `fallback`. */

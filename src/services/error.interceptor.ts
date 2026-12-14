@@ -62,10 +62,18 @@ export const errorInterceptor: HttpInterceptorFn = (
         url.includes('8a.nu') ||
         url.includes('vertical-life.info');
 
+      const isRecoveryUrl =
+        isBrowser &&
+        typeof window !== 'undefined' &&
+        ((window.location.hash || '').includes('type=recovery') ||
+          (window.location.search || '').includes('type=recovery'));
+
       if (
         isBrowser &&
         !isStatic &&
         !isExternalNonSupabase &&
+        !isRecoveryUrl &&
+        supabase?.lastAuthEvent?.() !== 'PASSWORD_RECOVERY' &&
         (status === 401 || status === 403)
       ) {
         // Prefer a local logout to clear client session and navigate to /login.
