@@ -1,12 +1,8 @@
-import {
-  CdkFixedSizeVirtualScroll,
-  CdkVirtualForOf,
-  CdkVirtualScrollViewport,
-} from '@angular/cdk/scrolling';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
+  ElementRef,
   inject,
   signal,
   TemplateRef,
@@ -16,13 +12,7 @@ import {
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
-import {
-  TuiSortDirection,
-  TuiTable,
-  TuiTableSortChange,
-} from '@taiga-ui/addon-table';
-import type { TuiComparator } from '@taiga-ui/addon-table/types';
-import { tuiDefaultSort, TuiIdentityMatcher, tuiIsString } from '@taiga-ui/cdk';
+import { TuiIdentityMatcher, tuiIsString } from '@taiga-ui/cdk';
 import {
   TuiAppearance,
   TuiButton,
@@ -30,6 +20,7 @@ import {
   TuiDataList,
   type TuiDialogContext,
   TuiDialogService,
+  TuiDropdown,
   TuiFilterByInputPipe,
   TuiIcon,
   TuiInput,
@@ -37,17 +28,15 @@ import {
   TuiLink,
   TuiOptGroup,
   TuiScrollbar,
-  TuiScrollControls,
-  TuiScrollRef,
   TuiTextfield,
   TuiTitle,
 } from '@taiga-ui/core';
 import {
   TuiAvatar,
   TuiBadge,
-  TuiBadgeNotification,
   TuiBadgedContentComponent,
   TuiBadgedContentDirective,
+  TuiBadgeNotification,
   TuiChevron,
   TuiComboBox,
   TuiDataListWrapper,
@@ -62,12 +51,16 @@ import { firstValueFrom, type Observer } from 'rxjs';
 import { AppDialogsService } from '../../services/app-dialogs.service';
 import { CacheService } from '../../services/cache.service';
 import { IndoorService } from '../../services/indoor.service';
-import { LayoutService } from '../../services/layout.service';
 import { OutdoorDataService } from '../../services/outdoor-data.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
 
+import {
+  createCardWindowController,
+  DEFAULT_CARD_WINDOW,
+} from '../../components/ui/card-window.controller';
 import { EmptyStateComponent } from '../../components/ui/empty-state';
+import { InfiniteScrollTriggerComponent } from '../../components/ui/infinite-scroll-trigger';
 
 import { AreaListItem, IndoorCenterDto } from '../../models';
 
@@ -77,7 +70,12 @@ import { matchesQuery, waitForResource } from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
 
-interface UserWithRole {
+export type UserRoleFilter =
+  'all' | 'admins' | 'areaAdmins' | 'centerAdmins' | 'routesetters';
+
+export type UserSortOption = 'role' | 'name' | 'email' | 'permissions';
+
+export interface UserWithRole {
   id: string;
   name: string | null;
   email: string | null;
@@ -92,15 +90,45 @@ interface UserWithRole {
   expandedRoutesetters?: boolean;
 }
 
+interface UserListItemView extends UserWithRole {
+  isCurrent: boolean;
+  hasPermissions: boolean;
+  permissionsCount: number;
+  visibleAreas: AreaListItem[];
+  hiddenAreasCount: number;
+  visibleCenters: IndoorCenterDto[];
+  hiddenCentersCount: number;
+  visibleRoutesetters: IndoorCenterDto[];
+  hiddenRoutesettersCount: number;
+}
+
+interface RoleFilterChip {
+  id: UserRoleFilter;
+  labelKey: string;
+  count: number;
+}
+
+interface SortOptionItem {
+  id: UserSortOption;
+  labelKey: string;
+}
+
+const MAX_COLLAPSED_BADGES = 3;
+
+const SORT_OPTIONS: readonly SortOptionItem[] = [
+  { id: 'role', labelKey: 'admin.users.sort.role' },
+  { id: 'name', labelKey: 'admin.users.sort.name' },
+  { id: 'email', labelKey: 'admin.users.sort.email' },
+  { id: 'permissions', labelKey: 'admin.users.sort.permissions' },
+];
+
 @Component({
   selector: 'app-users-list-admin',
   imports: [
     AvatarUrlPipe,
-    CdkFixedSizeVirtualScroll,
-    CdkVirtualForOf,
-    CdkVirtualScrollViewport,
     EmptyStateComponent,
     FormsModule,
+    InfiniteScrollTriggerComponent,
     NgTemplateOutlet,
     ReactiveFormsModule,
     RouterLink,
@@ -117,6 +145,7 @@ interface UserWithRole {
     TuiComboBox,
     TuiDataList,
     TuiDataListWrapper,
+    TuiDropdown,
     TuiFilterByInputPipe,
     TuiIcon,
     TuiInput,
@@ -126,270 +155,289 @@ interface UserWithRole {
     TuiMultiSelect,
     TuiOptGroup,
     TuiScrollbar,
-    TuiScrollControls,
-    TuiScrollRef,
     TuiSkeleton,
-    TuiTable,
     TuiTextfield,
     TuiTitle,
   ],
   template: `
-    <section class="flex flex-col w-full max-w-7xl mx-auto p-4 grow min-h-0">
-      <header class="mb-4 flex items-center justify-between gap-2 shrink-0">
-        <h1 class="text-2xl font-bold">
-          <a
-            routerLink="/admin"
-            class="no-underline text-inherit flex items-center gap-2"
-          >
-            <tui-icon icon="@tui.arrow-left" />
-            <tui-badged-content [style.--tui-radius.%]="50">
-              @if (users().length; as usersCount) {
-                <ng-container tuiSlot="top">
-                  <tui-badge-notification tuiAppearance="accent" size="s">
-                    {{ usersCount }}
-                  </tui-badge-notification>
-                </ng-container>
-              }
-              <div
-                class="w-11 h-11 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0"
-              >
-                <tui-icon icon="@tui.users" />
-              </div>
-            </tui-badged-content>
-            {{ 'admin.users.title' | translate }}
-          </a>
-        </h1>
-      </header>
+    <tui-scrollbar #scrollbar class="flex grow">
+      <section class="flex flex-col w-full max-w-5xl mx-auto p-4 pb-24 gap-4">
+        <header class="flex items-center justify-between gap-2">
+          <h1 class="text-2xl font-bold m-0">
+            <a
+              routerLink="/admin"
+              class="no-underline text-inherit flex items-center gap-2"
+            >
+              <tui-icon icon="@tui.arrow-left" />
+              <tui-badged-content [style.--tui-radius.%]="50" class="shrink-0">
+                @if (users().length; as usersCount) {
+                  <ng-container tuiSlot="top">
+                    <tui-badge-notification tuiAppearance="accent" size="s">
+                      {{ usersCount }}
+                    </tui-badge-notification>
+                  </ng-container>
+                }
+                <div
+                  class="w-11 h-11 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0"
+                >
+                  <tui-icon icon="@tui.users" />
+                </div>
+              </tui-badged-content>
+              {{ 'admin.users.title' | translate }}
+            </a>
+          </h1>
+        </header>
 
-      <p class="mb-6 text-tui-text-secondary opacity-60 shrink-0">
-        {{ 'admin.users.description' | translate }}
-      </p>
+        <p class="m-0 text-sm text-(--tui-text-secondary)">
+          {{ 'admin.users.description' | translate }}
+        </p>
 
-      <div class="mb-6 flex flex-col sm:flex-row gap-3 shrink-0">
-        <tui-textfield class="grow">
-          <label tuiLabel for="user-search">{{ 'search' | translate }}</label>
-          <input
-            id="user-search"
-            tuiInput
-            type="text"
-            autocomplete="off"
-            [ngModel]="searchQuery()"
-            (ngModelChange)="searchQuery.set($event)"
-            [placeholder]="'user' | translate"
-          />
-        </tui-textfield>
-        <tui-textfield class="grow" [stringify]="stringifyAreaFilter">
-          <label tuiLabel for="area-filter">{{ 'areas' | translate }}</label>
-          <input
-            id="area-filter"
-            tuiComboBox
-            [ngModel]="filterArea()"
-            (ngModelChange)="filterArea.set($event)"
-            autocomplete="off"
-          />
-          <tui-data-list-wrapper
-            *tuiDropdown
-            new
-            [items]="areaFilterOptions() | tuiFilterByInput"
-          />
-        </tui-textfield>
-        <tui-textfield class="grow" [stringify]="stringifyCenterFilter">
-          <label tuiLabel for="center-filter">{{
-            'indoor.title' | translate
-          }}</label>
-          <input
-            id="center-filter"
-            tuiComboBox
-            [ngModel]="filterCenter()"
-            (ngModelChange)="filterCenter.set($event)"
-            autocomplete="off"
-          />
-          <tui-data-list-wrapper
-            *tuiDropdown
-            new
-            [items]="centerFilterOptions() | tuiFilterByInput"
-          />
-        </tui-textfield>
-      </div>
-
-      @if (loading()) {
-        <table
-          [size]="layout.isMobile() ? 's' : 'l'"
-          tuiTable
-          class="w-full"
-          [columns]="columns"
+        <!-- Sticky Search + Filter/Sort Controls -->
+        <div
+          class="sticky top-0 z-10 -mx-4 px-4 py-2 bg-(--tui-background-base)/95 backdrop-blur-xs flex items-center gap-2"
         >
-          <thead tuiThead>
-            <tr tuiThGroup>
-              <th *tuiHead="'user'" tuiTh class="user-column min-w-[200px]">
-                {{ 'user' | translate }}
-              </th>
-              <th *tuiHead="'email'" tuiTh class="email-column min-w-[180px]">
-                {{ 'email' | translate }}
-              </th>
-              <th *tuiHead="'role'" tuiTh class="role-column min-w-[120px]">
-                {{ 'role' | translate }}
-              </th>
-              <th *tuiHead="'areas'" tuiTh class="areas-column min-w-[180px]">
-                {{ 'admin.users.adminInArea' | translate }}
-              </th>
-              <th
-                *tuiHead="'centers'"
-                tuiTh
-                class="centers-column min-w-[180px]"
+          <tui-textfield class="grow min-w-0" tuiTextfieldSize="m">
+            <label tuiLabel for="user-search">{{ 'search' | translate }}</label>
+            <input
+              id="user-search"
+              tuiInput
+              type="text"
+              autocomplete="off"
+              [ngModel]="searchQuery()"
+              (ngModelChange)="searchQuery.set($event)"
+              [placeholder]="'admin.users.searchPlaceholder' | translate"
+            />
+          </tui-textfield>
+
+          <button
+            tuiButton
+            type="button"
+            size="m"
+            class="shrink-0"
+            [appearance]="
+              showLocationFilters() || activeLocationFiltersCount() > 0
+                ? 'primary'
+                : 'secondary'
+            "
+            iconStart="@tui.sliders-horizontal"
+            [title]="'filters' | translate"
+            (click.zoneless)="toggleLocationFilters()"
+          >
+            <span class="hidden sm:inline">{{ 'filters' | translate }}</span>
+            @if (activeLocationFiltersCount(); as activeCount) {
+              <span
+                class="inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full text-xs font-bold bg-white/20"
               >
-                {{ 'admin.users.adminInCenter' | translate }}
-              </th>
-              <th
-                *tuiHead="'routesetters'"
-                tuiTh
-                class="routesetters-column min-w-[180px]"
-              >
-                {{ 'admin.users.routesetterIn' | translate }}
-              </th>
-              <th
-                *tuiHead="'actions'"
-                tuiTh
-                class="actions-column w-24 min-w-[90px] text-right"
-              >
-                {{ 'actions' | translate }}
-              </th>
-            </tr>
-          </thead>
-          <tbody tuiTbody>
+                {{ activeCount }}
+              </span>
+            }
+          </button>
+
+          <button
+            tuiButton
+            type="button"
+            size="m"
+            appearance="secondary"
+            class="shrink-0"
+            iconStart="@tui.arrow-up-down"
+            [title]="'sortBy' | translate"
+            [tuiDropdown]="sortDropdown"
+            [tuiDropdownOpen]="sortDropdownOpen()"
+            (tuiDropdownOpenChange)="sortDropdownOpen.set($event)"
+            (click.zoneless)="toggleSortDropdown()"
+          >
+            <span class="hidden sm:inline">{{
+              activeSortLabelKey() | translate
+            }}</span>
+          </button>
+
+          <ng-template #sortDropdown>
+            <tui-data-list>
+              @for (option of sortOptions; track option.id) {
+                <button
+                  tuiOption
+                  new
+                  type="button"
+                  (click.zoneless)="selectSort(option.id)"
+                >
+                  <span class="flex items-center justify-between gap-3 w-full">
+                    <span>{{ option.labelKey | translate }}</span>
+                    @if (sortBy() === option.id) {
+                      <tui-icon icon="@tui.check" size="s" />
+                    }
+                  </span>
+                </button>
+              }
+            </tui-data-list>
+          </ng-template>
+        </div>
+
+        <!-- Collapsible Area & Center Filters -->
+        @if (showLocationFilters()) {
+          <div
+            class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-(--tui-background-neutral-1) border border-(--tui-border-normal)"
+          >
+            <tui-textfield
+              class="w-full"
+              tuiTextfieldSize="m"
+              [stringify]="stringifyAreaFilter"
+            >
+              <label tuiLabel for="area-filter">{{
+                'areas' | translate
+              }}</label>
+              <input
+                id="area-filter"
+                tuiComboBox
+                [ngModel]="filterArea()"
+                (ngModelChange)="filterArea.set($event)"
+                autocomplete="off"
+              />
+              <tui-data-list-wrapper
+                *tuiDropdown
+                new
+                [items]="areaFilterOptions() | tuiFilterByInput"
+              />
+            </tui-textfield>
+
+            <tui-textfield
+              class="w-full"
+              tuiTextfieldSize="m"
+              [stringify]="stringifyCenterFilter"
+            >
+              <label tuiLabel for="center-filter">{{
+                'indoor.title' | translate
+              }}</label>
+              <input
+                id="center-filter"
+                tuiComboBox
+                [ngModel]="filterCenter()"
+                (ngModelChange)="filterCenter.set($event)"
+                autocomplete="off"
+              />
+              <tui-data-list-wrapper
+                *tuiDropdown
+                new
+                [items]="centerFilterOptions() | tuiFilterByInput"
+              />
+            </tui-textfield>
+          </div>
+        }
+
+        <!-- Quick Role Filter Chips -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1">
+          @for (chip of roleFilterChips(); track chip.id) {
+            <button
+              tuiButton
+              type="button"
+              size="s"
+              class="shrink-0"
+              [appearance]="roleFilter() === chip.id ? 'primary' : 'secondary'"
+              (click.zoneless)="roleFilter.set(chip.id)"
+            >
+              <span>{{ chip.labelKey | translate }}</span>
+              <span class="opacity-75 text-xs font-mono">{{ chip.count }}</span>
+            </button>
+          }
+        </div>
+
+        <!-- Active Filters & Results Summary -->
+        @if (hasActiveFilters()) {
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 text-xs text-(--tui-text-secondary)"
+          >
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-medium">
+                {{ filteredUsers().length }} / {{ users().length }}
+              </span>
+
+              @if (filterArea(); as selectedArea) {
+                <button
+                  type="button"
+                  tuiBadge
+                  appearance="neutral"
+                  size="s"
+                  class="cursor-pointer flex items-center gap-1"
+                  (click.zoneless)="filterArea.set(null)"
+                >
+                  <tui-icon icon="@tui.map-pinned" size="xs" />
+                  <span>{{ selectedArea.name }}</span>
+                  <tui-icon icon="@tui.x" size="xs" />
+                </button>
+              }
+
+              @if (filterCenter(); as selectedCenter) {
+                <button
+                  type="button"
+                  tuiBadge
+                  appearance="neutral"
+                  size="s"
+                  class="cursor-pointer flex items-center gap-1"
+                  (click.zoneless)="filterCenter.set(null)"
+                >
+                  <tui-icon icon="@tui.dumbbell" size="xs" />
+                  <span>{{ selectedCenter.name }}</span>
+                  <tui-icon icon="@tui.x" size="xs" />
+                </button>
+              }
+            </div>
+
+            <button
+              tuiButton
+              type="button"
+              size="xs"
+              appearance="flat"
+              iconStart="@tui.x"
+              (click.zoneless)="clearFilters()"
+            >
+              {{ 'clear' | translate }}
+            </button>
+          </div>
+        }
+
+        <!-- List Content -->
+        @if (loading()) {
+          <div class="flex flex-col gap-2.5" aria-busy="true">
             @for (_item of skeletons; track $index) {
-              <tr tuiTr>
-                <td *tuiCell="'user'" tuiTd class="user-cell">
-                  <div class="flex items-center gap-3">
+              <div
+                class="flex flex-col gap-3 p-4 rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-base)"
+              >
+                <div class="flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0 flex-1">
                     <div
                       [tuiSkeleton]="true"
                       class="w-10 h-10 rounded-full shrink-0"
                     ></div>
-                    <div [tuiSkeleton]="true" class="w-32 h-4"></div>
+                    <div class="flex flex-col gap-1.5 min-w-0 flex-1">
+                      <div
+                        [tuiSkeleton]="true"
+                        class="h-4 w-36 max-w-full rounded-full"
+                      ></div>
+                      <div
+                        [tuiSkeleton]="true"
+                        class="h-3 w-48 max-w-full rounded-full"
+                      ></div>
+                    </div>
                   </div>
-                </td>
-                <td *tuiCell="'email'" tuiTd class="email-column">
-                  <div [tuiSkeleton]="true" class="w-32 h-4"></div>
-                </td>
-                <td *tuiCell="'role'" tuiTd class="role-cell">
-                  <div [tuiSkeleton]="true" class="w-20 h-7 rounded-xl"></div>
-                </td>
-                <td *tuiCell="'areas'" tuiTd class="areas-column">
-                  <div [tuiSkeleton]="true" class="w-24 h-6 rounded-md"></div>
-                </td>
-                <td *tuiCell="'centers'" tuiTd class="centers-column">
-                  <div [tuiSkeleton]="true" class="w-24 h-6 rounded-md"></div>
-                </td>
-                <td *tuiCell="'routesetters'" tuiTd class="routesetters-column">
-                  <div [tuiSkeleton]="true" class="w-24 h-6 rounded-md"></div>
-                </td>
-                <td
-                  *tuiCell="'actions'"
-                  tuiTd
-                  class="actions-column text-right"
-                >
-                  <div
-                    [tuiSkeleton]="true"
-                    class="w-8 h-8 rounded-full ml-auto"
-                  ></div>
-                </td>
-              </tr>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <div [tuiSkeleton]="true" class="h-7 w-16 rounded-xl"></div>
+                    <div [tuiSkeleton]="true" class="h-7 w-8 rounded-xl"></div>
+                  </div>
+                </div>
+              </div>
             }
-          </tbody>
-        </table>
-      } @else if (filteredUsers().length > 0) {
-        <cdk-virtual-scroll-viewport
-          #viewport
-          appendOnly
-          tuiScrollRef
-          class="viewport grow min-h-0 w-full"
-          [itemSize]="rowHeight"
-          [maxBufferPx]="500"
-          [minBufferPx]="400"
-        >
-          <tui-scroll-controls />
-          <table
-            [size]="layout.isMobile() ? 's' : 'l'"
-            tuiTable
-            class="w-full"
-            [columns]="columns"
-            [direction]="direction()"
-            [sorter]="sorter()"
-            (sortChange)="onSortChange($event)"
-          >
-            @let sortedUsersList = filteredUsers() | tuiTableSort;
-            <thead tuiThead>
-              <tr
-                tuiThGroup
-                [style.inset-block-start.px]="
-                  -(viewport.getOffsetToRenderedContentStart() || 0)
-                "
+          </div>
+        } @else if (visibleUsers().length > 0) {
+          <div class="flex flex-col gap-2.5">
+            @for (user of visibleUsers(); track user.id) {
+              <article
+                class="flex flex-col gap-3 p-3.5 sm:p-4 rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-base) hover:border-(--tui-border-hover) transition-colors"
+                [class.is-current]="user.isCurrent"
               >
-                <th
-                  *tuiHead="'user'"
-                  tuiTh
-                  class="user-column min-w-[200px]"
-                  [sorter]="userSorter"
-                  [sticky]="true"
+                <!-- User Identity + Primary Actions -->
+                <div
+                  class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
-                  {{ 'user' | translate }}
-                </th>
-                <th
-                  *tuiHead="'email'"
-                  tuiTh
-                  class="email-column min-w-[180px]"
-                  [sorter]="emailSorter"
-                  [sticky]="true"
-                >
-                  {{ 'email' | translate }}
-                </th>
-                <th
-                  *tuiHead="'role'"
-                  tuiTh
-                  class="role-column min-w-[120px]"
-                  [sorter]="roleSorter"
-                  [sticky]="true"
-                >
-                  {{ 'role' | translate }}
-                </th>
-                <th
-                  *tuiHead="'areas'"
-                  tuiTh
-                  class="areas-column min-w-[180px]"
-                  [sorter]="areasSorter"
-                  [sticky]="true"
-                >
-                  {{ 'admin.users.adminInArea' | translate }}
-                </th>
-                <th
-                  *tuiHead="'centers'"
-                  tuiTh
-                  class="centers-column min-w-[180px]"
-                  [sorter]="centersSorter"
-                  [sticky]="true"
-                >
-                  {{ 'admin.users.adminInCenter' | translate }}
-                </th>
-                <th
-                  *tuiHead="'routesetters'"
-                  tuiTh
-                  class="routesetters-column min-w-[180px]"
-                  [sorter]="routesettersSorter"
-                  [sticky]="true"
-                >
-                  {{ 'admin.users.routesetterIn' | translate }}
-                </th>
-              </tr>
-            </thead>
-
-            <tbody tuiTbody [data]="sortedUsersList">
-              <tr
-                tuiTr
-                *cdkVirtualFor="let user of sortedUsersList; trackBy: trackById"
-                [class.is-current]="user.id === currentUserId()"
-              >
-                <td *tuiCell="'user'" tuiTd class="user-cell">
-                  <div class="flex items-center gap-3 min-w-0">
+                  <div class="flex items-center gap-3 min-w-0 flex-1">
                     <a [routerLink]="['/profile', user.id]" class="shrink-0">
                       <span tuiAvatar size="m">
                         @if (user.avatar; as avatar) {
@@ -399,105 +447,128 @@ interface UserWithRole {
                         }
                       </span>
                     </a>
-                    <div class="flex items-center gap-2 min-w-0">
-                      <a
-                        tuiLink
-                        [routerLink]="['/profile', user.id]"
-                        class="font-medium truncate"
-                      >
-                        {{ user.name || ('anonymous' | translate) }}
-                      </a>
-                      @if (user.id === currentUserId()) {
-                        <span class="text-xs opacity-60 shrink-0">
-                          ({{ 'you' | translate }})
-                        </span>
-                      }
-                      @if (user.canDelete) {
-                        <button
-                          size="s"
-                          appearance="negative"
-                          iconStart="@tui.trash"
-                          tuiIconButton
-                          type="button"
-                          class="rounded-full! shrink-0"
-                          [title]="'admin.users.delete' | translate"
-                          (click.zoneless)="deleteUser(user)"
+
+                    <div class="flex flex-col min-w-0 flex-1 gap-0.5">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <a
+                          tuiLink
+                          [routerLink]="['/profile', user.id]"
+                          class="font-semibold text-sm sm:text-base truncate max-w-full"
                         >
-                          {{ 'admin.users.delete' | translate }}
-                        </button>
-                      }
+                          {{ user.name || ('anonymous' | translate) }}
+                        </a>
+                        @if (user.isCurrent) {
+                          <span
+                            class="text-xs text-(--tui-text-secondary) shrink-0"
+                          >
+                            ({{ 'you' | translate }})
+                          </span>
+                        }
+                        @if (user.is_admin) {
+                          <span
+                            tuiBadge
+                            appearance="primary"
+                            size="s"
+                            class="shrink-0"
+                          >
+                            Admin
+                          </span>
+                        }
+                      </div>
+
+                      <span
+                        class="text-xs text-(--tui-text-secondary) font-mono truncate"
+                      >
+                        {{ user.email || '—' }}
+                      </span>
                     </div>
                   </div>
-                </td>
-                <td *tuiCell="'email'" tuiTd class="email-column">
-                  <span
-                    class="text-sm truncate text-neutral-600 dark:text-neutral-400 font-mono"
-                  >
-                    {{ user.email || '-' }}
-                  </span>
-                </td>
-                <td *tuiCell="'role'" tuiTd class="role-cell">
-                  <button
-                    tuiButton
-                    size="s"
-                    [appearance]="user.is_admin ? 'primary' : 'flat'"
-                    [disabled]="user.id === currentUserId()"
-                    (click.zoneless)="toggleAdminStatus(user)"
-                    [title]="
-                      user.id === currentUserId()
-                        ? ('admin.users.cannotRemoveSelf' | translate)
-                        : user.is_admin
-                          ? ('admin.users.revokeAdmin' | translate)
-                          : ('admin.users.makeAdmin' | translate)
-                    "
-                  >
-                    <tui-icon
-                      [icon]="user.is_admin ? '@tui.shield' : '@tui.shield-off'"
-                      size="s"
-                    />
-                    Admin
-                  </button>
-                </td>
 
-                <td
-                  *tuiCell="'areas'"
-                  tuiTd
-                  class="areas-column cursor-pointer hover:bg-neutral-100/50 dark:hover:bg-neutral-800/50 transition-colors"
-                  (click.zoneless)="openEditPermissions(user)"
-                  [title]="'admin.users.editRoles' | translate"
-                >
-                  @if (user.assignedAreas.length === 0) {
-                    <span class="text-xs text-neutral-400 dark:text-neutral-500"
-                      >—</span
+                  <div
+                    class="flex items-center justify-end gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-(--tui-border-normal)"
+                  >
+                    <button
+                      tuiButton
+                      type="button"
+                      size="xs"
+                      [appearance]="user.is_admin ? 'primary' : 'flat'"
+                      [disabled]="user.isCurrent"
+                      (click.zoneless)="toggleAdminStatus(user)"
+                      [title]="
+                        user.isCurrent
+                          ? ('admin.users.cannotRemoveSelf' | translate)
+                          : user.is_admin
+                            ? ('admin.users.revokeAdmin' | translate)
+                            : ('admin.users.makeAdmin' | translate)
+                      "
                     >
-                  } @else {
-                    <div class="flex flex-wrap items-center gap-1 py-1">
-                      @if (user.expandedAreas) {
-                        @for (area of user.assignedAreas; track area.id) {
+                      <tui-icon
+                        [icon]="
+                          user.is_admin ? '@tui.shield' : '@tui.shield-off'
+                        "
+                        size="s"
+                      />
+                      Admin
+                    </button>
+
+                    <button
+                      tuiButton
+                      type="button"
+                      size="xs"
+                      appearance="secondary"
+                      iconStart="@tui.sliders-horizontal"
+                      [title]="'admin.users.editRoles' | translate"
+                      (click.zoneless)="openEditPermissions(user)"
+                    >
+                      <span>{{ 'admin.users.editRoles' | translate }}</span>
+                    </button>
+
+                    @if (user.canDelete) {
+                      <button
+                        size="xs"
+                        appearance="negative"
+                        iconStart="@tui.trash"
+                        tuiIconButton
+                        type="button"
+                        class="rounded-full! shrink-0"
+                        [title]="'admin.users.delete' | translate"
+                        (click.zoneless)="deleteUser(user)"
+                      >
+                        {{ 'admin.users.delete' | translate }}
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <!-- Assigned Permissions (only shown when present) -->
+                @if (user.hasPermissions) {
+                  <div
+                    role="button"
+                    tabindex="0"
+                    class="flex flex-col gap-2 pt-2.5 border-t border-(--tui-border-normal) cursor-pointer rounded-xl -mx-1 px-1 py-1 hover:bg-(--tui-background-neutral-1) transition-colors"
+                    [title]="'admin.users.editRoles' | translate"
+                    (click.zoneless)="openEditPermissions(user)"
+                    (keydown.enter)="openEditPermissions(user)"
+                  >
+                    @if (user.visibleAreas.length > 0) {
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span
+                          class="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400 shrink-0 mr-1"
+                        >
+                          <tui-icon icon="@tui.map-pinned" size="xs" />
+                          {{ 'admin.users.adminInArea' | translate }}:
+                        </span>
+                        @for (area of user.visibleAreas; track area.id) {
                           <span
                             tuiBadge
                             appearance="neutral"
                             size="s"
-                            class="max-w-[120px] truncate"
+                            class="max-w-[160px] truncate"
                           >
                             {{ area.name }}
                           </span>
                         }
-                      } @else {
-                        @for (
-                          area of user.assignedAreas.slice(0, 2);
-                          track area.id
-                        ) {
-                          <span
-                            tuiBadge
-                            appearance="neutral"
-                            size="s"
-                            class="max-w-[120px] truncate"
-                          >
-                            {{ area.name }}
-                          </span>
-                        }
-                        @if (user.assignedAreas.length > 2) {
+                        @if (user.hiddenAreasCount > 0) {
                           <button
                             type="button"
                             tuiBadge
@@ -509,52 +580,31 @@ interface UserWithRole {
                               toggleExpand(user, 'areas', $event)
                             "
                           >
-                            +{{ user.assignedAreas.length - 2 }}
+                            +{{ user.hiddenAreasCount }}
                           </button>
                         }
-                      }
-                    </div>
-                  }
-                </td>
-                <td
-                  *tuiCell="'centers'"
-                  tuiTd
-                  class="centers-column cursor-pointer hover:bg-neutral-100/50 dark:hover:bg-neutral-800/50 transition-colors"
-                  (click.zoneless)="openEditPermissions(user)"
-                  [title]="'admin.users.editRoles' | translate"
-                >
-                  @if (user.assignedCenters.length === 0) {
-                    <span class="text-xs text-neutral-400 dark:text-neutral-500"
-                      >—</span
-                    >
-                  } @else {
-                    <div class="flex flex-wrap items-center gap-1 py-1">
-                      @if (user.expandedCenters) {
-                        @for (center of user.assignedCenters; track center.id) {
+                      </div>
+                    }
+
+                    @if (user.visibleCenters.length > 0) {
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span
+                          class="inline-flex items-center gap-1 text-xs font-medium text-cyan-600 dark:text-cyan-400 shrink-0 mr-1"
+                        >
+                          <tui-icon icon="@tui.dumbbell" size="xs" />
+                          {{ 'admin.users.adminInCenter' | translate }}:
+                        </span>
+                        @for (center of user.visibleCenters; track center.id) {
                           <span
                             tuiBadge
                             appearance="neutral"
                             size="s"
-                            class="max-w-[120px] truncate"
+                            class="max-w-[160px] truncate"
                           >
                             {{ center.name }}
                           </span>
                         }
-                      } @else {
-                        @for (
-                          center of user.assignedCenters.slice(0, 2);
-                          track center.id
-                        ) {
-                          <span
-                            tuiBadge
-                            appearance="neutral"
-                            size="s"
-                            class="max-w-[120px] truncate"
-                          >
-                            {{ center.name }}
-                          </span>
-                        }
-                        @if (user.assignedCenters.length > 2) {
+                        @if (user.hiddenCentersCount > 0) {
                           <button
                             type="button"
                             tuiBadge
@@ -566,55 +616,34 @@ interface UserWithRole {
                               toggleExpand(user, 'centers', $event)
                             "
                           >
-                            +{{ user.assignedCenters.length - 2 }}
+                            +{{ user.hiddenCentersCount }}
                           </button>
                         }
-                      }
-                    </div>
-                  }
-                </td>
-                <td
-                  *tuiCell="'routesetters'"
-                  tuiTd
-                  class="routesetters-column cursor-pointer hover:bg-neutral-100/50 dark:hover:bg-neutral-800/50 transition-colors"
-                  (click.zoneless)="openEditPermissions(user)"
-                  [title]="'admin.users.editRoles' | translate"
-                >
-                  @if (user.routesetterCenters.length === 0) {
-                    <span class="text-xs text-neutral-400 dark:text-neutral-500"
-                      >—</span
-                    >
-                  } @else {
-                    <div class="flex flex-wrap items-center gap-1 py-1">
-                      @if (user.expandedRoutesetters) {
+                      </div>
+                    }
+
+                    @if (user.visibleRoutesetters.length > 0) {
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span
+                          class="inline-flex items-center gap-1 text-xs font-medium text-violet-600 dark:text-violet-400 shrink-0 mr-1"
+                        >
+                          <tui-icon icon="@tui.wrench" size="xs" />
+                          {{ 'admin.users.routesetterIn' | translate }}:
+                        </span>
                         @for (
-                          center of user.routesetterCenters;
+                          center of user.visibleRoutesetters;
                           track center.id
                         ) {
                           <span
                             tuiBadge
                             appearance="neutral"
                             size="s"
-                            class="max-w-[120px] truncate"
+                            class="max-w-[160px] truncate"
                           >
                             {{ center.name }}
                           </span>
                         }
-                      } @else {
-                        @for (
-                          center of user.routesetterCenters.slice(0, 2);
-                          track center.id
-                        ) {
-                          <span
-                            tuiBadge
-                            appearance="neutral"
-                            size="s"
-                            class="max-w-[120px] truncate"
-                          >
-                            {{ center.name }}
-                          </span>
-                        }
-                        @if (user.routesetterCenters.length > 2) {
+                        @if (user.hiddenRoutesettersCount > 0) {
                           <button
                             type="button"
                             tuiBadge
@@ -626,21 +655,27 @@ interface UserWithRole {
                               toggleExpand(user, 'routesetters', $event)
                             "
                           >
-                            +{{ user.routesetterCenters.length - 2 }}
+                            +{{ user.hiddenRoutesettersCount }}
                           </button>
                         }
-                      }
-                    </div>
-                  }
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </cdk-virtual-scroll-viewport>
-      } @else {
-        <app-empty-state icon="@tui.users" />
-      }
-    </section>
+                      </div>
+                    }
+                  </div>
+                }
+              </article>
+            }
+
+            @if (hasMoreUsers()) {
+              <div class="flex justify-center pt-2">
+                <app-infinite-scroll-trigger (intersect)="showMoreUsers()" />
+              </div>
+            }
+          </div>
+        } @else {
+          <app-empty-state icon="@tui.users" />
+        }
+      </section>
+    </tui-scrollbar>
 
     <!-- Edit Permissions Dialog -->
     <ng-template #editPermissionsDialog let-observer>
@@ -808,58 +843,13 @@ interface UserWithRole {
     `
       .is-current {
         background-color: var(--tui-status-info-pale);
-      }
-
-      .user-column {
-        min-width: 200px;
-      }
-
-      .email-column {
-        min-width: 180px;
-      }
-
-      .role-column {
-        min-width: 120px;
-      }
-
-      .areas-column {
-        min-width: 180px;
-      }
-
-      .centers-column {
-        min-width: 180px;
-      }
-
-      .routesetters-column {
-        min-width: 180px;
-      }
-
-      .user-cell {
-        padding: 0.5rem 0.5rem;
-      }
-
-      .viewport {
-        height: 100%;
-        min-height: 400px;
-      }
-
-      table {
-        inline-size: 100%;
-
-        th {
-          inset-block-start: inherit;
-        }
-
-        tr {
-          min-height: 3.5rem;
-        }
+        border-color: var(--tui-status-info);
       }
     `,
   ],
   host: { class: 'flex grow min-h-0' },
 })
 export class AdminUsersListComponent {
-  protected readonly layout = inject(LayoutService);
   protected readonly supabase = inject(SupabaseService);
   private readonly indoor = inject(IndoorService);
   private readonly outdoorData = inject(OutdoorDataService);
@@ -870,26 +860,43 @@ export class AdminUsersListComponent {
   private readonly toast = inject(ToastService);
   private readonly cache = inject(CacheService);
 
+  private readonly scrollbar = viewChild<ElementRef<HTMLElement>>('scrollbar');
   private readonly editPermissionsDialog = viewChild<
     TemplateRef<TuiDialogContext<boolean>>
   >('editPermissionsDialog');
 
-  protected readonly columns = [
-    'user',
-    'email',
-    'role',
-    'areas',
-    'centers',
-    'routesetters',
-  ];
-
-  protected readonly rowHeight = 56;
-  protected readonly trackById = (_index: number, user: UserWithRole): string =>
-    user.id;
+  protected readonly sortOptions = SORT_OPTIONS;
 
   protected readonly searchQuery = signal('');
   protected readonly filterArea = signal<AreaListItem | null>(null);
   protected readonly filterCenter = signal<IndoorCenterDto | null>(null);
+  protected readonly roleFilter = signal<UserRoleFilter>('all');
+  protected readonly sortBy = signal<UserSortOption>('role');
+  protected readonly showLocationFilters = signal(false);
+  protected readonly sortDropdownOpen = signal(false);
+
+  protected readonly currentUserId = computed(
+    () => this.supabase.authUser()?.id,
+  );
+  protected readonly loading: WritableSignal<boolean> = signal(true);
+  protected readonly users: WritableSignal<UserWithRole[]> = signal([]);
+  protected readonly skeletons = Array(8).fill(0);
+
+  protected readonly availableAreas = computed(() =>
+    this.outdoorData.areasList(),
+  );
+  protected readonly stringifyArea = (a: AreaListItem) => a.name;
+  protected readonly areaIdentityMatcher: TuiIdentityMatcher<AreaListItem> = (
+    a,
+    b,
+  ) => a.id === b.id;
+
+  protected readonly availableCenters = signal<IndoorCenterDto[]>([]);
+  protected readonly stringifyCenter = (c: IndoorCenterDto) => c.name;
+  protected readonly centerIdentityMatcher: TuiIdentityMatcher<IndoorCenterDto> =
+    (a, b) => a.id === b.id;
+
+  protected readonly strings = tuiIsString;
 
   protected readonly areaFilterOptions = computed(() => {
     const areas = this.availableAreas();
@@ -915,17 +922,90 @@ export class AdminUsersListComponent {
   protected readonly stringifyCenterFilter = (c: IndoorCenterDto | null) =>
     c?.name ?? '';
 
-  protected readonly filteredUsers = computed(() => {
-    const query = this.searchQuery();
+  protected readonly roleFilterChips = computed<RoleFilterChip[]>(() => {
+    const list = this.users();
+    let admins = 0;
+    let areaAdmins = 0;
+    let centerAdmins = 0;
+    let routesetters = 0;
+
+    for (const u of list) {
+      if (u.is_admin) admins++;
+      if (u.assignedAreas.length > 0) areaAdmins++;
+      if (u.assignedCenters.length > 0) centerAdmins++;
+      if (u.routesetterCenters.length > 0) routesetters++;
+    }
+
+    return [
+      { id: 'all', labelKey: 'all', count: list.length },
+      {
+        id: 'admins',
+        labelKey: 'admin.users.roleFilter.admins',
+        count: admins,
+      },
+      {
+        id: 'areaAdmins',
+        labelKey: 'admin.users.roleFilter.areaAdmins',
+        count: areaAdmins,
+      },
+      {
+        id: 'centerAdmins',
+        labelKey: 'admin.users.roleFilter.centerAdmins',
+        count: centerAdmins,
+      },
+      {
+        id: 'routesetters',
+        labelKey: 'admin.users.roleFilter.routesetters',
+        count: routesetters,
+      },
+    ];
+  });
+
+  protected readonly activeLocationFiltersCount = computed(
+    () => (this.filterArea() ? 1 : 0) + (this.filterCenter() ? 1 : 0),
+  );
+
+  protected readonly hasActiveFilters = computed(
+    () =>
+      this.searchQuery().trim().length > 0 ||
+      this.roleFilter() !== 'all' ||
+      this.filterArea() !== null ||
+      this.filterCenter() !== null,
+  );
+
+  protected readonly activeSortLabelKey = computed(
+    () =>
+      SORT_OPTIONS.find((opt) => opt.id === this.sortBy())?.labelKey ??
+      'admin.users.sort.role',
+  );
+
+  protected readonly filteredUsers = computed<UserListItemView[]>(() => {
+    const query = this.searchQuery().trim();
+    const role = this.roleFilter();
     const area = this.filterArea();
     const center = this.filterCenter();
+    const sort = this.sortBy();
+    const currentId = this.currentUserId();
+
     let list = this.users();
+
+    if (role !== 'all') {
+      list = list.filter((u) => {
+        if (role === 'admins') return u.is_admin;
+        if (role === 'areaAdmins') return u.assignedAreas.length > 0;
+        if (role === 'centerAdmins') return u.assignedCenters.length > 0;
+        return u.routesetterCenters.length > 0;
+      });
+    }
 
     if (query) {
       list = list.filter(
         (u) =>
           matchesQuery(u.name, query) ||
-          (u.email ? matchesQuery(u.email, query) : false),
+          (u.email ? matchesQuery(u.email, query) : false) ||
+          u.assignedAreas.some((a) => matchesQuery(a.name, query)) ||
+          u.assignedCenters.some((c) => matchesQuery(c.name, query)) ||
+          u.routesetterCenters.some((c) => matchesQuery(c.name, query)),
       );
     }
 
@@ -941,33 +1021,88 @@ export class AdminUsersListComponent {
       );
     }
 
-    return list;
+    const sorted = [...list].sort((a, b) => {
+      if (sort === 'name') {
+        return (a.name || a.email || '').localeCompare(b.name || b.email || '');
+      }
+      if (sort === 'email') {
+        return (a.email || '').localeCompare(b.email || '');
+      }
+      if (sort === 'permissions') {
+        const countA =
+          a.assignedAreas.length +
+          a.assignedCenters.length +
+          a.routesetterCenters.length;
+        const countB =
+          b.assignedAreas.length +
+          b.assignedCenters.length +
+          b.routesetterCenters.length;
+        if (countA !== countB) return countB - countA;
+        if (a.is_admin !== b.is_admin) return a.is_admin ? -1 : 1;
+        return (a.name || '').localeCompare(b.name || '');
+      }
+      // Default: 'role' (admins first, then alphabetical by name)
+      if (a.is_admin !== b.is_admin) {
+        return a.is_admin ? -1 : 1;
+      }
+      return (a.name || '').localeCompare(b.name || '');
+    });
+
+    return sorted.map((u) => {
+      const visibleAreas = u.expandedAreas
+        ? u.assignedAreas
+        : u.assignedAreas.slice(0, MAX_COLLAPSED_BADGES);
+      const visibleCenters = u.expandedCenters
+        ? u.assignedCenters
+        : u.assignedCenters.slice(0, MAX_COLLAPSED_BADGES);
+      const visibleRoutesetters = u.expandedRoutesetters
+        ? u.routesetterCenters
+        : u.routesetterCenters.slice(0, MAX_COLLAPSED_BADGES);
+      const permissionsCount =
+        u.assignedAreas.length +
+        u.assignedCenters.length +
+        u.routesetterCenters.length;
+
+      return {
+        ...u,
+        isCurrent: u.id === currentId,
+        hasPermissions: permissionsCount > 0,
+        permissionsCount,
+        visibleAreas,
+        hiddenAreasCount: Math.max(
+          0,
+          u.assignedAreas.length - visibleAreas.length,
+        ),
+        visibleCenters,
+        hiddenCentersCount: Math.max(
+          0,
+          u.assignedCenters.length - visibleCenters.length,
+        ),
+        visibleRoutesetters,
+        hiddenRoutesettersCount: Math.max(
+          0,
+          u.routesetterCenters.length - visibleRoutesetters.length,
+        ),
+      };
+    });
   });
 
-  protected readonly currentUserId = computed(
-    () => this.supabase.authUser()?.id,
+  private readonly visibleCount = signal(DEFAULT_CARD_WINDOW);
+  private readonly filterKey = computed(
+    () =>
+      `${this.searchQuery()}|${this.roleFilter()}|${this.filterArea()?.id ?? ''}|${this.filterCenter()?.id ?? ''}|${this.sortBy()}`,
   );
-  protected readonly loading: WritableSignal<boolean> = signal(true);
-  protected readonly users: WritableSignal<UserWithRole[]> = signal([]);
 
-  protected readonly availableAreas = computed(() =>
-    this.outdoorData.areasList(),
-  );
-  protected readonly stringifyArea = (a: AreaListItem) => a.name;
-  protected readonly areaIdentityMatcher: TuiIdentityMatcher<AreaListItem> = (
-    a,
-    b,
-  ) => a.id === b.id;
+  private readonly cardWindow = createCardWindowController<UserListItemView>({
+    items: this.filteredUsers,
+    visibleCount: this.visibleCount,
+    filterKey: this.filterKey,
+    scrollbar: this.scrollbar,
+  });
 
-  protected readonly availableCenters = signal<IndoorCenterDto[]>([]);
-  protected readonly stringifyCenter = (c: IndoorCenterDto) => c.name;
-  protected readonly centerIdentityMatcher: TuiIdentityMatcher<IndoorCenterDto> =
-    (a, b) => a.id === b.id;
-
-  protected readonly strings = tuiIsString;
-
-  protected readonly skeletons = Array(10).fill(0);
-  protected readonly direction = signal<TuiSortDirection>(TuiSortDirection.Asc);
+  protected readonly visibleUsers = this.cardWindow.visibleItems;
+  protected readonly hasMoreUsers = this.cardWindow.hasMore;
+  protected readonly showMoreUsers = this.cardWindow.showMore;
 
   // Edit dialog state
   protected readonly editingUser = signal<UserWithRole | null>(null);
@@ -983,64 +1118,31 @@ export class AdminUsersListComponent {
   >([], { nonNullable: true });
   protected readonly isSavingPermissions = signal<boolean>(false);
 
-  /**
-   * Sorter logic for Role column: Admins appear first when ascending, non-admins first when descending.
-   * Secondary sorting is alphabetical by user name.
-   */
-  protected readonly roleSorter: TuiComparator<UserWithRole> = (a, b) => {
-    if (a.is_admin !== b.is_admin) {
-      return a.is_admin ? -1 : 1;
-    }
-    return tuiDefaultSort(a.name || '', b.name || '');
-  };
-
-  /**
-   * Sorter logic for User column: Sorts alphabetically by name.
-   */
-  protected readonly userSorter: TuiComparator<UserWithRole> = (a, b) =>
-    tuiDefaultSort(a.name || '', b.name || '');
-
-  /**
-   * Sorter logic for Email column: Sorts alphabetically by email.
-   */
-  protected readonly emailSorter: TuiComparator<UserWithRole> = (a, b) =>
-    tuiDefaultSort(a.email || '', b.email || '');
-
-  /**
-   * Sorter logic for Areas column: Sorts by count of assigned areas.
-   */
-  protected readonly areasSorter: TuiComparator<UserWithRole> = (a, b) =>
-    tuiDefaultSort(a.assignedAreas.length, b.assignedAreas.length);
-
-  /**
-   * Sorter logic for Centers column: Sorts by count of assigned centers.
-   */
-  protected readonly centersSorter: TuiComparator<UserWithRole> = (a, b) =>
-    tuiDefaultSort(a.assignedCenters.length, b.assignedCenters.length);
-
-  /**
-   * Sorter logic for Routesetters column: Sorts by count of routesetter centers.
-   */
-  protected readonly routesettersSorter: TuiComparator<UserWithRole> = (a, b) =>
-    tuiDefaultSort(a.routesetterCenters.length, b.routesetterCenters.length);
-
-  protected readonly defaultSorter: TuiComparator<UserWithRole> =
-    this.roleSorter;
-
-  protected readonly sorter = signal<TuiComparator<UserWithRole>>(
-    this.defaultSorter,
-  );
-
-  protected onSortChange(sort: TuiTableSortChange<UserWithRole>): void {
-    this.direction.set(sort.sortDirection);
-    this.sorter.set(sort.sortComparator || this.defaultSorter);
-  }
-
   constructor() {
     this.outdoorData.clearSelection();
     if (this.isBrowser) {
       void this.loadUsers();
     }
+  }
+
+  protected toggleLocationFilters(): void {
+    this.showLocationFilters.update((v) => !v);
+  }
+
+  protected toggleSortDropdown(): void {
+    this.sortDropdownOpen.update((v) => !v);
+  }
+
+  protected selectSort(option: UserSortOption): void {
+    this.sortBy.set(option);
+    this.sortDropdownOpen.set(false);
+  }
+
+  protected clearFilters(): void {
+    this.searchQuery.set('');
+    this.roleFilter.set('all');
+    this.filterArea.set(null);
+    this.filterCenter.set(null);
   }
 
   private async loadUsers(): Promise<void> {
@@ -1342,7 +1444,6 @@ export class AdminUsersListComponent {
         return;
       }
 
-      // Update local state
       const updatedUsers = this.users().map((u) =>
         u.id === user.id ? { ...u, is_admin: newAdminStatus } : u,
       );
