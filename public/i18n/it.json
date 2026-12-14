@@ -1338,6 +1338,8 @@
   "topos.deletePhotoTitle": "Elimina foto dello schizzo",
   "topos.deleteTitle": "Elimina schizzo",
   "topos.editor.addPoint": "Click per aggiungere punto",
+  "topos.editor.clearAllPaths": "Elimina tutte le linee",
+  "topos.editor.clearAllPathsConfirm": "Sei sicuro di voler rimuovere tutte le linee disegnate in questo topo?",
   "topos.editor.cyclePointState": "Doppio clic per cambiare stato",
   "topos.editor.deletePoint": "Clic destro per eliminare",
   "topos.editor.deletePointMobile": "Tieni premuto per eliminare",

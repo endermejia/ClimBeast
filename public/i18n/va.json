@@ -1338,6 +1338,8 @@
   "topos.deletePhotoTitle": "Eliminar foto del croquis",
   "topos.deleteTitle": "Eliminar croquis",
   "topos.editor.addPoint": "Click per a afegir punt",
+  "topos.editor.clearAllPaths": "Eliminar totes les línies",
+  "topos.editor.clearAllPathsConfirm": "Estàs segur que vols eliminar totes les línies dibuixades en aquest croquis?",
   "topos.editor.cyclePointState": "Doble clic per a canviar estat",
   "topos.editor.deletePoint": "Clic dret per a esborrar",
   "topos.editor.deletePointMobile": "Mantindre premut per a esborrar",

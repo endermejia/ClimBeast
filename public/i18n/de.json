@@ -1338,6 +1338,8 @@
   "topos.deletePhotoTitle": "Topo-Foto löschen",
   "topos.deleteTitle": "Topo löschen",
   "topos.editor.addPoint": "Klicken, um Punkt hinzuzufügen",
+  "topos.editor.clearAllPaths": "Alle Linien löschen",
+  "topos.editor.clearAllPathsConfirm": "Sind Sie sicher, dass Sie alle gezeichneten Linien in diesem Topo entfernen möchten?",
   "topos.editor.cyclePointState": "Doppelklick zum Ändern des Zustands",
   "topos.editor.deletePoint": "Rechtsklick zum Löschen",
   "topos.editor.deletePointMobile": "Gedrückt halten zum Löschen",

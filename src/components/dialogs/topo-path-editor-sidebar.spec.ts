@@ -68,6 +68,7 @@ describe('TopoPathEditorSidebarComponent', () => {
     componentRef.setInput('canReorderRoutes', true);
     componentRef.setInput('canEditSelectedRoute', true);
     componentRef.setInput('canEditSelectedLine', true);
+    componentRef.setInput('canClearAllPaths', true);
     componentRef.setInput('deletePointTipKey', 'topos.editor.deletePoint');
     componentRef.setInput('selectedRoutePathType', 'line');
     componentRef.setInput('selectedRouteIsTraverse', false);
@@ -217,5 +218,45 @@ describe('TopoPathEditorSidebarComponent', () => {
     ) as HTMLElement | null;
     expect(textfield).not.toBeNull();
     expect(textfield?.style.getPropertyValue('--t-rows')).toBe('3');
+  });
+
+  it('shows clear-all button when paths exist and emits clearAllPaths on click', () => {
+    const clearSpy = vi.fn();
+    component.clearAllPaths.subscribe(clearSpy);
+
+    const btn = fixture.nativeElement.querySelector(
+      '[data-clear-all-paths]',
+    ) as HTMLButtonElement | null;
+    expect(btn).not.toBeNull();
+    btn?.click();
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+
+    componentRef.setInput(
+      'routePathsMeta',
+      new Map<string | number, RoutePathMeta>([
+        [1, { hasPath: false, isTraverse: false }],
+        [2, { hasPath: false, isTraverse: false }],
+      ]),
+    );
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('[data-clear-all-paths]'),
+    ).toBeNull();
+  });
+
+  it('centers the selected route in the sidebar scroll list when selectedRoute changes', () => {
+    const targetRow = fixture.nativeElement.querySelector(
+      '.route-item[data-route-id="2"]',
+    ) as HTMLElement;
+    const scrollSpy = vi.fn();
+    targetRow.scrollIntoView = scrollSpy;
+
+    componentRef.setInput('selectedRoute', route2);
+    fixture.detectChanges();
+
+    expect(scrollSpy).toHaveBeenCalledWith({
+      block: 'center',
+      behavior: 'smooth',
+    });
   });
 });

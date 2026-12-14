@@ -10,6 +10,7 @@ import {
   afterNextRender,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -428,6 +429,21 @@ import { RoutePathMeta } from './topo-path-editor.utils';
             (ngModelChange)="lineWidthChange.emit($event)"
           />
         </div>
+
+        @if (hasAnyPath() && canClearAllPaths()) {
+          <button
+            tuiButton
+            type="button"
+            appearance="flat-destructive"
+            size="s"
+            iconStart="@tui.trash"
+            class="w-full"
+            data-clear-all-paths
+            (click)="clearAllPaths.emit()"
+          >
+            {{ 'topos.editor.clearAllPaths' | translate }}
+          </button>
+        }
       </div>
     </aside>
   `,
@@ -722,6 +738,7 @@ export class TopoPathEditorSidebarComponent {
   readonly canReorderRoutes = input<boolean>(false);
   readonly canEditSelectedRoute = input<boolean>(false);
   readonly canEditSelectedLine = input<boolean>(false);
+  readonly canClearAllPaths = input<boolean>(false);
   readonly deletePointTipKey = input.required<string>();
   readonly selectedRoutePathType = input.required<'line' | 'circle'>();
   readonly selectedRouteIsTraverse = input.required<boolean>();
@@ -735,10 +752,27 @@ export class TopoPathEditorSidebarComponent {
   readonly routeSelect = output<TopoRouteWithRoute>();
   readonly routeEdit = output<{ route: TopoRouteWithRoute; event: Event }>();
   readonly pathRemove = output<TopoRouteWithRoute>();
+  readonly clearAllPaths = output<void>();
   readonly routeUnlink = output<{ route: TopoRouteWithRoute; event: Event }>();
   readonly pathTypeChange = output<'line' | 'circle'>();
   readonly traverseToggle = output<void>();
   readonly lineWidthChange = output<number>();
+
+  protected readonly hasAnyPath = computed(() => {
+    for (const meta of this.routePathsMeta().values()) {
+      if (meta.hasPath) return true;
+    }
+    return false;
+  });
+
+  constructor() {
+    effect(() => {
+      const selectedId = this.selectedRoute()?.route_id;
+      if (selectedId !== undefined && selectedId !== null) {
+        this.scrollRouteIntoView(selectedId);
+      }
+    });
+  }
 
   protected readonly routeItems = computed(() => {
     const selectedId = this.selectedRoute()?.route_id;
@@ -782,7 +816,7 @@ export class TopoPathEditorSidebarComponent {
           const target = Array.from(
             list.querySelectorAll<HTMLElement>('[data-route-id]'),
           ).find((el) => el.getAttribute('data-route-id') === String(routeId));
-          target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
         },
       },
       { injector: this.injector },

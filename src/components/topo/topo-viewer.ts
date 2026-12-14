@@ -51,6 +51,9 @@ import {
     TuiDropdown,
     TuiIcon,
   ],
+  host: {
+    '(window:keydown.escape)': 'onEscapeKey($event)',
+  },
   template: `
     <!-- Normal view -->
     <div
@@ -136,7 +139,6 @@ import {
           (mouseleave.zoneless)="onMouseUp()"
           (window:keydown.arrowLeft)="selectPrevRoute()"
           (window:keydown.arrowRight)="selectNextRoute()"
-          (window:keydown.escape)="toggleFullscreen(false)"
         >
           <div class="absolute top-4 right-4 z-1001">
             <button
@@ -623,6 +625,34 @@ export class TopoViewerComponent {
     if (value) this.ensureRouteSelected(true);
     this.isFullscreen.set(value);
     if (!value) this.zoomPan.resetZoom();
+  }
+
+  protected onEscapeKey(event: Event): void {
+    if (event.defaultPrevented) return;
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+
+    if (this.isFullscreen()) {
+      if (this.routeDropdownOpen()) {
+        this.routeDropdownOpen.set(false);
+        return;
+      }
+      this.toggleFullscreen(false);
+      return;
+    }
+
+    if (this.selectedRouteId() !== null && !this.requireRouteSelection()) {
+      this.hoveredRouteIdChange.emit(null);
+      this.selectedRouteIdChange.emit(null);
+    }
   }
 
   private ensureRouteSelectedWhenZoomed(): void {

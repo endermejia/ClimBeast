@@ -1338,6 +1338,8 @@
   "topos.deletePhotoTitle": "Ezabatu krokisaren argazkia",
   "topos.deleteTitle": "Ezabatu krokisa",
   "topos.editor.addPoint": "Egin klik puntua gehitzeko",
+  "topos.editor.clearAllPaths": "Marra guztiak ezabatu",
+  "topos.editor.clearAllPathsConfirm": "Ziur zaude krokis honetan marraztutako marra guztiak ezabatu nahi dituzula?",
   "topos.editor.cyclePointState": "Klik bikoitza egoera aldatzeko",
   "topos.editor.deletePoint": "Eskuin-klika ezabatzeko",
   "topos.editor.deletePointMobile": "Luze sakatu ezabatzeko",

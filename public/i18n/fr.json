@@ -1338,6 +1338,8 @@
   "topos.deletePhotoTitle": "Supprimer la photo du topo",
   "topos.deleteTitle": "Supprimer le topo",
   "topos.editor.addPoint": "Cliquer pour ajouter un point",
+  "topos.editor.clearAllPaths": "Supprimer tous les tracés",
+  "topos.editor.clearAllPathsConfirm": "Êtes-vous sûr de vouloir supprimer tous les tracés dessinés sur ce topo ?",
   "topos.editor.cyclePointState": "Double-clic pour changer d'état",
   "topos.editor.deletePoint": "Clic droit pour supprimer",
   "topos.editor.deletePointMobile": "Appui long pour supprimer",

@@ -126,6 +126,7 @@ export interface TopoPathEditorConfig {
           [canReorderRoutes]="canReorderRoutes()"
           [canEditSelectedRoute]="canEditSelectedRoute()"
           [canEditSelectedLine]="canEditSelectedLine()"
+          [canClearAllPaths]="canClearAllPaths()"
           [deletePointTipKey]="deletePointTipKey()"
           [selectedRoutePathType]="selectedRoutePathType()"
           [selectedRouteIsTraverse]="selectedRouteIsTraverse()"
@@ -137,6 +138,7 @@ export interface TopoPathEditorConfig {
           (routeSelect)="selectRoute($event, true)"
           (routeEdit)="editRoute($event.route, $event.event)"
           (pathRemove)="removePath($event)"
+          (clearAllPaths)="clearAllPaths()"
           (routeUnlink)="unlinkRoute($event.route, $event.event)"
           (pathTypeChange)="setSelectedRoutePathType($event)"
           (traverseToggle)="toggleSelectedRouteTraverse()"
@@ -684,6 +686,18 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     return false;
   });
 
+  protected readonly canClearAllPaths = computed<boolean>(() => {
+    if (!this.context.data.isIndoor) return true;
+    if (this.authState.isAdmin()) return true;
+    const center = this.effectiveCenter();
+    if (center) {
+      return this.topoRoutesList().every(
+        (tr) => !tr.path || this.authState.canEditIndoorLine(center, tr),
+      );
+    }
+    return this.authState.canEditIndoorInCenter(this.context.data.centerId);
+  });
+
   protected readonly selectedRouteIsTraverse = computed<boolean>(() => {
     this.pathsVersion();
     const selected = this.selectedRoute();
@@ -930,6 +944,16 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
         target.tagName === 'SELECT' ||
         target.isContentEditable)
     ) {
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      if (this.selectedRoute()) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.selectedRoute.set(null);
+        this.cdr.markForCheck();
+      }
       return;
     }
 
@@ -1600,6 +1624,29 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.selectedRoute.set(null);
       this.cdr.markForCheck();
     }
+  }
+
+  async clearAllPaths(): Promise<void> {
+    if (!this.canClearAllPaths()) {
+      this.toast.error('errors.insufficientPrivilege');
+      return;
+    }
+    const confirmed = await this.appDialogs.confirm({
+      labelKey: 'topos.editor.clearAllPaths',
+      contentKey: 'topos.editor.clearAllPathsConfirm',
+      yesKey: 'delete',
+      appearance: 'primary-destructive',
+    });
+    if (!confirmed) return;
+
+    this.pathsMap = new Map();
+    for (const tr of this.topoRoutes) {
+      tr.path = null;
+    }
+    this.recordHistory();
+    this.pathsVersion.update((v) => v + 1);
+    this.selectedRoute.set(null);
+    this.cdr.markForCheck();
   }
 
   async close(): Promise<void> {
