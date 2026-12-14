@@ -54,6 +54,7 @@ import { AscentTypeComponent } from '../ascent/ascent-type';
 
 import { GradeComponent } from '../ui/avatar-grade';
 import { ClimbingKindIconComponent } from '../ui/climbing-kind-icon';
+import { EmptyStateComponent } from '../ui/empty-state';
 
 const PYRAMID_KIND_OPTIONS: readonly ProjectClimbingKind[] = [
   ClimbingKinds.SPORT,
@@ -291,6 +292,7 @@ export function buildAutomaticPyramid(
   imports: [
     AscentTypeComponent,
     ClimbingKindIconComponent,
+    EmptyStateComponent,
     FormsModule,
     GradeComponent,
     TranslatePipe,
@@ -355,11 +357,7 @@ export function buildAutomaticPyramid(
 
       <!-- Pyramid Visualizer -->
       @if (!isLoading() && !hasData()) {
-        <div
-          class="flex items-center justify-center min-h-[260px] text-center opacity-50"
-        >
-          {{ 'statistics.noData' | translate }}
-        </div>
+        <app-empty-state icon="@tui.pyramid" message="statistics.noData" />
       } @else {
         <tui-scrollbar class="w-full">
           <div
