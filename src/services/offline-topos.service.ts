@@ -114,7 +114,8 @@ export class OfflineToposService {
       }
       this.toast.error('offline.toposDownloadError');
       return false;
-    } catch {
+    } catch (e) {
+      this.toast.logError(e, 'error', 'OfflineTopos.download');
       this.localVersion.update((v) => v + 1);
       this.toast.error('offline.toposDownloadError');
       return false;

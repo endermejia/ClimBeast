@@ -553,7 +553,8 @@ export class UserProfileComponent {
         return { blockMessages: false, blockAscents: false };
       try {
         return await this.blockingService.getBlockState(params.userId);
-      } catch {
+      } catch (e) {
+        this.toast.logError(e, 'error', 'UserProfile.blockState');
         return { blockMessages: false, blockAscents: false };
       }
     },
@@ -597,7 +598,8 @@ export class UserProfileComponent {
           hasProjects,
           hasPyramid: hasProjects || hasAscents,
         };
-      } catch {
+      } catch (e) {
+        this.toast.logError(e, 'error', 'UserProfile.pyramidState');
         return { hasProjects: false, hasPyramid: false };
       }
     },
@@ -641,7 +643,8 @@ export class UserProfileComponent {
       if (!userId || !this.isBrowser) return 0;
       try {
         return await this.followsService.getFollowersCount(userId);
-      } catch {
+      } catch (e) {
+        this.toast.logError(e, 'error', 'UserProfile.followersCount');
         return 0;
       }
     },
@@ -657,7 +660,8 @@ export class UserProfileComponent {
       if (!userId || !this.isBrowser) return 0;
       try {
         return await this.followsService.getFollowingCount(userId);
-      } catch {
+      } catch (e) {
+        this.toast.logError(e, 'error', 'UserProfile.followingCount');
         return 0;
       }
     },

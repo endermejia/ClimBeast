@@ -5,12 +5,14 @@ import { RouteAscentWithExtras } from '../models';
 import { extractPhotoMetadata, PhotoMetadata } from '../utils';
 
 import { IS_BROWSER } from '../app/is-browser';
+import { ErrorLogService } from './error-log.service';
 import { SupabaseService } from './supabase.service';
 
 @Injectable({ providedIn: 'root' })
 export class AscentMediaService {
   private readonly isBrowser = inject(IS_BROWSER);
   private readonly supabase = inject(SupabaseService);
+  private readonly errorLog = inject(ErrorLogService);
 
   private readonly backfilledAscentKeys = new Set<string>();
 
@@ -131,7 +133,8 @@ export class AscentMediaService {
       });
 
       return meta;
-    } catch {
+    } catch (e) {
+      this.errorLog.logError(e, 'warning', 'AscentMedia.backfillPhotoMetadata');
       return null;
     }
   }

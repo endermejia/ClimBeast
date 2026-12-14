@@ -29,6 +29,7 @@ import { AreaCardSummaryRow, enrichAreasWithCragsAndTopos } from '../utils';
 
 import { IS_BROWSER } from '../app/is-browser';
 
+import { ErrorLogService } from './error-log.service';
 import { LocalStorage } from './local-storage';
 import { SupabaseService } from './supabase.service';
 
@@ -36,6 +37,7 @@ import { SupabaseService } from './supabase.service';
 export class MapDataService {
   private readonly isBrowser = inject(IS_BROWSER);
   private readonly supabase = inject(SupabaseService);
+  private readonly errorLog = inject(ErrorLogService);
   private readonly localStorage = inject(LocalStorage);
 
   readonly mapActive: WritableSignal<boolean> = signal(false);
@@ -370,7 +372,8 @@ export class MapDataService {
           mappedAreas,
           summaryRows as AreaCardSummaryRow[] | null,
         );
-      } catch {
+      } catch (e) {
+        this.errorLog.logError(e, 'error', 'MapData.areas');
         return [];
       }
     },

@@ -368,7 +368,8 @@ export class ImageEditorDialogComponent {
         this.cdr.detectChanges();
       };
       reader.readAsDataURL(blob);
-    } catch {
+    } catch (e) {
+      this.toast.logError(e, 'warning', 'ImageEditor.load');
       this.toast.error('imageEditor.invalidImageError');
       this.context.completeWith(null);
     }
@@ -498,7 +499,8 @@ export class ImageEditorDialogComponent {
       }
 
       this.context.completeWith(file || null);
-    } catch {
+    } catch (e) {
+      this.toast.logError(e, 'error', 'ImageEditor.export');
       this.toast.error('imageEditor.uploadImageError');
     } finally {
       this.loading.set(false);

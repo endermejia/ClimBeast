@@ -28,12 +28,14 @@ import { createCachedResource, mapRouteTopos } from '../utils';
 import { IS_BROWSER } from '../app/is-browser';
 import { CacheService } from './cache.service';
 
+import { ErrorLogService } from './error-log.service';
 import { SupabaseService } from './supabase.service';
 
 @Injectable({ providedIn: 'root' })
 export class IndoorDataService {
   private readonly isBrowser = inject(IS_BROWSER);
   private readonly supabase = inject(SupabaseService);
+  private readonly errorLog = inject(ErrorLogService);
   private readonly cache = inject(CacheService);
 
   selectedTopoId: WritableSignal<string | null> = signal(null);
@@ -85,7 +87,8 @@ export class IndoorDataService {
             shade_morning: false,
           };
         }) as (TopoListItem & { crag_slug: string })[];
-      } catch {
+      } catch (e) {
+        this.errorLog.logError(e, 'error', 'IndoorData.topos');
         return [];
       }
     },

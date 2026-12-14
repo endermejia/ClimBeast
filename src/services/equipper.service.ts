@@ -18,6 +18,7 @@ import { mapRouteToExtras, mapRouteTopos, RawRouteData } from '../utils';
 
 import { IS_BROWSER } from '../app/is-browser';
 
+import { ErrorLogService } from './error-log.service';
 import { SupabaseService } from './supabase.service';
 
 /**
@@ -28,6 +29,7 @@ import { SupabaseService } from './supabase.service';
 export class EquipperService {
   private readonly isBrowser = inject(IS_BROWSER);
   private readonly supabase = inject(SupabaseService);
+  private readonly errorLog = inject(ErrorLogService);
 
   readonly selectedEquipperId: WritableSignal<number | null> = signal(null);
 
@@ -202,7 +204,8 @@ export class EquipperService {
             } as IndoorRouteWithExtras;
           })
           .filter((r): r is IndoorRouteWithExtras => r !== null);
-      } catch {
+      } catch (e) {
+        this.errorLog.logError(e, 'error', 'Equipper.indoorRoutes');
         return [];
       }
     },

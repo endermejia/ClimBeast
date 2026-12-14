@@ -566,7 +566,8 @@ export class ChatDialogComponent implements OnDestroy {
       } else {
         throw new Error('Failed to send');
       }
-    } catch {
+    } catch (e) {
+      this.toast.logError(e, 'error', 'ChatDialog.sendMessage');
       this.accumulatedMessages.update((prev) =>
         prev.filter((m) => m.id !== tempId),
       );

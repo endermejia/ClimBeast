@@ -34,6 +34,7 @@ import {
 import { IS_BROWSER } from '../app/is-browser';
 
 import { CacheService } from './cache.service';
+import { ErrorLogService } from './error-log.service';
 import { FilterStateService } from './filter-state.service';
 import { SupabaseService } from './supabase.service';
 
@@ -41,6 +42,7 @@ import { SupabaseService } from './supabase.service';
 export class ProfileDataService {
   private readonly isBrowser = inject(IS_BROWSER);
   private readonly supabase = inject(SupabaseService);
+  private readonly errorLog = inject(ErrorLogService);
   private readonly cache = inject(CacheService);
   private readonly filters = inject(FilterStateService);
 
@@ -153,7 +155,8 @@ export class ProfileDataService {
         if (!data?.date) return null;
 
         return new Date(data.date).getFullYear();
-      } catch {
+      } catch (e) {
+        this.errorLog.logError(e, 'error', 'ProfileData.firstAscentYear');
         return null;
       }
     },

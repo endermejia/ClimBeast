@@ -239,7 +239,8 @@ export class AreaMaterialRequestsService {
       const total = count ?? 0;
       this.pendingCount.set(total);
       return total;
-    } catch {
+    } catch (e) {
+      this.toast.logError(e, 'error', 'AreaMaterialRequests.pendingCount');
       return 0;
     }
   }

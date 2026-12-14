@@ -4,6 +4,7 @@ import { ParkingDto } from '../models';
 
 import { IS_BROWSER } from '../app/is-browser';
 
+import { ErrorLogService } from './error-log.service';
 import { SupabaseService } from './supabase.service';
 
 /**
@@ -16,6 +17,7 @@ import { SupabaseService } from './supabase.service';
 export class AdminParkingsService {
   private readonly isBrowser = inject(IS_BROWSER);
   private readonly supabase = inject(SupabaseService);
+  private readonly errorLog = inject(ErrorLogService);
 
   readonly adminParkingsResource = resource({
     loader: async () => {
@@ -27,10 +29,12 @@ export class AdminParkingsService {
           .select('*')
           .order('name');
         if (error) {
+          this.errorLog.logError(error, 'error', 'AdminParkings.list');
           return [];
         }
         return (data as ParkingDto[]) ?? [];
-      } catch {
+      } catch (e) {
+        this.errorLog.logError(e, 'error', 'AdminParkings.list');
         return [];
       }
     },

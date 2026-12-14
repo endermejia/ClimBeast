@@ -37,12 +37,14 @@ import {
 import { IS_BROWSER } from '../app/is-browser';
 
 import { CacheService } from './cache.service';
+import { ErrorLogService } from './error-log.service';
 import { SupabaseService } from './supabase.service';
 
 @Injectable({ providedIn: 'root' })
 export class OutdoorDataService {
   private readonly isBrowser = inject(IS_BROWSER);
   private readonly supabase = inject(SupabaseService);
+  private readonly errorLog = inject(ErrorLogService);
   private readonly cache = inject(CacheService);
 
   selectedAreaSlug: WritableSignal<string | null> = signal(null);
@@ -499,7 +501,8 @@ export class OutdoorDataService {
           items,
           total: count ?? 0,
         };
-      } catch {
+      } catch (e) {
+        this.errorLog.logError(e, 'error', 'OutdoorData.ascents');
         return { items: [], total: 0 };
       }
     },
