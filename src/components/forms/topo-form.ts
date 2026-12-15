@@ -448,13 +448,32 @@ import { GradeComponent } from '../ui/avatar-grade';
                   type="button"
                   size="m"
                   appearance="secondary"
-                  iconStart="@tui.sparkles"
+                  iconStart="@tui.scan-search"
                   class="w-full"
                   [disabled]="isSubmitting() || isUpdatingLegacy()"
-                  (click.zoneless)="openAutoGenerateRoutes()"
+                  (click.zoneless)="openAiHoldsSetup()"
                 >
-                  {{ 'autoRoutes.enableAiAction' | translate }}
+                  {{
+                    (hasTrackedHolds()
+                      ? 'autoRoutes.editHoldsAiAction'
+                      : 'autoRoutes.enableAiAction'
+                    ) | translate
+                  }}
                 </button>
+                @if (hasTrackedHolds()) {
+                  <button
+                    tuiButton
+                    type="button"
+                    size="m"
+                    appearance="secondary"
+                    iconStart="@tui.sparkles"
+                    class="w-full"
+                    [disabled]="isSubmitting() || isUpdatingLegacy()"
+                    (click.zoneless)="openAutoGenerateRoutes()"
+                  >
+                    {{ 'autoRoutes.generateBatchAction' | translate }}
+                  </button>
+                }
               }
               @if (canCreateTopo()) {
                 <button
@@ -1664,12 +1683,65 @@ export class TopoFormComponent {
     }
   }
 
-  async openAutoGenerateRoutes(): Promise<void> {
+  protected readonly trackedHoldsResource = resource({
+    params: () => {
+      if (!this.isIndoor() || !this.isEdit()) return null;
+      const topoId = this._dialogCtx?.data?.indoorTopoData?.id;
+      return topoId ? String(topoId) : null;
+    },
+    loader: async ({ params: topoId }) => {
+      if (!topoId) return [];
+      try {
+        return await this.indoor.getTopoHolds(topoId);
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  protected readonly hasTrackedHolds = computed(
+    () => (this.trackedHoldsResource.value()?.length ?? 0) >= 4,
+  );
+
+  async openAiHoldsSetup(): Promise<void> {
     if (
       !this.isIndoor() ||
       !this.isEdit() ||
       this.isSubmitting() ||
       this.isUpdatingLegacy()
+    )
+      return;
+    const centerId = this.centerId();
+    const sourceTopo = this._dialogCtx?.data?.indoorTopoData;
+    const imageUrl = this.existingPhotoUrl();
+    if (!centerId || !sourceTopo?.id || !imageUrl) return;
+
+    const existingPaths = (this.effectiveTopoData()?.topo_routes ?? [])
+      .map((tr) => tr.path)
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
+    const savedHoldsCount = await this.indoor.openAutoGenerateRoutesDialog({
+      centerId,
+      topoId: String(sourceTopo.id),
+      topoName: this.model().name.trim() || sourceTopo.name,
+      imageUrl,
+      existingPaths,
+      nextRouteNumber: this.model().selectedRoutes.length,
+      mode: 'holds-only',
+    });
+
+    if (savedHoldsCount > 0) {
+      this.trackedHoldsResource.reload();
+    }
+  }
+
+  async openAutoGenerateRoutes(): Promise<void> {
+    if (
+      !this.isIndoor() ||
+      !this.isEdit() ||
+      this.isSubmitting() ||
+      this.isUpdatingLegacy() ||
+      !this.hasTrackedHolds()
     )
       return;
     const centerId = this.centerId();
@@ -1689,6 +1761,7 @@ export class TopoFormComponent {
       existingPaths,
       nextRouteNumber: this.model().selectedRoutes.length,
       defaultCount: 25,
+      mode: 'routes-only',
     });
 
     if (createdCount > 0) {

@@ -71,6 +71,7 @@ export interface AutoGenerateRoutesDialogData {
   existingPaths?: TopoPath[];
   nextRouteNumber?: number;
   defaultCount?: number;
+  mode?: 'full' | 'holds-only' | 'routes-only';
 }
 
 type WizardStep = 'holds' | 'routes';
@@ -128,21 +129,27 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
           <h2 class="text-sm sm:text-base font-bold truncate mr-1">
             {{ 'autoRoutes.dialogTitle' | translate }}
           </h2>
-          <span
-            tuiBadge
-            size="s"
-            [appearance]="step() === 'holds' ? 'accent' : 'neutral'"
-          >
-            1. {{ 'autoRoutes.stepHolds' | translate }}
-          </span>
-          <tui-icon icon="@tui.chevron-right" class="text-xs opacity-50" />
-          <span
-            tuiBadge
-            size="s"
-            [appearance]="step() === 'routes' ? 'accent' : 'neutral'"
-          >
-            2. {{ 'autoRoutes.stepRoutes' | translate }}
-          </span>
+          @if (mode !== 'routes-only') {
+            <span
+              tuiBadge
+              size="s"
+              [appearance]="step() === 'holds' ? 'accent' : 'neutral'"
+            >
+              1. {{ 'autoRoutes.stepHolds' | translate }}
+            </span>
+          }
+          @if (mode === 'full') {
+            <tui-icon icon="@tui.chevron-right" class="text-xs opacity-50" />
+          }
+          @if (mode !== 'holds-only') {
+            <span
+              tuiBadge
+              size="s"
+              [appearance]="step() === 'routes' ? 'accent' : 'neutral'"
+            >
+              2. {{ 'autoRoutes.stepRoutes' | translate }}
+            </span>
+          }
         </div>
         <span class="text-xs opacity-70 shrink-0">
           {{ 'autoRoutes.holdsCount' | translate: { count: holds().length } }}
@@ -807,7 +814,7 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
       <div
         class="shrink-0 flex items-center gap-2 px-4 py-3 border-t border-(--tui-border-normal)"
       >
-        @if (step() === 'routes') {
+        @if (step() === 'routes' && mode === 'full') {
           <button
             tuiButton
             size="m"
@@ -832,16 +839,29 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
         </button>
 
         @if (step() === 'holds') {
-          <button
-            tuiButton
-            size="m"
-            appearance="primary"
-            type="button"
-            [disabled]="holds().length < 4 || isDetecting() || isSaving()"
-            (click.zoneless)="proceedToRoutes()"
-          >
-            {{ 'autoRoutes.nextStep' | translate }}
-          </button>
+          @if (mode === 'holds-only') {
+            <button
+              tuiButton
+              size="m"
+              appearance="primary"
+              type="button"
+              [disabled]="holds().length < 4 || isDetecting() || isSaving()"
+              (click.zoneless)="saveHoldsAndClose()"
+            >
+              {{ 'save' | translate }}
+            </button>
+          } @else {
+            <button
+              tuiButton
+              size="m"
+              appearance="primary"
+              type="button"
+              [disabled]="holds().length < 4 || isDetecting() || isSaving()"
+              (click.zoneless)="proceedToRoutes()"
+            >
+              {{ 'autoRoutes.nextStep' | translate }}
+            </button>
+          }
         } @else {
           <button
             tuiButton
@@ -888,6 +908,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     viewChild<ElementRef<HTMLImageElement>>('previewImg');
 
   protected readonly data = this.ctx.data;
+  protected readonly mode = this.ctx.data.mode ?? 'full';
   protected readonly gradeValues = GRADE_VALUES;
   protected readonly gradeStringify = (grade: number): string =>
     GRADE_NUMBER_TO_LABEL[grade as VERTICAL_LIFE_GRADES] ?? String(grade);
@@ -1105,6 +1126,11 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
       if (saved.length > 0) {
         this.holds.set(saved);
         this.isLoadingHolds.set(false);
+        if (this.mode === 'routes-only') {
+          this.generateProposals();
+          this.previewZoomPan.resetZoom();
+          this.step.set('routes');
+        }
         return;
       }
     } catch (e) {
@@ -1436,6 +1462,25 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     event.preventDefault();
     event.stopPropagation();
     this.deleteHold(hold.id);
+  }
+
+  async saveHoldsAndClose(): Promise<void> {
+    if (this.holds().length < 4 || this.isSaving()) return;
+    this.isSaving.set(true);
+    try {
+      const saved = await this.indoor.saveTopoHolds(
+        this.data.topoId,
+        this.holds(),
+      );
+      this.holds.set(saved);
+      this.holdsDirty = false;
+      this.ctx.completeWith(saved.length);
+    } catch (e) {
+      console.error('[AutoGenerateRoutesDialog] Failed saving holds', e);
+      handleErrorToast(e, this.toast);
+    } finally {
+      this.isSaving.set(false);
+    }
   }
 
   async proceedToRoutes(): Promise<void> {
