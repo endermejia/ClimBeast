@@ -11,13 +11,24 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 
 import {
   TuiButton,
+  TuiCheckbox,
   TuiDialogContext,
+  TuiDropdown,
   TuiIcon,
+  TuiLabel,
   TuiLoader,
+  TuiTextfield,
 } from '@taiga-ui/core';
+import {
+  TuiChevron,
+  TuiDataListWrapper,
+  TuiInputNumber,
+  TuiSelect,
+} from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
 import { TranslateModule } from '@ngx-translate/core';
@@ -37,6 +48,7 @@ import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 import {
   ClimbingKind,
   ClimbingKinds,
+  GRADE_NUMBER_TO_LABEL,
   IndoorCenterDto,
   IndoorRouteDto,
   RouteBasicWithOwnData,
@@ -53,6 +65,7 @@ import {
   attachWheelListener,
   constrainTranslation,
   cyclePointState,
+  generateSingleSprayWallRoute,
   getRouteStrokeWidth,
   getRouteStyleProperties,
   handleErrorToast,
@@ -119,12 +132,21 @@ export interface TopoPathEditorConfig {
 @Component({
   selector: 'app-topo-path-editor-dialog',
   imports: [
+    FormsModule,
     TopoPathEditorSidebarComponent,
     TopoPathEditorSvgComponent,
     TranslateModule,
     TuiButton,
+    TuiCheckbox,
+    TuiChevron,
+    TuiDataListWrapper,
+    TuiDropdown,
     TuiIcon,
+    TuiInputNumber,
+    TuiLabel,
     TuiLoader,
+    TuiSelect,
+    TuiTextfield,
   ],
   template: `
     <div class="editor-root">
@@ -291,6 +313,21 @@ export interface TopoPathEditorConfig {
               >
                 {{ 'topos.editor.traverse' | translate }}
               </button>
+              @if (canUseAiRouteGenerator()) {
+                <button
+                  tuiIconButton
+                  type="button"
+                  size="xs"
+                  iconStart="@tui.sparkles"
+                  class="rounded-full!"
+                  [appearance]="showAiPanel() ? 'primary' : 'flat'"
+                  [title]="'autoRoutes.singleAiTitle' | translate"
+                  [attr.aria-label]="'autoRoutes.singleAiTitle' | translate"
+                  (click)="toggleAiPanel()"
+                >
+                  {{ 'autoRoutes.singleAiTitle' | translate }}
+                </button>
+              }
               <span
                 class="h-4 w-px bg-(--tui-border-normal) mx-0.5"
                 aria-hidden="true"
@@ -335,6 +372,137 @@ export interface TopoPathEditorConfig {
                 (click)="openSingleRouteSetup()"
               >
                 {{ 'topos.editor.instructions' | translate }}
+              </button>
+            </div>
+          }
+
+          <!-- Floating AI trigger in standard editor mode when an indoor route is selected -->
+          @if (!isSingleRouteMode() && canUseAiRouteGenerator() && !loading()) {
+            <button
+              tuiButton
+              type="button"
+              size="s"
+              [appearance]="showAiPanel() ? 'primary' : 'secondary'"
+              iconStart="@tui.sparkles"
+              class="absolute top-3 right-3 z-30 rounded-full! shadow-lg"
+              (mousedown.zoneless)="$event.stopPropagation()"
+              (touchstart.zoneless)="$event.stopPropagation()"
+              (click)="toggleAiPanel()"
+            >
+              {{ 'autoRoutes.singleAiTitle' | translate }}
+            </button>
+          }
+
+          <!-- Floating AI single-route generator panel -->
+          @if (showAiPanel() && canUseAiRouteGenerator() && !loading()) {
+            <div
+              class="absolute top-14 left-1/2 -translate-x-1/2 z-40 w-[min(22rem,calc(100%-1.5rem))] rounded-2xl bg-(--tui-background-base)/95 backdrop-blur-md border border-(--tui-border-normal) shadow-xl p-3 flex flex-col gap-2.5"
+              (mousedown.zoneless)="$event.stopPropagation()"
+              (touchstart.zoneless)="$event.stopPropagation()"
+              (click.zoneless)="$event.stopPropagation()"
+              (wheel.zoneless)="$event.stopPropagation()"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold flex items-center gap-1.5">
+                  <tui-icon icon="@tui.sparkles" class="text-sm" />
+                  {{ 'autoRoutes.singleAiTitle' | translate }}
+                </span>
+                <button
+                  tuiIconButton
+                  type="button"
+                  size="xs"
+                  appearance="flat"
+                  iconStart="@tui.x"
+                  class="rounded-full!"
+                  (click)="showAiPanel.set(false)"
+                >
+                  {{ 'close' | translate }}
+                </button>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <tui-textfield tuiChevron [stringify]="aiGradeStringify">
+                  <label tuiLabel for="ai-single-grade">{{
+                    'autoRoutes.approxGrade' | translate
+                  }}</label>
+                  <input
+                    tuiSelect
+                    id="ai-single-grade"
+                    [ngModel]="aiGrade()"
+                    (ngModelChange)="aiGrade.set($event)"
+                  />
+                  <tui-data-list-wrapper
+                    *tuiDropdown
+                    new
+                    [items]="aiGradeValues"
+                  />
+                </tui-textfield>
+
+                <tui-textfield>
+                  <label tuiLabel for="ai-single-moves">{{
+                    'autoRoutes.movesCount' | translate
+                  }}</label>
+                  <input
+                    tuiInputNumber
+                    id="ai-single-moves"
+                    [min]="aiIsTraverse() ? 5 : 3"
+                    [max]="25"
+                    [step]="1"
+                    [ngModel]="aiMovesCount()"
+                    (ngModelChange)="onAiMovesChange($event)"
+                  />
+                </tui-textfield>
+              </div>
+
+              <div class="flex items-center justify-between gap-2">
+                <label class="flex items-center gap-2 cursor-pointer text-xs">
+                  <input
+                    tuiCheckbox
+                    type="checkbox"
+                    [ngModel]="aiIsTraverse()"
+                    (ngModelChange)="onAiTraverseChange($event)"
+                  />
+                  <span>{{ 'topos.editor.traverse' | translate }}</span>
+                </label>
+
+                <div class="flex items-center gap-1">
+                  <button
+                    tuiButton
+                    type="button"
+                    size="xs"
+                    iconStart="@tui.circle"
+                    [appearance]="
+                      aiPathType() === 'circle' ? 'primary' : 'secondary'
+                    "
+                    (click)="aiPathType.set('circle')"
+                  >
+                    {{ 'topos.editor.pathTypeCircle' | translate }}
+                  </button>
+                  <button
+                    tuiButton
+                    type="button"
+                    size="xs"
+                    iconStart="@tui.minus"
+                    [appearance]="
+                      aiPathType() === 'line' ? 'primary' : 'secondary'
+                    "
+                    (click)="aiPathType.set('line')"
+                  >
+                    {{ 'topos.editor.pathTypeLine' | translate }}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                tuiButton
+                type="button"
+                size="s"
+                appearance="primary"
+                iconStart="@tui.sparkles"
+                class="w-full"
+                (click)="generateAiRoute()"
+              >
+                {{ 'autoRoutes.generateSingleAction' | translate }}
               </button>
             </div>
           }
@@ -1047,6 +1215,140 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     const path = this.pathsMap.get(selected.route_id);
     return path?.isTraverse || false;
   });
+
+  protected readonly topoHoldsResource = resource({
+    params: () => {
+      if (!this.context.data.isIndoor || !this.context.data.topoId) return null;
+      return String(this.context.data.topoId);
+    },
+    loader: async ({ params: topoId }) => {
+      if (!topoId) return [];
+      try {
+        return await this.indoor.getTopoHolds(topoId);
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  protected readonly canUseAiRouteGenerator = computed(
+    () =>
+      Boolean(this.context.data.isIndoor) &&
+      (this.topoHoldsResource.value()?.length ?? 0) >= 4 &&
+      this.selectedRoute() !== null,
+  );
+
+  protected readonly showAiPanel = signal(false);
+  protected readonly aiGrade = signal<number>(16);
+  protected readonly aiMovesCount = signal<number>(7);
+  protected readonly aiIsTraverse = signal<boolean>(false);
+  protected readonly aiPathType = signal<'circle' | 'line'>('circle');
+  protected readonly aiGradeValues: number[] = Object.keys(
+    GRADE_NUMBER_TO_LABEL,
+  )
+    .map(Number)
+    .filter((n) => Number.isFinite(n) && n >= 10 && n <= 29)
+    .sort((a, b) => a - b);
+  protected readonly aiGradeStringify = (grade: number): string =>
+    GRADE_NUMBER_TO_LABEL[grade as VERTICAL_LIFE_GRADES] ?? String(grade);
+
+  protected toggleAiPanel(): void {
+    if (!this.showAiPanel()) {
+      this.aiPathType.set(this.selectedRoutePathType());
+      this.aiIsTraverse.set(this.selectedRouteIsTraverse());
+      const currentGrade = this.selectedRoute()?.route?.grade;
+      if (
+        typeof currentGrade === 'number' &&
+        GRADE_NUMBER_TO_LABEL[currentGrade as VERTICAL_LIFE_GRADES]
+      ) {
+        this.aiGrade.set(currentGrade);
+      }
+    }
+    this.showAiPanel.update((v) => !v);
+  }
+
+  protected onAiMovesChange(val: number): void {
+    const parsed = Number(val);
+    if (!Number.isNaN(parsed)) {
+      const min = this.aiIsTraverse() ? 5 : 3;
+      this.aiMovesCount.set(Math.min(25, Math.max(min, Math.round(parsed))));
+    }
+  }
+
+  protected onAiTraverseChange(isTraverse: boolean): void {
+    this.aiIsTraverse.set(isTraverse);
+    if (isTraverse && this.aiMovesCount() < 5) {
+      this.aiMovesCount.set(8);
+    }
+  }
+
+  protected generateAiRoute(): void {
+    const selected = this.selectedRoute();
+    const holds = this.topoHoldsResource.value() ?? [];
+    if (!selected || holds.length < 4) return;
+
+    const existingPaths: TopoPath[] = [];
+    for (const [routeId, entry] of this.pathsMap) {
+      if (String(routeId) === String(selected.route_id)) continue;
+      if (entry.points.length >= 3) {
+        existingPaths.push({
+          points: entry.points,
+          type: entry.type,
+          width: entry.width,
+          isTraverse: entry.isTraverse,
+        });
+      }
+    }
+
+    const generated = generateSingleSprayWallRoute(
+      holds,
+      {
+        grade: this.aiGrade(),
+        movesCount: this.aiMovesCount(),
+        isTraverse: this.aiIsTraverse(),
+        pathType: this.aiPathType(),
+      },
+      existingPaths,
+    );
+
+    if (!generated) {
+      this.toast.info('autoRoutes.noProposals');
+      return;
+    }
+
+    const width = generated.width ?? 0.005;
+    this.pathsMap.set(selected.route_id, {
+      points: generated.points.map((pt) => cloneTopoPoint(pt)),
+      type: generated.type,
+      width,
+      isTraverse: generated.isTraverse,
+      _ref: selected,
+    });
+    if (selected.path) {
+      selected.path.points = generated.points.map((pt) => cloneTopoPoint(pt));
+      selected.path.type = generated.type;
+      selected.path.width = width;
+      selected.path.isTraverse = generated.isTraverse;
+    }
+    const matchingTopoRoute = this.topoRoutes.find(
+      (r) => r.route_id === selected.route_id,
+    );
+    if (matchingTopoRoute?.path) {
+      matchingTopoRoute.path.points = generated.points.map((pt) =>
+        cloneTopoPoint(pt),
+      );
+      matchingTopoRoute.path.type = generated.type;
+      matchingTopoRoute.path.width = width;
+      matchingTopoRoute.path.isTraverse = generated.isTraverse;
+    }
+    if (this.isSingleRouteMode() && selected.route) {
+      selected.route.grade = this.aiGrade();
+    }
+    this.lineWidth.set(width);
+    this.recordHistory();
+    this.pathsVersion.update((v) => v + 1);
+    this.cdr.markForCheck();
+  }
 
   protected setSelectedRoutePathType(type: 'line' | 'circle'): void {
     const selected = this.selectedRoute();

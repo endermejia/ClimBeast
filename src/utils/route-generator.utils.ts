@@ -638,3 +638,102 @@ export function generateSprayWallRoutes(
 
   return proposals;
 }
+
+export interface SingleRouteGenerationOptions {
+  grade: number;
+  movesCount: number;
+  isTraverse: boolean;
+  pathType: 'circle' | 'line';
+}
+
+/**
+ * Generates a single spray-wall route path matching the requested grade,
+ * approximate move count, traverse mode, and path type (circle or line).
+ */
+export function generateSingleSprayWallRoute(
+  holds: DetectedHold[],
+  options: SingleRouteGenerationOptions,
+  existingPaths: TopoPath[] = [],
+  seed?: number,
+): TopoPath | null {
+  if (holds.length < 4) return null;
+
+  const rng = createSeededRandom(
+    seed ?? Math.floor(Math.random() * 1_000_000) ^ (holds.length * 1337),
+  );
+  const handHolds = holds.filter((h) => h.role !== 'foot');
+  if (handHolds.length < 3) return null;
+
+  const existingPointSets: TopoPoint[][] = existingPaths
+    .map((p) => p.points ?? [])
+    .filter((pts) => pts.length >= 3);
+  const usageCount = new Map<string, number>();
+  const targetMoves = clamp(
+    Math.round(options.movesCount),
+    options.isTraverse ? 5 : 3,
+    25,
+  );
+
+  let points: TopoPoint[] | null = null;
+  for (let attempt = 0; attempt < 24; attempt++) {
+    const candidate = options.isTraverse
+      ? buildTraverseSequence(
+          handHolds,
+          holds,
+          options.grade,
+          targetMoves,
+          usageCount,
+          rng,
+        )
+      : buildBoulderSequence(
+          handHolds,
+          holds,
+          options.grade,
+          targetMoves,
+          usageCount,
+          rng,
+        );
+    if (!candidate) continue;
+
+    const isDuplicate = existingPointSets.some(
+      (prev) => pathSimilarity(prev, candidate) > 0.72,
+    );
+    if (!isDuplicate) {
+      points = candidate;
+      break;
+    }
+    if (!points) {
+      points = candidate;
+    }
+  }
+
+  if (!points) return null;
+
+  const finalPoints =
+    options.pathType === 'line'
+      ? points.filter((p) => p.state !== 'foot')
+      : points;
+
+  const matchedHolds = finalPoints
+    .map((pt) => holds.find((h) => dist(h, pt) < 0.005))
+    .filter((h): h is DetectedHold => Boolean(h));
+
+  const avgHoldDiameter =
+    matchedHolds.length > 0
+      ? matchedHolds.reduce((sum, h) => sum + (h.w + h.h) / 2, 0) /
+        matchedHolds.length
+      : 0.035;
+
+  const pathWidth =
+    options.pathType === 'line'
+      ? 0.005
+      : Number(clamp(avgHoldDiameter / 7, 0.003, 0.012).toFixed(4));
+
+  return {
+    points: finalPoints,
+    type: options.pathType,
+    width: pathWidth,
+    isTraverse: options.isTraverse,
+    color: getRouteColor(options.grade),
+  };
+}

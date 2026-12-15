@@ -326,12 +326,6 @@ export class IndoorTopoComponent extends TopoPageBase {
           appearance: 'neutral',
           action: () => void this.openDrawNewRoute(t),
         },
-        {
-          label: 'autoRoutes.actionLabel',
-          icon: '@tui.sparkles',
-          appearance: 'neutral',
-          action: () => void this.openAutoGenerateRoutes(t),
-        },
         ...baseActions,
       ];
     }
@@ -572,37 +566,6 @@ export class IndoorTopoComponent extends TopoPageBase {
       if (createdRoute?.id) {
         this.selectedRouteId.set(createdRoute.id);
       }
-    }
-  }
-
-  protected async openAutoGenerateRoutes(topo: TopoDetail): Promise<void> {
-    if (!this.isBrowser) return;
-    const centerId = topo.center_id ? String(topo.center_id) : '';
-    const photoPath = topo.photo;
-    if (!centerId || !photoPath || !topo.id) return;
-    const imageUrl =
-      this.topoImageResource.value() ||
-      this.supabase.getPublicUrl('indoor-assets', photoPath);
-    if (!imageUrl) return;
-
-    const existingPaths = (topo.topo_routes ?? [])
-      .map((tr) => tr.path)
-      .filter((p): p is NonNullable<typeof p> => Boolean(p));
-
-    const createdCount = await this.indoorService.openAutoGenerateRoutesDialog({
-      centerId,
-      topoId: String(topo.id),
-      topoName: topo.name,
-      imageUrl,
-      existingPaths,
-      nextRouteNumber: topo.topo_routes?.length ?? 0,
-      defaultCount: 25,
-    });
-
-    if (createdCount > 0) {
-      this.indoorService.invalidateTopoCache(topo.id);
-      this.indoorData.topoDetailResource.reload();
-      this.indoorService.reloadCenterRoutes();
     }
   }
 

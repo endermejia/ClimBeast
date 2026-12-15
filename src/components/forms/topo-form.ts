@@ -442,6 +442,20 @@ import { GradeComponent } from '../ui/avatar-grade';
             <div
               class="pt-3 border-t border-(--tui-border-normal) flex flex-col gap-2"
             >
+              @if (existingPhotoUrl()) {
+                <button
+                  tuiButton
+                  type="button"
+                  size="m"
+                  appearance="secondary"
+                  iconStart="@tui.sparkles"
+                  class="w-full"
+                  [disabled]="isSubmitting() || isUpdatingLegacy()"
+                  (click.zoneless)="openAutoGenerateRoutes()"
+                >
+                  {{ 'autoRoutes.enableAiAction' | translate }}
+                </button>
+              }
               @if (canCreateTopo()) {
                 <button
                   tuiButton
@@ -1647,6 +1661,39 @@ export class TopoFormComponent {
           .filter((r): r is SelectedRoute => r !== undefined);
         this.model.update((m) => ({ ...m, selectedRoutes: sorted }));
       }
+    }
+  }
+
+  async openAutoGenerateRoutes(): Promise<void> {
+    if (
+      !this.isIndoor() ||
+      !this.isEdit() ||
+      this.isSubmitting() ||
+      this.isUpdatingLegacy()
+    )
+      return;
+    const centerId = this.centerId();
+    const sourceTopo = this._dialogCtx?.data?.indoorTopoData;
+    const imageUrl = this.existingPhotoUrl();
+    if (!centerId || !sourceTopo?.id || !imageUrl) return;
+
+    const existingPaths = (this.effectiveTopoData()?.topo_routes ?? [])
+      .map((tr) => tr.path)
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
+    const createdCount = await this.indoor.openAutoGenerateRoutesDialog({
+      centerId,
+      topoId: String(sourceTopo.id),
+      topoName: this.model().name.trim() || sourceTopo.name,
+      imageUrl,
+      existingPaths,
+      nextRouteNumber: this.model().selectedRoutes.length,
+      defaultCount: 25,
+    });
+
+    if (createdCount > 0) {
+      this.indoor.invalidateTopoCache(sourceTopo.id);
+      this.indoor.reloadCenterRoutes();
     }
   }
 
