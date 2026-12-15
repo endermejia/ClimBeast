@@ -108,7 +108,7 @@ describe('PushService', () => {
       };
     }) as unknown as typeof mockSupabase.client.from;
 
-    await service.unsubscribeFromPush();
+    await service.unsubscribe();
 
     expect(selectEqSpy).toHaveBeenCalledWith('user_id', 'user-1');
     expect(deleteInSpy).toHaveBeenCalledWith('id', ['row-match']);
