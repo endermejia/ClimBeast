@@ -71,6 +71,14 @@ describe('route-generator.utils', () => {
         expect(feet.length).toBeGreaterThanOrEqual(2);
         // Traverse hands must leave enough vertical room below for a climber's body
         expect(hands.every((h) => h.y <= 0.56)).toBe(true);
+        // Traverse must progress strictly in one horizontal direction with start & top well apart
+        const startHand = hands[0];
+        const topHand = hands[hands.length - 1];
+        const dir = Math.sign(topHand.x - startHand.x);
+        expect(Math.abs(topHand.x - startHand.x)).toBeGreaterThanOrEqual(0.35);
+        for (let i = 1; i < hands.length; i++) {
+          expect((hands[i].x - hands[i - 1].x) * dir).toBeGreaterThan(0);
+        }
         const minX = Math.min(...hands.map((h) => h.x));
         const maxX = Math.max(...hands.map((h) => h.x));
         const span = maxX - minX;

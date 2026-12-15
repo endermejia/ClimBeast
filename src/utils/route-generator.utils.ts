@@ -410,17 +410,18 @@ function buildTraverseSequence(
 
   const sequence: DetectedHold[] = [first];
   const usedIds = new Set<string>([first.id]);
-  let currentDir = dir;
+  const targetEndX = dir === 1 ? 0.92 : 0.08;
 
+  // Move strictly in one horizontal direction (no bounce-back) so move numbers
+  // follow a clear progression and top never lands back near start.
   while (sequence.length < targetMoves) {
     const cur = sequence[sequence.length - 1];
-    // Bounce back if we hit the edge of the wall so longer traverses stay possible
-    if (
-      (currentDir === 1 && cur.x > 0.86) ||
-      (currentDir === -1 && cur.x < 0.14)
-    ) {
-      currentDir = -currentDir;
-    }
+    const remaining = targetMoves - sequence.length;
+    const remainingX = Math.max(0.05, (targetEndX - cur.x) * dir);
+    const idealStepDx = Math.min(
+      maxReach * 0.85,
+      Math.max(0.035, remainingX / remaining),
+    );
 
     const candidates: { item: DetectedHold; score: number }[] = [];
     for (const h of usable) {
@@ -428,22 +429,24 @@ function buildTraverseSequence(
       const d = dist(cur, h);
       if (d < minReach || d > maxReach * 1.15) continue;
 
-      const lateral = (h.x - cur.x) * currentDir;
+      const lateral = (h.x - cur.x) * dir;
       const absDy = Math.abs(h.y - cur.y);
-      if (lateral < 0.015 || absDy > 0.18) continue;
+      if (lateral < 0.02 || absDy > 0.16) continue;
 
       const diffScore =
         1 - Math.abs(getEffectiveHoldDifficulty(h) - targetDiff) / 4;
-      const lateralScore = 1 - absDy / 0.2 + Math.min(0.4, lateral * 2);
+      const stepFit = 1 - Math.abs(lateral - idealStepDx) / (maxReach + 0.05);
+      const verticalFit = 1 - absDy / 0.18;
       const diversityPenalty = (usageCount.get(h.id) ?? 0) * 0.15;
 
       candidates.push({
         item: h,
         score:
           diffScore * 0.85 +
-          lateralScore * 0.7 -
+          stepFit * 0.8 +
+          verticalFit * 0.45 -
           diversityPenalty +
-          rng() * 0.2,
+          rng() * 0.18,
       });
     }
 
@@ -454,6 +457,8 @@ function buildTraverseSequence(
   }
 
   if (sequence.length < 5) return null;
+  const last = sequence[sequence.length - 1];
+  if (Math.abs(last.x - first.x) < 0.35) return null;
 
   const feet = selectFootHolds(sequence, allHolds, targetDiff, rng, true);
   const points: TopoPoint[] = sequence.map((h, idx) => ({
