@@ -211,14 +211,25 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
                           class="cursor-pointer"
                           (click.zoneless)="onHoldClick(h.hold, $event)"
                           (contextmenu)="onHoldContextMenu(h.hold, $event)"
+                          (wheel.zoneless)="onHoldWheel(h.hold, $event)"
                         >
+                          @if (h.isSelected) {
+                            <circle
+                              [attr.cx]="h.cx"
+                              [attr.cy]="h.cy"
+                              [attr.r]="h.r + 3"
+                              stroke="#ffffff"
+                              stroke-width="2"
+                              fill="transparent"
+                            />
+                          }
                           <circle
                             [attr.cx]="h.cx"
                             [attr.cy]="h.cy"
                             [attr.r]="h.r"
                             [attr.stroke]="h.stroke"
                             [attr.stroke-dasharray]="h.dash"
-                            stroke-width="3"
+                            [attr.stroke-width]="h.isSelected ? 4.5 : 3"
                             fill="transparent"
                           />
                           <circle
@@ -274,6 +285,50 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
                     </button>
                   }
                 </div>
+
+                <!-- Selected hold quick resize & delete pill -->
+                @if (selectedHold(); as sh) {
+                  <div
+                    class="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 flex items-center gap-1 px-2 py-1 rounded-full bg-(--tui-background-elevation-1)/95 border border-(--tui-border-normal) shadow-md"
+                    (mousedown.zoneless)="$event.stopPropagation()"
+                    (click.zoneless)="$event.stopPropagation()"
+                    (wheel.zoneless)="$event.stopPropagation()"
+                  >
+                    <button
+                      tuiIconButton
+                      type="button"
+                      size="xs"
+                      appearance="flat"
+                      iconStart="@tui.minus"
+                      (click.zoneless)="resizeHold(sh.id, 0.85)"
+                    >
+                      -
+                    </button>
+                    <span class="text-xs font-medium px-1 tabular-nums">
+                      {{ selectedHoldSizeLabel() }}
+                    </span>
+                    <button
+                      tuiIconButton
+                      type="button"
+                      size="xs"
+                      appearance="flat"
+                      iconStart="@tui.plus"
+                      (click.zoneless)="resizeHold(sh.id, 1.18)"
+                    >
+                      +
+                    </button>
+                    <button
+                      tuiIconButton
+                      type="button"
+                      size="xs"
+                      appearance="flat-destructive"
+                      iconStart="@tui.trash"
+                      (click.zoneless)="deleteHold(sh.id)"
+                    >
+                      {{ 'delete' | translate }}
+                    </button>
+                  </div>
+                }
               }
             </div>
           } @else {
@@ -558,6 +613,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
 
   protected readonly step = signal<WizardStep>('holds');
   protected readonly holds = signal<DetectedHold[]>([]);
+  protected readonly selectedHoldId = signal<string | null>(null);
   protected readonly proposals = signal<GeneratedRouteProposal[]>([]);
   protected readonly activeProposalId = signal<string | null>(null);
 
@@ -605,6 +661,19 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
 
   private holdsDirty = false;
   private manualCounter = 1;
+  private lastHoldSize = 0.035;
+
+  protected readonly selectedHold = computed<DetectedHold | null>(() => {
+    const id = this.selectedHoldId();
+    if (!id) return null;
+    return this.holds().find((h) => h.id === id) ?? null;
+  });
+
+  protected readonly selectedHoldSizeLabel = computed(() => {
+    const sh = this.selectedHold();
+    if (!sh) return '';
+    return `${Math.round(((sh.w + sh.h) / 2) * 100)}%`;
+  });
 
   protected readonly hasExistingRoutes = computed(
     () => (this.data.existingPaths?.length ?? 0) > 0,
@@ -626,6 +695,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   protected readonly renderedHolds = computed(() => {
     const vw = this.svgViewBoxWidth;
     const vh = this.svgViewBoxHeight();
+    const selectedId = this.selectedHoldId();
     return this.holds().map((hold) => {
       const effDiff = Math.round(getEffectiveHoldDifficulty(hold));
       const stroke =
@@ -633,8 +703,8 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
           ? '#38bdf8'
           : (DIFFICULTY_COLORS[effDiff] ?? '#eab308');
       const r = Math.max(
-        8,
-        Math.min(26, Math.round((hold.w * vw + hold.h * vh) / 4)),
+        5,
+        Math.min(90, Math.round((hold.w * vw + hold.h * vh) / 4)),
       );
       return {
         id: hold.id,
@@ -644,6 +714,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         r,
         stroke,
         dash: hold.role === 'foot' ? '6 4' : null,
+        isSelected: hold.id === selectedId,
       };
     });
   });
@@ -797,8 +868,8 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
       id: `manual-${this.manualCounter++}`,
       x: Number(x.toFixed(4)),
       y: Number(y.toFixed(4)),
-      w: 0.035,
-      h: 0.035,
+      w: this.lastHoldSize,
+      h: this.lastHoldSize,
       confidence: 1,
       source: 'manual',
       role: 'both',
@@ -808,6 +879,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
       ascent_samples: 0,
     };
     this.holds.update((list) => [...list, newHold]);
+    this.selectedHoldId.set(newHold.id);
     this.holdsDirty = true;
   }
 
@@ -815,6 +887,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     event.stopPropagation();
     if (this.zoomPan.wasRecentlyDragging()) return;
 
+    this.selectedHoldId.set(hold.id);
     this.holds.update((list) =>
       list.map((h) => {
         if (h.id !== hold.id) return h;
@@ -844,11 +917,43 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     this.holdsDirty = true;
   }
 
+  onHoldWheel(hold: DetectedHold, event: Event): void {
+    if (!(event instanceof WheelEvent) || !event.shiftKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.selectedHoldId.set(hold.id);
+    this.resizeHold(hold.id, event.deltaY < 0 ? 1.15 : 0.87);
+  }
+
+  resizeHold(holdId: string, factor: number): void {
+    this.holds.update((list) =>
+      list.map((h) => {
+        if (h.id !== holdId) return h;
+        const nextW = Number(
+          Math.min(0.22, Math.max(0.01, h.w * factor)).toFixed(4),
+        );
+        const nextH = Number(
+          Math.min(0.22, Math.max(0.01, h.h * factor)).toFixed(4),
+        );
+        this.lastHoldSize = Number(((nextW + nextH) / 2).toFixed(4));
+        return { ...h, w: nextW, h: nextH };
+      }),
+    );
+    this.holdsDirty = true;
+  }
+
+  deleteHold(holdId: string): void {
+    this.holds.update((list) => list.filter((h) => h.id !== holdId));
+    if (this.selectedHoldId() === holdId) {
+      this.selectedHoldId.set(null);
+    }
+    this.holdsDirty = true;
+  }
+
   onHoldContextMenu(hold: DetectedHold, event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
-    this.holds.update((list) => list.filter((h) => h.id !== hold.id));
-    this.holdsDirty = true;
+    this.deleteHold(hold.id);
   }
 
   async proceedToRoutes(): Promise<void> {
