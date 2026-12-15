@@ -396,7 +396,7 @@ export interface TopoPathEditorConfig {
           <!-- Floating AI single-route generator panel -->
           @if (showAiPanel() && canUseAiRouteGenerator() && !loading()) {
             <div
-              class="absolute top-14 left-1/2 -translate-x-1/2 z-40 w-[min(22rem,calc(100%-1.5rem))] rounded-2xl bg-(--tui-background-base)/95 backdrop-blur-md border border-(--tui-border-normal) shadow-xl p-3 flex flex-col gap-2.5"
+              class="absolute top-14 right-3 z-40 w-[min(20rem,calc(100%-1.5rem))] rounded-2xl bg-(--tui-background-base)/95 backdrop-blur-md border border-(--tui-border-normal) shadow-xl p-3 flex flex-col gap-2.5"
               (mousedown.zoneless)="$event.stopPropagation()"
               (touchstart.zoneless)="$event.stopPropagation()"
               (click.zoneless)="$event.stopPropagation()"
@@ -1316,7 +1316,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       return;
     }
 
-    const width = generated.width ?? 0.005;
+    const width = this.lineWidth();
     this.pathsMap.set(selected.route_id, {
       points: generated.points.map((pt) => cloneTopoPoint(pt)),
       type: generated.type,
@@ -1344,7 +1344,6 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     if (this.isSingleRouteMode() && selected.route) {
       selected.route.grade = this.aiGrade();
     }
-    this.lineWidth.set(width);
     this.recordHistory();
     this.pathsVersion.update((v) => v + 1);
     this.cdr.markForCheck();
