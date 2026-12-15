@@ -509,17 +509,10 @@ export interface TopoPathEditorConfig {
               <div
                 class="w-full max-w-md max-h-full overflow-y-auto rounded-2xl bg-(--tui-background-base) border border-(--tui-border-normal) shadow-2xl p-5 flex flex-col gap-4"
               >
-                <div class="flex flex-col gap-0.5">
-                  <h2 class="text-lg font-bold m-0 flex items-center gap-2">
-                    <tui-icon icon="@tui.plus" class="text-xl" />
-                    <span>{{ 'topos.addRoute' | translate }}</span>
-                  </h2>
-                  @if (context.data.topoName) {
-                    <p class="text-xs text-(--tui-text-secondary) m-0">
-                      {{ context.data.topoName }}
-                    </p>
-                  }
-                </div>
+                <h2 class="text-lg font-bold m-0 flex items-center gap-2">
+                  <tui-icon icon="@tui.plus" class="text-xl" />
+                  <span>{{ 'topos.addRoute' | translate }}</span>
+                </h2>
 
                 <!-- Path type & traverse selectors -->
                 <div class="flex flex-col gap-2.5">
