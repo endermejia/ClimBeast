@@ -115,162 +115,188 @@ import { GradeComponent } from '../ui/avatar-grade';
     TuiTitle,
   ],
   template: `
-    <tui-loader
-      class="flex grow min-h-0"
-      [overlay]="true"
-      [loading]="isSubmitting()"
-    >
-      <form class="lw-form-sheet" (submit.zoneless)="onSubmit($event)">
-        <tui-scrollbar class="lw-form-sheet-body">
-          <div class="flex flex-col gap-4">
-            <tui-textfield>
-              <label tuiLabel for="name">{{ 'topos.name' | translate }}</label>
-              <input
-                tuiInput
-                id="name"
-                [formField]="topoForm.name"
-                autocomplete="off"
+    <form class="lw-form-sheet relative" (submit.zoneless)="onSubmit($event)">
+      <tui-scrollbar class="lw-form-sheet-body">
+        <div class="flex flex-col gap-4">
+          <tui-textfield>
+            <label tuiLabel for="name">{{ 'topos.name' | translate }}</label>
+            <input
+              tuiInput
+              id="name"
+              [formField]="topoForm.name"
+              autocomplete="off"
+            />
+          </tui-textfield>
+
+          @if (isIndoor() && !isEdit() && archiveSourceTopoId()) {
+            <div class="flex items-center gap-2 px-1 text-xs opacity-75">
+              <tui-icon icon="@tui.info" class="shrink-0" />
+              <span>{{ 'topos.newVersionArchiveHint' | translate }}</span>
+            </div>
+          }
+
+          <!-- Visibility indicator -->
+          @let crag = outdoorDataService.cragDetail();
+          @if (!isIndoor() && crag) {
+            @let isSecret =
+              !crag.is_public && (crag.price === null || crag.price === 0);
+            <div class="flex items-center gap-2 px-1 text-xs opacity-75">
+              <tui-icon
+                [icon]="
+                  isSecret
+                    ? '@tui.lock'
+                    : crag.is_public
+                      ? '@tui.globe'
+                      : '@tui.credit-card'
+                "
               />
-            </tui-textfield>
+              <span>
+                {{
+                  (isSecret
+                    ? 'topos.visibility.secret'
+                    : crag.is_public
+                      ? 'topos.visibility.public'
+                      : 'topos.visibility.paywalled'
+                  ) | translate
+                }}
+              </span>
+            </div>
+          }
 
-            @if (isIndoor() && !isEdit() && archiveSourceTopoId()) {
-              <div class="flex items-center gap-2 px-1 text-xs opacity-75">
-                <tui-icon icon="@tui.info" class="shrink-0" />
-                <span>{{ 'topos.newVersionArchiveHint' | translate }}</span>
-              </div>
-            }
-
-            <!-- Visibility indicator -->
-            @let crag = outdoorDataService.cragDetail();
-            @if (!isIndoor() && crag) {
-              @let isSecret =
-                !crag.is_public && (crag.price === null || crag.price === 0);
-              <div class="flex items-center gap-2 px-1 text-xs opacity-75">
-                <tui-icon
-                  [icon]="
-                    isSecret
-                      ? '@tui.lock'
-                      : crag.is_public
-                        ? '@tui.globe'
-                        : '@tui.credit-card'
-                  "
-                />
-                <span>
-                  {{
-                    (isSecret
-                      ? 'topos.visibility.secret'
-                      : crag.is_public
-                        ? 'topos.visibility.public'
-                        : 'topos.visibility.paywalled'
-                    ) | translate
-                  }}
-                </span>
-              </div>
-            }
-
-            @if (!isIndoor()) {
-              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-center">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <label class="flex items-center gap-2 cursor-pointer">
-                    <input
-                      tuiCheckbox
-                      type="checkbox"
-                      [formField]="topoForm.shade_morning"
-                      autocomplete="off"
-                    />
-                    <tui-icon
-                      [icon]="
-                        (
-                          { shade_morning: true, shade_afternoon: false }
-                          | shadeInfo
-                        )?.icon
-                      "
-                    />
-                    {{ 'filters.shade.morning' | translate }}
-                  </label>
-
-                  <label class="flex items-center gap-2 cursor-pointer">
-                    <input
-                      tuiCheckbox
-                      type="checkbox"
-                      [formField]="topoForm.shade_afternoon"
-                      autocomplete="off"
-                    />
-                    <tui-icon
-                      [icon]="
-                        (
-                          { shade_morning: false, shade_afternoon: true }
-                          | shadeInfo
-                        )?.icon
-                      "
-                    />
-                    {{ 'filters.shade.afternoon' | translate }}
-                  </label>
-                </div>
-
-                <tui-textfield
-                  [style.opacity]="showShadeChangeHour() ? '1' : '0.5'"
-                >
-                  <label tuiLabel for="shade_change_hour">{{
-                    'topos.shadeChangeHour' | translate
-                  }}</label>
+          @if (!isIndoor()) {
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-center">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label class="flex items-center gap-2 cursor-pointer">
                   <input
-                    tuiInputTime
-                    id="shade_change_hour"
+                    tuiCheckbox
+                    type="checkbox"
+                    [formField]="topoForm.shade_morning"
                     autocomplete="off"
-                    [ngModel]="shadeChangeHourTime()"
-                    (ngModelChange)="onShadeChangeHourChange($event)"
-                    name="shade_change_hour"
-                    [disabled]="!showShadeChangeHour()"
                   />
-                </tui-textfield>
-              </div>
-            }
+                  <tui-icon
+                    [icon]="
+                      (
+                        { shade_morning: true, shade_afternoon: false }
+                        | shadeInfo
+                      )?.icon
+                    "
+                  />
+                  {{ 'filters.shade.morning' | translate }}
+                </label>
 
-            <section class="grid gap-3">
-              <!-- Header -->
-              <div class="flex items-center justify-between px-1">
-                <p
-                  class="text-sm font-bold uppercase tracking-wider opacity-60"
-                >
-                  {{ 'photo' | translate }}
-                </p>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input
+                    tuiCheckbox
+                    type="checkbox"
+                    [formField]="topoForm.shade_afternoon"
+                    autocomplete="off"
+                  />
+                  <tui-icon
+                    [icon]="
+                      (
+                        { shade_morning: false, shade_afternoon: true }
+                        | shadeInfo
+                      )?.icon
+                    "
+                  />
+                  {{ 'filters.shade.afternoon' | translate }}
+                </label>
               </div>
 
-              <div class="grid gap-2">
-                @if (
-                  !photoValue() &&
-                  (!effectiveTopoData()?.photo || isExistingPhotoDeleted())
-                ) {
-                  <label tuiInputFiles>
-                    <input
-                      accept="image/*"
-                      tuiInputFiles
-                      [ngModel]="model().photoControl"
-                      (ngModelChange)="onPhotoControlChange($event)"
-                      name="photoControl"
-                      autocomplete="off"
+              <tui-textfield
+                [style.opacity]="showShadeChangeHour() ? '1' : '0.5'"
+              >
+                <label tuiLabel for="shade_change_hour">{{
+                  'topos.shadeChangeHour' | translate
+                }}</label>
+                <input
+                  tuiInputTime
+                  id="shade_change_hour"
+                  autocomplete="off"
+                  [ngModel]="shadeChangeHourTime()"
+                  (ngModelChange)="onShadeChangeHourChange($event)"
+                  name="shade_change_hour"
+                  [disabled]="!showShadeChangeHour()"
+                />
+              </tui-textfield>
+            </div>
+          }
+
+          <section class="grid gap-3">
+            <!-- Header -->
+            <div class="flex items-center justify-between px-1">
+              <p class="text-sm font-bold uppercase tracking-wider opacity-60">
+                {{ 'photo' | translate }}
+              </p>
+            </div>
+
+            <div class="grid gap-2">
+              @if (
+                !photoValue() &&
+                (!effectiveTopoData()?.photo || isExistingPhotoDeleted())
+              ) {
+                <label tuiInputFiles>
+                  <input
+                    accept="image/*"
+                    tuiInputFiles
+                    [ngModel]="model().photoControl"
+                    (ngModelChange)="onPhotoControlChange($event)"
+                    name="photoControl"
+                    autocomplete="off"
+                  />
+                </label>
+              }
+
+              <tui-files class="mt-2">
+                @if (photoValue(); as file) {
+                  <div class="relative group">
+                    <tui-file
+                      [file]="file"
+                      (remove)="removePhotoFile()"
+                      (click.zoneless)="editPhoto(file, undefined, $event)"
                     />
-                  </label>
-                }
-
-                <tui-files class="mt-2">
-                  @if (photoValue(); as file) {
+                    @if (previewUrl()) {
+                      <div
+                        class="mt-2 rounded-xl overflow-hidden relative group cursor-pointer"
+                        (click.zoneless)="editPhoto(file)"
+                      >
+                        <img
+                          [src]="previewUrl()"
+                          class="w-full h-auto max-h-48 object-cover"
+                          alt="Preview"
+                        />
+                        <div
+                          class="absolute inset-0 bg-(--tui-background-neutral-1)/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                          <tui-icon
+                            icon="@tui.pencil"
+                            class="text-(--tui-text-primary-on-accent-1) text-3xl"
+                          />
+                        </div>
+                      </div>
+                    }
+                  </div>
+                } @else if (effectiveTopoData()?.photo; as photoPath) {
+                  @if (!isExistingPhotoDeleted()) {
                     <div class="relative group">
                       <tui-file
-                        [file]="file"
-                        (remove)="removePhotoFile()"
-                        (click.zoneless)="editPhoto(file, undefined, $event)"
+                        [file]="{ name: photoPath }"
+                        (remove)="onDeleteExistingPhoto()"
+                        (click.zoneless)="
+                          existingPhotoUrl()
+                            ? editPhoto(null, existingPhotoUrl()!, $event)
+                            : null
+                        "
                       />
-                      @if (previewUrl()) {
+                      @if (existingPhotoUrl(); as url) {
                         <div
                           class="mt-2 rounded-xl overflow-hidden relative group cursor-pointer"
-                          (click.zoneless)="editPhoto(file)"
+                          (click.zoneless)="editPhoto(null, url)"
                         >
                           <img
-                            [src]="previewUrl()"
+                            [src]="url"
                             class="w-full h-auto max-h-48 object-cover"
-                            alt="Preview"
+                            alt="Existing photo"
                           />
                           <div
                             class="absolute inset-0 bg-(--tui-background-neutral-1)/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
@@ -283,245 +309,215 @@ import { GradeComponent } from '../ui/avatar-grade';
                         </div>
                       }
                     </div>
-                  } @else if (effectiveTopoData()?.photo; as photoPath) {
-                    @if (!isExistingPhotoDeleted()) {
-                      <div class="relative group">
-                        <tui-file
-                          [file]="{ name: photoPath }"
-                          (remove)="onDeleteExistingPhoto()"
-                          (click.zoneless)="
-                            existingPhotoUrl()
-                              ? editPhoto(null, existingPhotoUrl()!, $event)
-                              : null
-                          "
-                        />
-                        @if (existingPhotoUrl(); as url) {
-                          <div
-                            class="mt-2 rounded-xl overflow-hidden relative group cursor-pointer"
-                            (click.zoneless)="editPhoto(null, url)"
-                          >
-                            <img
-                              [src]="url"
-                              class="w-full h-auto max-h-48 object-cover"
-                              alt="Existing photo"
-                            />
-                            <div
-                              class="absolute inset-0 bg-(--tui-background-neutral-1)/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                            >
-                              <tui-icon
-                                icon="@tui.pencil"
-                                class="text-(--tui-text-primary-on-accent-1) text-3xl"
-                              />
-                            </div>
-                          </div>
-                        }
-                      </div>
-                    }
                   }
-                </tui-files>
-
-                <!-- Draw paths Button (Large and underneath) -->
-                @if (
-                  (previewUrl() || existingPhotoUrl()) &&
-                  (model().selectedRoutes.length > 0 || isIndoor())
-                ) {
-                  <div class="mt-2">
-                    <button
-                      tuiButton
-                      type="button"
-                      appearance="accent"
-                      size="m"
-                      class="w-full"
-                      [iconStart]="'/image/topo.svg'"
-                      [disabled]="isSubmitting() || isUpdatingLegacy()"
-                      (click.zoneless)="openPathEditor()"
-                    >
-                      {{ 'editLines' | translate }}
-                    </button>
-                  </div>
                 }
-              </div>
-            </section>
+              </tui-files>
 
-            @if (!isIndoor() && availableCrags().length > 0) {
-              <div class="mt-2">
-                <tui-textfield
-                  multi
-                  tuiChevron
-                  [stringify]="stringifyCrag"
-                  [disabledItemHandler]="strings"
-                  [identityMatcher]="cragIdentityMatcher"
-                >
-                  <label tuiLabel for="crags-select">{{
-                    'crags' | translate
-                  }}</label>
-                  <input
-                    tuiInputChip
-                    id="crags-select"
-                    autocomplete="off"
-                    [ngModel]="model().selectedCrags"
-                    (ngModelChange)="onSelectedCragsChange($event)"
-                    name="selectedCrags"
-                    [placeholder]="'select' | translate"
-                  />
-                  <tui-input-chip *tuiItem />
-                  <tui-data-list *tuiDropdown>
-                    <tui-opt-group
-                      [label]="'crags' | translate"
-                      tuiMultiSelectGroup
-                    >
-                      @for (
-                        cragOption of availableCrags() | tuiFilterByInput;
-                        track cragOption.id
-                      ) {
-                        <button
-                          type="button"
-                          new
-                          tuiOption
-                          [value]="cragOption"
-                        >
-                          {{ cragOption.name }}
-                        </button>
-                      }
-                    </tui-opt-group>
-                  </tui-data-list>
-                </tui-textfield>
-              </div>
-            }
-
-            @if (!isIndoor()) {
-              <div class="mt-4">
-                <div class="flex items-center justify-between mb-2">
-                  <h3 class="text-lg font-semibold">
-                    {{ 'topos.manageRoutes' | translate }}
-                  </h3>
-                </div>
-                <tui-textfield
-                  multi
-                  tuiChevron
-                  [stringify]="stringifyRoute"
-                  [disabledItemHandler]="strings"
-                  [identityMatcher]="routeIdentityMatcher"
-                >
-                  <label tuiLabel for="routes-select">{{
-                    'routes' | translate
-                  }}</label>
-                  <input
-                    tuiInputChip
-                    id="routes-select"
-                    autocomplete="off"
-                    [ngModel]="model().selectedRoutes"
-                    (ngModelChange)="onSelectedRoutesChange($event)"
-                    name="selectedRoutes"
-                    [placeholder]="'select' | translate"
-                  />
-                  <tui-input-chip *tuiItem />
-                  <tui-data-list *tuiDropdown>
-                    <tui-opt-group
-                      [label]="'routes' | translate"
-                      tuiMultiSelectGroup
-                    >
-                      @for (
-                        route of availableRoutes() | tuiFilterByInput;
-                        track route.id
-                      ) {
-                        <button type="button" new tuiOption [value]="route">
-                          <div tuiCell size="s">
-                            <app-grade
-                              [grade]="route.grade ?? 0"
-                              [kind]="route.climbing_kind"
-                            />
-                            <div tuiTitle>
-                              {{ route.name }}
-                              @if (routeIdsInOtherTopos().has(route.id)) {
-                                <tui-icon
-                                  icon="@tui.image"
-                                  class="text-xs opacity-50"
-                                  style="font-size: 0.85rem"
-                                />
-                              }
-                            </div>
-                          </div>
-                        </button>
-                      }
-                    </tui-opt-group>
-                  </tui-data-list>
-                </tui-textfield>
-              </div>
-            }
-
-            @if (isIndoor() && isEdit()) {
-              <div
-                class="pt-3 border-t border-(--tui-border-normal) flex flex-col gap-2"
-              >
-                @if (canCreateTopo()) {
+              <!-- Draw paths Button (Large and underneath) -->
+              @if (
+                (previewUrl() || existingPhotoUrl()) &&
+                (model().selectedRoutes.length > 0 || isIndoor())
+              ) {
+                <div class="mt-2">
                   <button
                     tuiButton
                     type="button"
+                    appearance="accent"
                     size="m"
-                    appearance="secondary"
-                    iconStart="@tui.image-plus"
                     class="w-full"
+                    [iconStart]="'/image/topo.svg'"
                     [disabled]="isSubmitting() || isUpdatingLegacy()"
-                    (click.zoneless)="createNewTopoVersion()"
+                    (click.zoneless)="openPathEditor()"
                   >
-                    {{ 'topos.createNewVersionAction' | translate }}
+                    {{ 'editLines' | translate }}
                   </button>
-                }
+                </div>
+              }
+            </div>
+          </section>
+
+          @if (!isIndoor() && availableCrags().length > 0) {
+            <div class="mt-2">
+              <tui-textfield
+                multi
+                tuiChevron
+                [stringify]="stringifyCrag"
+                [disabledItemHandler]="strings"
+                [identityMatcher]="cragIdentityMatcher"
+              >
+                <label tuiLabel for="crags-select">{{
+                  'crags' | translate
+                }}</label>
+                <input
+                  tuiInputChip
+                  id="crags-select"
+                  autocomplete="off"
+                  [ngModel]="model().selectedCrags"
+                  (ngModelChange)="onSelectedCragsChange($event)"
+                  name="selectedCrags"
+                  [placeholder]="'select' | translate"
+                />
+                <tui-input-chip *tuiItem />
+                <tui-data-list *tuiDropdown>
+                  <tui-opt-group
+                    [label]="'crags' | translate"
+                    tuiMultiSelectGroup
+                  >
+                    @for (
+                      cragOption of availableCrags() | tuiFilterByInput;
+                      track cragOption.id
+                    ) {
+                      <button type="button" new tuiOption [value]="cragOption">
+                        {{ cragOption.name }}
+                      </button>
+                    }
+                  </tui-opt-group>
+                </tui-data-list>
+              </tui-textfield>
+            </div>
+          }
+
+          @if (!isIndoor()) {
+            <div class="mt-4">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-lg font-semibold">
+                  {{ 'topos.manageRoutes' | translate }}
+                </h3>
+              </div>
+              <tui-textfield
+                multi
+                tuiChevron
+                [stringify]="stringifyRoute"
+                [disabledItemHandler]="strings"
+                [identityMatcher]="routeIdentityMatcher"
+              >
+                <label tuiLabel for="routes-select">{{
+                  'routes' | translate
+                }}</label>
+                <input
+                  tuiInputChip
+                  id="routes-select"
+                  autocomplete="off"
+                  [ngModel]="model().selectedRoutes"
+                  (ngModelChange)="onSelectedRoutesChange($event)"
+                  name="selectedRoutes"
+                  [placeholder]="'select' | translate"
+                />
+                <tui-input-chip *tuiItem />
+                <tui-data-list *tuiDropdown>
+                  <tui-opt-group
+                    [label]="'routes' | translate"
+                    tuiMultiSelectGroup
+                  >
+                    @for (
+                      route of availableRoutes() | tuiFilterByInput;
+                      track route.id
+                    ) {
+                      <button type="button" new tuiOption [value]="route">
+                        <div tuiCell size="s">
+                          <app-grade
+                            [grade]="route.grade ?? 0"
+                            [kind]="route.climbing_kind"
+                          />
+                          <div tuiTitle>
+                            {{ route.name }}
+                            @if (routeIdsInOtherTopos().has(route.id)) {
+                              <tui-icon
+                                icon="@tui.image"
+                                class="text-xs opacity-50"
+                                style="font-size: 0.85rem"
+                              />
+                            }
+                          </div>
+                        </div>
+                      </button>
+                    }
+                  </tui-opt-group>
+                </tui-data-list>
+              </tui-textfield>
+            </div>
+          }
+
+          @if (isIndoor() && isEdit()) {
+            <div
+              class="pt-3 border-t border-(--tui-border-normal) flex flex-col gap-2"
+            >
+              @if (canCreateTopo()) {
                 <button
                   tuiButton
                   type="button"
                   size="m"
+                  appearance="secondary"
+                  iconStart="@tui.image-plus"
                   class="w-full"
-                  [appearance]="
-                    model().legacy ? 'secondary' : 'secondary-destructive'
-                  "
-                  [iconStart]="
-                    model().legacy ? '@tui.archive-restore' : '@tui.archive'
-                  "
                   [disabled]="isSubmitting() || isUpdatingLegacy()"
-                  (click.zoneless)="toggleIndoorTopoLegacy()"
+                  (click.zoneless)="createNewTopoVersion()"
                 >
-                  {{
-                    (model().legacy
-                      ? 'topos.unmarkAsLegacyAction'
-                      : 'topos.markAsLegacyAction'
-                    ) | translate
-                  }}
+                  {{ 'topos.createNewVersionAction' | translate }}
                 </button>
-              </div>
-            }
-          </div>
-        </tui-scrollbar>
-
-        <div class="lw-form-sheet-footer">
-          <button
-            tuiButton
-            size="m"
-            appearance="flat"
-            type="button"
-            [disabled]="isSubmitting()"
-            (click.zoneless)="goBack()"
-          >
-            {{ 'cancel' | translate }}
-          </button>
-          <button
-            [disabled]="
-              topoForm.name().invalid() ||
-              topoForm.shade_change_hour().invalid() ||
-              topoForm().submitting() ||
-              isSubmitting()
-            "
-            tuiButton
-            size="m"
-            appearance="primary"
-            type="submit"
-          >
-            {{ (isEdit() ? 'save' : 'create') | translate }}
-          </button>
+              }
+              <button
+                tuiButton
+                type="button"
+                size="m"
+                class="w-full"
+                [appearance]="
+                  model().legacy ? 'secondary' : 'secondary-destructive'
+                "
+                [iconStart]="
+                  model().legacy ? '@tui.archive-restore' : '@tui.archive'
+                "
+                [disabled]="isSubmitting() || isUpdatingLegacy()"
+                (click.zoneless)="toggleIndoorTopoLegacy()"
+              >
+                {{
+                  (model().legacy
+                    ? 'topos.unmarkAsLegacyAction'
+                    : 'topos.markAsLegacyAction'
+                  ) | translate
+                }}
+              </button>
+            </div>
+          }
         </div>
-      </form>
-    </tui-loader>
+      </tui-scrollbar>
+
+      <div class="lw-form-sheet-footer">
+        <button
+          tuiButton
+          size="m"
+          appearance="flat"
+          type="button"
+          [disabled]="isSubmitting()"
+          (click.zoneless)="goBack()"
+        >
+          {{ 'cancel' | translate }}
+        </button>
+        <button
+          [disabled]="
+            topoForm.name().invalid() ||
+            topoForm.shade_change_hour().invalid() ||
+            topoForm().submitting() ||
+            isSubmitting()
+          "
+          tuiButton
+          size="m"
+          appearance="primary"
+          type="submit"
+        >
+          {{ (isEdit() ? 'save' : 'create') | translate }}
+        </button>
+      </div>
+
+      @if (isSubmitting()) {
+        <div
+          class="absolute inset-0 z-20 flex items-center justify-center rounded-2xl bg-(--tui-background-base)/70 backdrop-blur-[1px]"
+          aria-busy="true"
+        >
+          <tui-loader size="xl" />
+        </div>
+      }
+    </form>
   `,
   host: { class: 'flex grow min-h-0' },
 })
