@@ -360,7 +360,7 @@ const GRADE_VALUES: number[] = [
           <div
             class="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 p-2.5 rounded-2xl bg-(--tui-background-neutral-1) items-center"
           >
-            <tui-textfield tuiTextfieldSize="s">
+            <tui-textfield>
               <label tuiLabel for="gen-count">{{
                 'autoRoutes.count' | translate
               }}</label>
@@ -375,11 +375,7 @@ const GRADE_VALUES: number[] = [
               />
             </tui-textfield>
 
-            <tui-textfield
-              tuiChevron
-              tuiTextfieldSize="s"
-              [stringify]="gradeStringify"
-            >
+            <tui-textfield tuiChevron [stringify]="gradeStringify">
               <label tuiLabel for="gen-min-grade">{{
                 'autoRoutes.minGrade' | translate
               }}</label>
@@ -392,11 +388,7 @@ const GRADE_VALUES: number[] = [
               <tui-data-list-wrapper *tuiDropdown new [items]="gradeValues" />
             </tui-textfield>
 
-            <tui-textfield
-              tuiChevron
-              tuiTextfieldSize="s"
-              [stringify]="gradeStringify"
-            >
+            <tui-textfield tuiChevron [stringify]="gradeStringify">
               <label tuiLabel for="gen-max-grade">{{
                 'autoRoutes.maxGrade' | translate
               }}</label>
