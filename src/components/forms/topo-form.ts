@@ -439,77 +439,180 @@ import { GradeComponent } from '../ui/avatar-grade';
           }
 
           @if (isIndoor() && isEdit()) {
-            <div
-              class="pt-3 border-t border-(--tui-border-normal) flex flex-col gap-2"
-            >
+            <div class="pt-3 flex flex-col gap-3">
               @if (existingPhotoUrl()) {
-                <button
-                  tuiButton
-                  type="button"
-                  size="m"
-                  appearance="secondary"
-                  iconStart="@tui.scan-search"
-                  class="w-full"
-                  [disabled]="isSubmitting() || isUpdatingLegacy()"
-                  (click.zoneless)="openAiHoldsSetup()"
+                <!-- AI Tools Section -->
+                <section
+                  class="rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-neutral-1)/40 p-3.5 flex flex-col gap-3"
                 >
-                  {{
-                    (hasTrackedHolds()
-                      ? 'autoRoutes.editHoldsAiAction'
-                      : 'autoRoutes.enableAiAction'
-                    ) | translate
-                  }}
-                </button>
-                @if (hasTrackedHolds()) {
+                  <div class="flex items-center gap-1.5 px-0.5">
+                    <tui-icon icon="@tui.sparkles" class="text-sm opacity-70" />
+                    <p
+                      class="text-xs font-bold uppercase tracking-wider opacity-65 m-0"
+                    >
+                      {{ 'autoRoutes.aiSectionTitle' | translate }}
+                    </p>
+                  </div>
+
+                  <!-- Row 1: Hold tracking -->
+                  <div
+                    class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  >
+                    <div class="min-w-0">
+                      <p class="text-sm font-semibold m-0">
+                        {{ 'autoRoutes.holdsSetupTitle' | translate }}
+                      </p>
+                      <p class="text-xs opacity-70 m-0 mt-0.5">
+                        @if (hasTrackedHolds()) {
+                          {{
+                            'autoRoutes.holdsSetupTrackedDesc'
+                              | translate
+                                : {
+                                    count:
+                                      trackedHoldsResource.value()?.length ?? 0,
+                                  }
+                          }}
+                        } @else {
+                          {{ 'autoRoutes.holdsSetupDesc' | translate }}
+                        }
+                      </p>
+                    </div>
+                    <button
+                      tuiButton
+                      type="button"
+                      size="s"
+                      appearance="secondary"
+                      iconStart="@tui.scan-search"
+                      class="shrink-0"
+                      [disabled]="isSubmitting() || isUpdatingLegacy()"
+                      (click.zoneless)="openAiHoldsSetup()"
+                    >
+                      {{
+                        (hasTrackedHolds()
+                          ? 'autoRoutes.editHoldsAiAction'
+                          : 'autoRoutes.enableAiAction'
+                        ) | translate
+                      }}
+                    </button>
+                  </div>
+
+                  <!-- Row 2: Batch route generation (only after holds are tracked) -->
+                  @if (hasTrackedHolds()) {
+                    <div
+                      class="pt-3 border-t border-(--tui-border-normal)/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                    >
+                      <div class="min-w-0">
+                        <p class="text-sm font-semibold m-0">
+                          {{ 'autoRoutes.generateBatchTitle' | translate }}
+                        </p>
+                        <p class="text-xs opacity-70 m-0 mt-0.5">
+                          {{ 'autoRoutes.generateBatchDesc' | translate }}
+                        </p>
+                      </div>
+                      <button
+                        tuiButton
+                        type="button"
+                        size="s"
+                        appearance="secondary"
+                        iconStart="@tui.sparkles"
+                        class="shrink-0"
+                        [disabled]="isSubmitting() || isUpdatingLegacy()"
+                        (click.zoneless)="openAutoGenerateRoutes()"
+                      >
+                        {{ 'autoRoutes.generateBatchAction' | translate }}
+                      </button>
+                    </div>
+                  }
+                </section>
+              }
+
+              <!-- Lifecycle & Version Management Section -->
+              <section
+                class="rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-neutral-1)/40 p-3.5 flex flex-col gap-3"
+              >
+                <div class="flex items-center gap-1.5 px-0.5">
+                  <tui-icon icon="@tui.layers" class="text-sm opacity-70" />
+                  <p
+                    class="text-xs font-bold uppercase tracking-wider opacity-65 m-0"
+                  >
+                    {{ 'topos.lifecycleSectionTitle' | translate }}
+                  </p>
+                </div>
+
+                @if (canCreateTopo()) {
+                  <div
+                    class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  >
+                    <div class="min-w-0">
+                      <p class="text-sm font-semibold m-0">
+                        {{ 'topos.createNewVersionTitle' | translate }}
+                      </p>
+                      <p class="text-xs opacity-70 m-0 mt-0.5">
+                        {{ 'topos.createNewVersionDesc' | translate }}
+                      </p>
+                    </div>
+                    <button
+                      tuiButton
+                      type="button"
+                      size="s"
+                      appearance="secondary"
+                      iconStart="@tui.image-plus"
+                      class="shrink-0"
+                      [disabled]="isSubmitting() || isUpdatingLegacy()"
+                      (click.zoneless)="createNewTopoVersion()"
+                    >
+                      {{ 'topos.createNewVersionAction' | translate }}
+                    </button>
+                  </div>
+                }
+
+                <div
+                  class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  [class.pt-3]="canCreateTopo()"
+                  [class.border-t]="canCreateTopo()"
+                  [class.border-(--tui-border-normal)/60]="canCreateTopo()"
+                >
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold m-0">
+                      {{
+                        (model().legacy
+                          ? 'topos.unmarkAsLegacyTitle'
+                          : 'topos.markAsLegacyTitle'
+                        ) | translate
+                      }}
+                    </p>
+                    <p class="text-xs opacity-70 m-0 mt-0.5">
+                      {{
+                        (model().legacy
+                          ? 'topos.unmarkAsLegacyDesc'
+                          : 'topos.markAsLegacyDesc'
+                        ) | translate
+                      }}
+                    </p>
+                  </div>
                   <button
                     tuiButton
                     type="button"
-                    size="m"
-                    appearance="secondary"
-                    iconStart="@tui.sparkles"
-                    class="w-full"
+                    size="s"
+                    class="shrink-0"
+                    [appearance]="
+                      model().legacy ? 'secondary' : 'secondary-destructive'
+                    "
+                    [iconStart]="
+                      model().legacy ? '@tui.archive-restore' : '@tui.archive'
+                    "
                     [disabled]="isSubmitting() || isUpdatingLegacy()"
-                    (click.zoneless)="openAutoGenerateRoutes()"
+                    (click.zoneless)="toggleIndoorTopoLegacy()"
                   >
-                    {{ 'autoRoutes.generateBatchAction' | translate }}
+                    {{
+                      (model().legacy
+                        ? 'topos.unmarkAsLegacyAction'
+                        : 'topos.markAsLegacyAction'
+                      ) | translate
+                    }}
                   </button>
-                }
-              }
-              @if (canCreateTopo()) {
-                <button
-                  tuiButton
-                  type="button"
-                  size="m"
-                  appearance="secondary"
-                  iconStart="@tui.image-plus"
-                  class="w-full"
-                  [disabled]="isSubmitting() || isUpdatingLegacy()"
-                  (click.zoneless)="createNewTopoVersion()"
-                >
-                  {{ 'topos.createNewVersionAction' | translate }}
-                </button>
-              }
-              <button
-                tuiButton
-                type="button"
-                size="m"
-                class="w-full"
-                [appearance]="
-                  model().legacy ? 'secondary' : 'secondary-destructive'
-                "
-                [iconStart]="
-                  model().legacy ? '@tui.archive-restore' : '@tui.archive'
-                "
-                [disabled]="isSubmitting() || isUpdatingLegacy()"
-                (click.zoneless)="toggleIndoorTopoLegacy()"
-              >
-                {{
-                  (model().legacy
-                    ? 'topos.unmarkAsLegacyAction'
-                    : 'topos.markAsLegacyAction'
-                  ) | translate
-                }}
-              </button>
+                </div>
+              </section>
             </div>
           }
         </div>
