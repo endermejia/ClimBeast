@@ -1225,6 +1225,20 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
 
   protected onKeyDown(event: KeyboardEvent): void {
     if (this.step() !== 'holds') return;
+    if (event.key === 'Escape') {
+      if (this.isPolygonMode()) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.cancelPolygonMode();
+        return;
+      }
+      if (this.selectedHoldId() !== null) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.selectedHoldId.set(null);
+      }
+      return;
+    }
     if (
       (event.ctrlKey || event.metaKey) &&
       !event.shiftKey &&
