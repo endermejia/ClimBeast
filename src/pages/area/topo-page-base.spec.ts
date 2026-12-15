@@ -71,6 +71,10 @@ class TestTopoPageComponent extends TopoPageBase {
   testConfirmDeleteTopo(topo: TopoDetail, onConfirm: () => Promise<unknown>) {
     this.confirmDeleteTopo(topo, onConfirm);
   }
+
+  get currentRenderedTopoRoutes() {
+    return this.renderedTopoRoutes();
+  }
 }
 
 function makeTopo(
@@ -297,5 +301,54 @@ describe('TopoPageBase route query param selection', () => {
 
     expect(confirmSpy).toHaveBeenCalledOnce();
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('derives outdoor topo line color from route grade instead of stale path.color', () => {
+    const { fixture, comp, outdoorTopoDetail } = setup();
+    const topo = makeTopo(5, [10]);
+    topo.topo_routes[0].path = {
+      points: [
+        { x: 0.2, y: 0.8 },
+        { x: 0.2, y: 0.2 },
+      ],
+      color: '#cda4de',
+    };
+    topo.topo_routes[0].route.grade = 0; // Project -> purple
+    outdoorTopoDetail.set(topo);
+    fixture.detectChanges();
+
+    expect(comp.currentRenderedTopoRoutes[0].style.stroke).toBe('#cda4de');
+
+    // Update route grade from project (0) to 7a (27 -> orange) while path.color remains stale
+    outdoorTopoDetail.set({
+      ...topo,
+      topo_routes: [
+        {
+          ...topo.topo_routes[0],
+          route: { ...topo.topo_routes[0].route, grade: 27 },
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(comp.currentRenderedTopoRoutes[0].style.stroke).toBe(
+      'var(--tui-status-warning)',
+    );
+  });
+
+  it('preserves indoor route hold color when route has a grade', () => {
+    const { fixture, comp, indoorTopoDetail } = setup();
+    comp.indoorMode.set(true);
+    const topo = makeTopo('topo-1', ['route-1']);
+    topo.topo_routes[0].route.grade = 21; // 6b
+    topo.topo_routes[0].route.color = '#EF4444';
+    topo.topo_routes[0].path = {
+      points: [{ x: 0.5, y: 0.5 }],
+      color: '#cda4de',
+    };
+    indoorTopoDetail.set(topo);
+    fixture.detectChanges();
+
+    expect(comp.currentRenderedTopoRoutes[0].style.stroke).toBe('#EF4444');
   });
 });

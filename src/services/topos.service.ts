@@ -118,7 +118,7 @@ export class ToposService {
     // 1. Delete photo from storage via Edge Function if exists
     // We do this BEFORE deleting the topo record to ensure permissions
     try {
-      await this.deletePhoto(id);
+      await this.deletePhoto(id, false);
     } catch (e) {
       console.warn(
         '[ToposService] Could not delete photo during topo deletion',
@@ -136,12 +136,15 @@ export class ToposService {
       throw error;
     }
 
+    if (this.outdoorData.selectedTopoId() === String(id)) {
+      this.outdoorData.selectedTopoId.set(null);
+    }
     this.outdoorData.cragDetailResource.reload();
     this.toast.success('messages.toasts.topoDeleted');
     return true;
   }
 
-  async deletePhoto(topoId: string | number): Promise<void> {
+  async deletePhoto(topoId: string | number, reload = true): Promise<void> {
     if (!this.isBrowser) return;
     await this.supabase.whenReady();
 
@@ -161,8 +164,10 @@ export class ToposService {
     }
 
     this.outdoorData.topoPhotoVersion.update((v) => v + 1);
-    this.outdoorData.topoDetailResource.reload();
-    this.outdoorData.cragDetailResource.reload();
+    if (reload) {
+      this.outdoorData.topoDetailResource.reload();
+      this.outdoorData.cragDetailResource.reload();
+    }
   }
 
   async addRoute(payload: TopoRouteInsertDto, reload = true): Promise<void> {

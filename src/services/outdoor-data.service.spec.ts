@@ -12,7 +12,7 @@ import { OutdoorDataService } from './outdoor-data.service';
 import { SupabaseService } from './supabase.service';
 
 describe('OutdoorDataService - multi-crag topos & PostgREST embeds', () => {
-  function setupService(mockTopoRow: Record<string, unknown>) {
+  function setupService(mockTopoRow: Record<string, unknown> | null) {
     let capturedSelect = '';
 
     const chain = {
@@ -22,7 +22,9 @@ describe('OutdoorDataService - multi-crag topos & PostgREST embeds', () => {
       }),
       eq: vi.fn(() => chain),
       order: vi.fn(() => chain),
-      single: vi.fn().mockResolvedValue({ data: mockTopoRow, error: null }),
+      maybeSingle: vi
+        .fn()
+        .mockResolvedValue({ data: mockTopoRow, error: null }),
     };
 
     const client = {
@@ -56,7 +58,13 @@ describe('OutdoorDataService - multi-crag topos & PostgREST embeds', () => {
     });
 
     const service = TestBed.inject(OutdoorDataService);
-    return { service, client, getCapturedSelect: () => capturedSelect };
+    return {
+      service,
+      client,
+      chain,
+      cacheMock,
+      getCapturedSelect: () => capturedSelect,
+    };
   }
 
   it('disambiguates topos -> crags embed with Topo_crag_id_fkey to prevent PGRST201', async () => {
@@ -153,6 +161,24 @@ describe('OutdoorDataService - multi-crag topos & PostgREST embeds', () => {
     expect(detail!.topo_routes[0].route.crag_name).toBe('Oasis');
     expect(detail!.topo_routes[1].route.crag_slug).toBe('algarrobo');
     expect(detail!.topo_routes[1].route.crag_name).toBe('Algarrobo');
+  });
+
+  it('returns null without throwing or caching when a topo is missing/deleted', async () => {
+    const { service, chain, cacheMock } = setupService(null);
+    const detail = await service.cacheTopoDetail(704);
+
+    expect(chain.maybeSingle).toHaveBeenCalledTimes(1);
+    expect(detail).toBeNull();
+    expect(cacheMock.set).not.toHaveBeenCalled();
+  });
+
+  it('uses maybeSingle() instead of single() in detail queries to avoid HTTP 406 on deleted records', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'src/services/outdoor-data.service.ts'),
+      'utf8',
+    );
+    expect(source).not.toContain('.single()');
+    expect(source).toContain('.maybeSingle()');
   });
 
   it('keeps crags -> topos embeds disambiguated in map-data.service.ts', () => {

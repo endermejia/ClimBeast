@@ -72,7 +72,7 @@ export class AreaRedirectComponent {
       .from('crags')
       .select('slug, area:areas(slug)')
       .eq('id', Number(cragId))
-      .single();
+      .maybeSingle();
 
     if (crag && crag.area) {
       if (success) {
@@ -94,7 +94,7 @@ export class AreaRedirectComponent {
       .from('areas')
       .select('slug')
       .eq('id', Number(areaId))
-      .single();
+      .maybeSingle();
 
     if (area) {
       if (success) {

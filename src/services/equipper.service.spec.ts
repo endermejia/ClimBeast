@@ -227,5 +227,71 @@ describe('EquipperService', () => {
         service.syncRouteEquippers('route_equippers', 1, ['FailSetter']),
       ).rejects.toThrow('DB failure');
     });
+
+    it('recovers from 23505 unique conflict when creating equippers concurrently and still links all equippers', async () => {
+      let selectCalls = 0;
+      let insertedJoinRows: unknown[] = [];
+
+      mockSupabase.client.from = ((table: string) => {
+        if (table === 'equippers') {
+          return {
+            select: () => ({
+              or: () => {
+                selectCalls += 1;
+                if (selectCalls === 1) {
+                  return Promise.resolve({ data: [], error: null });
+                }
+                return Promise.resolve({
+                  data: [makeEquipper(91, 'ExistingRace')],
+                  error: null,
+                });
+              },
+            }),
+            insert: (payloads: { name: string }[]) => ({
+              select: () => {
+                if (payloads.length > 1) {
+                  return Promise.resolve({
+                    data: null,
+                    error: { code: '23505', message: 'duplicate key value' },
+                  });
+                }
+                return Promise.resolve({
+                  data: [makeEquipper(92, payloads[0].name)],
+                  error: null,
+                });
+              },
+            }),
+          };
+        }
+        if (table === 'indoor_route_equippers') {
+          return {
+            delete: () => ({
+              eq: () => Promise.resolve({ data: null, error: null }),
+            }),
+            insert: (rows: unknown[]) => {
+              insertedJoinRows = rows;
+              return Promise.resolve({ data: null, error: null });
+            },
+          };
+        }
+        return {};
+      }) as unknown as typeof mockSupabase.client.from;
+
+      const resolved = await service.syncRouteEquippers(
+        'indoor_route_equippers',
+        'indoor-race-1',
+        ['ExistingRace', 'FreshSetter'],
+      );
+
+      expect(selectCalls).toBe(2);
+      expect(resolved.map((e) => ({ id: e.id, name: e.name }))).toEqual([
+        { id: 91, name: 'ExistingRace' },
+        { id: 92, name: 'FreshSetter' },
+      ]);
+      expect(insertedJoinRows).toEqual([
+        { route_id: 'indoor-race-1', equipper_id: 91 },
+        { route_id: 'indoor-race-1', equipper_id: 92 },
+      ]);
+    });
   });
 });

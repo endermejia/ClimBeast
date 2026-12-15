@@ -207,6 +207,64 @@ describe('topo-styles.utils', () => {
         getRouteStyleProperties(false, true, '6a', null, false, true).opacity,
       ).toBe(1);
     });
+
+    it('uses project purple for grade 0 and updates to grade color even when customColor holds stale project purple', () => {
+      const projectStyle = getRouteStyleProperties(
+        false,
+        false,
+        0,
+        '#cda4de',
+        false,
+      );
+      expect(projectStyle.stroke).toBe('#cda4de');
+
+      const gradedFromProject = getRouteStyleProperties(
+        false,
+        false,
+        '7a',
+        '#cda4de',
+        false,
+      );
+      expect(gradedFromProject.stroke).toBe('var(--tui-status-warning)');
+
+      const uppercaseStalePurple = getRouteStyleProperties(
+        false,
+        false,
+        '6a',
+        '#CDA4DE',
+        false,
+      );
+      expect(uppercaseStalePurple.stroke).toBe('var(--tui-status-info)');
+
+      const staleGradeCssVar = getRouteStyleProperties(
+        false,
+        false,
+        '8a',
+        'var(--tui-status-info)',
+        false,
+      );
+      expect(staleGradeCssVar.stroke).toBe('var(--tui-status-negative)');
+    });
+
+    it('preserves valid custom hold colors (e.g. indoor routes) when route has a non-project grade', () => {
+      const indoorRed = getRouteStyleProperties(
+        false,
+        false,
+        '6a',
+        '#EF4444',
+        false,
+      );
+      expect(indoorRed.stroke).toBe('#EF4444');
+
+      const indoorPurple = getRouteStyleProperties(
+        false,
+        false,
+        '6a',
+        '#A855F7',
+        false,
+      );
+      expect(indoorPurple.stroke).toBe('#A855F7');
+    });
   });
 
   describe('isRouteClimbed', () => {

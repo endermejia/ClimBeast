@@ -2,6 +2,8 @@ import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 import webpush from 'https://esm.sh/web-push@3.6.4';
 
+import { cleanupInvalidSubscriptions } from './cleanup.ts';
+
 const VAPID_PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY')!;
 const VAPID_PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY')!;
 const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT')!;
@@ -369,7 +371,7 @@ serve(async (req) => {
     // 1. Fetch recipient subscriptions
     const { data: subscriptions, error: subError } = await supabase
       .from('push_subscriptions')
-      .select('subscription')
+      .select('id, subscription')
       .eq('user_id', record.user_id);
 
     if (subError) throw subError;
@@ -558,23 +560,14 @@ serve(async (req) => {
     );
 
     // Cleanup invalid subscriptions
-    const invalidSubs = results
-      .map((res, i) =>
-        res.status === 'rejected' &&
-        (res.reason.statusCode === 410 || res.reason.statusCode === 404)
-          ? subscriptions[i].subscription
-          : null,
-      )
-      .filter(Boolean);
+    const { deletedIds, error: cleanupError } =
+      await cleanupInvalidSubscriptions(supabase, subscriptions, results);
 
-    if (invalidSubs.length > 0) {
-      console.log(`Cleaning up ${invalidSubs.length} invalid subscriptions`);
-      for (const sub of invalidSubs) {
-        await supabase
-          .from('push_subscriptions')
-          .delete()
-          .eq('subscription', sub);
-      }
+    if (deletedIds.length > 0) {
+      console.log(`Cleaned up ${deletedIds.length} invalid subscriptions`);
+    }
+    if (cleanupError) {
+      console.error('Error cleaning up invalid subscriptions:', cleanupError);
     }
 
     return new Response(JSON.stringify({ success: true }), {

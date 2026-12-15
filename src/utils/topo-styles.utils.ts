@@ -165,12 +165,17 @@ export function getRouteStyleProperties(
     grade === '0' ||
     grade === '?';
 
+  const normalizedCustomColor = customColor?.trim().toLowerCase();
+  const isGradePaletteColor =
+    !!normalizedCustomColor &&
+    GRADE_COLORS.some((c) => c.toLowerCase() === normalizedCustomColor);
+
   const isValidCustomColor =
-    customColor &&
-    customColor !== 'var(--tui-background-accent-opposite)' &&
-    customColor !== '#000000' &&
-    customColor !== '#000' &&
-    customColor !== 'black';
+    !!customColor &&
+    !isGradePaletteColor &&
+    normalizedCustomColor !== '#000000' &&
+    normalizedCustomColor !== '#000' &&
+    normalizedCustomColor !== 'black';
 
   const finalColor = isZero
     ? GRADE_COLORS[5]

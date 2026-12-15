@@ -83,15 +83,17 @@ describe('Supabase RLS Policies - Indoor Center Management', () => {
       expect(updatePolicy!.with_check).toContain(
         "can_create_lines'::text) = 'all'::text",
       );
-      expect(updatePolicy!.with_check).toContain(
-        'user_creator_id = auth.uid()',
+      expect(updatePolicy!.with_check).toMatch(
+        /user_creator_id\s*=\s*(?:\(\s*SELECT\s+)?auth\.uid\(\)/,
       );
     });
 
     it('allows delete by line creator or route creator', () => {
       const deletePolicy = findPolicy('indoor_topo_routes', 'DELETE');
       expect(deletePolicy).toBeDefined();
-      expect(deletePolicy!.qual).toContain('user_creator_id = auth.uid()');
+      expect(deletePolicy!.qual).toMatch(
+        /user_creator_id\s*=\s*(?:\(\s*SELECT\s+)?auth\.uid\(\)/,
+      );
       expect(deletePolicy!.qual).toContain('indoor_routes');
     });
   });

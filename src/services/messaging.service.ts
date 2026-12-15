@@ -29,10 +29,19 @@ export class MessagingService {
   readonly unreadMessagesCount = signal(0);
   readonly chatOpen = signal(false);
 
+  private getAuthenticatedUserId(): string | null {
+    const session = this.supabase.session();
+    const userId = this.supabase.authUserId() ?? session?.user?.id ?? null;
+    if (!userId || !session?.access_token) {
+      return null;
+    }
+    return userId;
+  }
+
   async getRooms(): Promise<ChatRoomWithParticipant[]> {
     if (!this.isBrowser) return [];
     await this.supabase.whenReady();
-    const userId = this.supabase.authUserId();
+    const userId = this.getAuthenticatedUserId();
     if (!userId) return [];
 
     // Get rooms where I am a participant
@@ -42,7 +51,14 @@ export class MessagingService {
         .select('room_id')
         .eq('user_id', userId);
 
-    if (partError || !participations?.length) return [];
+    if (partError) {
+      console.error(
+        '[MessagingService] getRooms participants error',
+        partError,
+      );
+      return [];
+    }
+    if (!participations?.length) return [];
 
     const roomIds = participations.map((p) => p.room_id);
 
@@ -117,6 +133,7 @@ export class MessagingService {
   ): Promise<ChatMessageDto[]> {
     if (!this.isBrowser) return [];
     await this.supabase.whenReady();
+    if (!this.getAuthenticatedUserId()) return [];
 
     const { data, error } = await this.supabase.client
       .from('chat_messages')
@@ -139,7 +156,7 @@ export class MessagingService {
   ): Promise<ChatMessageDto | null> {
     if (!this.isBrowser) return null;
     await this.supabase.whenReady();
-    const userId = this.supabase.authUserId();
+    const userId = this.getAuthenticatedUserId();
     if (!userId) return null;
 
     const payload: ChatMessageInsertDto = {
@@ -171,19 +188,36 @@ export class MessagingService {
   async getOrCreateRoom(otherUserId: string): Promise<string | null> {
     if (!this.isBrowser) return null;
     await this.supabase.whenReady();
-    const userId = this.supabase.authUserId();
+    const userId = this.getAuthenticatedUserId();
     if (!userId) return null;
 
     // Check if room already exists between these two
-    const { data: myRooms } = await this.supabase.client
+    const { data: myRooms, error: myRoomsError } = await this.supabase.client
       .from('chat_participants')
       .select('room_id')
       .eq('user_id', userId);
 
-    const { data: otherRooms } = await this.supabase.client
-      .from('chat_participants')
-      .select('room_id')
-      .eq('user_id', otherUserId);
+    if (myRoomsError) {
+      console.error(
+        '[MessagingService] getOrCreateRoom myRooms error',
+        myRoomsError,
+      );
+      return null;
+    }
+
+    const { data: otherRooms, error: otherRoomsError } =
+      await this.supabase.client
+        .from('chat_participants')
+        .select('room_id')
+        .eq('user_id', otherUserId);
+
+    if (otherRoomsError) {
+      console.error(
+        '[MessagingService] getOrCreateRoom otherRooms error',
+        otherRoomsError,
+      );
+      return null;
+    }
 
     const commonRoomId = myRooms?.find((mr) =>
       otherRooms?.some((or) => or.room_id === mr.room_id),
@@ -210,7 +244,7 @@ export class MessagingService {
   async markAsRead(roomId: string): Promise<void> {
     if (!this.isBrowser) return;
     await this.supabase.whenReady();
-    const userId = this.supabase.authUserId();
+    const userId = this.getAuthenticatedUserId();
     if (!userId) return;
 
     const { error } = await this.supabase.client
@@ -228,13 +262,21 @@ export class MessagingService {
   async refreshUnreadCount(): Promise<void> {
     if (!this.isBrowser) return;
     await this.supabase.whenReady();
-    const userId = this.supabase.authUserId();
+    const userId = this.getAuthenticatedUserId();
     if (!userId) return;
 
-    const { data: myRooms } = await this.supabase.client
+    const { data: myRooms, error: myRoomsError } = await this.supabase.client
       .from('chat_participants')
       .select('room_id')
       .eq('user_id', userId);
+
+    if (myRoomsError) {
+      console.error(
+        '[MessagingService] refreshUnreadCount error',
+        myRoomsError,
+      );
+      return;
+    }
 
     if (!myRooms?.length) {
       this.unreadMessagesCount.set(0);

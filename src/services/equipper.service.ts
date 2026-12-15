@@ -43,9 +43,9 @@ export class EquipperService {
         .from('equippers')
         .select('*, user_profile:user_profiles(*)')
         .eq('id', id)
-        .single();
+        .maybeSingle();
 
-      if (error) {
+      if (error || !data) {
         return null;
       }
 
@@ -270,9 +270,71 @@ export class EquipperService {
           .insert(payloads)
           .select('*');
 
-        if (createError) throw createError;
+        if (createError) {
+          if ((createError as { code?: string }).code !== '23505') {
+            throw createError;
+          }
 
-        if (created) {
+          const buildOrFilter = (items: string[]) =>
+            items
+              .map((name) => {
+                const escaped = name
+                  .replace(/\\/g, '\\\\')
+                  .replace(/"/g, '\\"');
+                return `name.ilike."${escaped}"`;
+              })
+              .join(',');
+
+          const { data: refetched, error: refetchError } =
+            await this.supabase.client
+              .from('equippers')
+              .select('*')
+              .or(buildOrFilter(toCreateNames));
+
+          if (refetchError) throw refetchError;
+
+          if (refetched) {
+            for (const eq of refetched as EquipperDto[]) {
+              existingEquipperMap.set(eq.name.toLowerCase(), eq);
+            }
+          }
+
+          const remaining = toCreateNames.filter(
+            (name) => !existingEquipperMap.has(name.toLowerCase()),
+          );
+
+          for (const missingName of remaining) {
+            const { data: singleCreated, error: singleErr } =
+              await this.supabase.client
+                .from('equippers')
+                .insert([{ name: missingName }])
+                .select('*');
+
+            if (singleErr) {
+              if ((singleErr as { code?: string }).code !== '23505') {
+                throw singleErr;
+              }
+
+              const { data: singleRefetch, error: singleRefetchErr } =
+                await this.supabase.client
+                  .from('equippers')
+                  .select('*')
+                  .or(buildOrFilter([missingName]));
+
+              if (singleRefetchErr) throw singleRefetchErr;
+
+              if (singleRefetch) {
+                for (const eq of singleRefetch as EquipperDto[]) {
+                  existingEquipperMap.set(eq.name.toLowerCase(), eq);
+                }
+              }
+            } else if (singleCreated) {
+              for (const eq of singleCreated as EquipperDto[]) {
+                existingEquipperMap.set(eq.name.toLowerCase(), eq);
+              }
+            }
+          }
+        } else if (created) {
           for (const eq of created as EquipperDto[]) {
             existingEquipperMap.set(eq.name.toLowerCase(), eq);
           }

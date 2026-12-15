@@ -933,21 +933,36 @@ export class AreaComponent {
       const from = p.page * PAGE_SIZE;
       const to = from + PAGE_SIZE - 1;
 
-      const { data, error } = await this.supabase.client
-        .from('route_ascents')
-        .select(
-          `
-          *,
-          route:routes!inner(
-            *,
-            crag:crags!inner(id, slug, name, area_id, area:areas(slug, name))
-          )
-        `,
-        )
-        .eq('route.crag.area_id', p.areaId)
-        .order('date', { ascending: false })
-        .order('id', { ascending: false })
-        .range(from, to);
+      const limit = Math.max(0, to - from + 1);
+      const { data: ascentIdRows, error: ascentIdsError } =
+        await this.supabase.client.rpc('get_area_route_ascent_ids', {
+          p_area_id: p.areaId,
+          p_limit: limit,
+          p_offset: from,
+        });
+
+      if (ascentIdsError) {
+        throw ascentIdsError;
+      }
+
+      const ascentIds = (ascentIdRows ?? []).map((row) => row.id);
+      const { data, error } =
+        ascentIds.length === 0
+          ? { data: [], error: null }
+          : await this.supabase.client
+              .from('route_ascents')
+              .select(
+                `
+                *,
+                route:routes!inner(
+                  *,
+                  crag:crags!inner(id, slug, name, area_id, area:areas(slug, name))
+                )
+              `,
+              )
+              .in('id', ascentIds)
+              .order('date', { ascending: false })
+              .order('id', { ascending: false });
 
       if (error) {
         console.error('[AreaComponent] Error fetching ascents:', error);
@@ -1196,13 +1211,10 @@ export class AreaComponent {
     fetcher: async (id) => {
       if (!id || !this.isBrowser) return 0;
       await this.supabase.whenReady();
-      const { count, error: countError } = await this.supabase.client
-        .from('route_ascents')
-        .select('id, route:routes!inner(crag:crags!inner(area_id))', {
-          count: 'exact',
-          head: true,
-        })
-        .eq('route.crag.area_id', id);
+      const { data: count, error: countError } = await this.supabase.client.rpc(
+        'get_area_route_ascents_count',
+        { p_area_id: id },
+      );
       if (countError) {
         console.error(
           '[AreaComponent] Error fetching ascents count:',
