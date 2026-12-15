@@ -14,13 +14,20 @@ import {
   TuiButton,
   TuiCheckbox,
   type TuiDialogContext,
+  TuiDropdown,
   TuiIcon,
-  TuiInput,
   TuiLabel,
   TuiScrollbar,
   TuiTextfield,
 } from '@taiga-ui/core';
-import { TuiBadge, TuiSkeleton } from '@taiga-ui/kit';
+import {
+  TuiBadge,
+  TuiChevron,
+  TuiDataListWrapper,
+  TuiInputNumber,
+  TuiSelect,
+  TuiSkeleton,
+} from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -45,9 +52,14 @@ import {
 } from '../../models';
 
 import {
+  computeRouteRenderMetrics,
+  computeTopoPointPillRect,
   generateSprayWallRoutes,
   getEffectiveHoldDifficulty,
+  getPointStateColor,
+  getPointStateLabel,
   handleErrorToast,
+  POINT_STATE_COLORS,
 } from '../../utils';
 import { ZoomPanController } from '../../utils/zoom-pan.controller';
 
@@ -71,12 +83,9 @@ const DIFFICULTY_COLORS: Record<number, string> = {
   5: '#ef4444',
 };
 
-const GRADE_OPTIONS: { value: number; label: string }[] = [
+const GRADE_VALUES: number[] = [
   10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
-].map((value) => ({
-  value,
-  label: GRADE_NUMBER_TO_LABEL[value as VERTICAL_LIFE_GRADES] ?? String(value),
-}));
+];
 
 @Component({
   selector: 'app-auto-generate-routes-dialog',
@@ -87,10 +96,14 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
     TuiBadge,
     TuiButton,
     TuiCheckbox,
+    TuiChevron,
+    TuiDataListWrapper,
+    TuiDropdown,
     TuiIcon,
-    TuiInput,
+    TuiInputNumber,
     TuiLabel,
     TuiScrollbar,
+    TuiSelect,
     TuiSkeleton,
     TuiTextfield,
   ],
@@ -106,12 +119,12 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
     <div
       class="flex flex-col w-dvw h-dvh min-h-0 overflow-hidden bg-(--tui-background-base) text-(--tui-text-primary)"
     >
-      <!-- Fullscreen header -->
+      <!-- Compact responsive header -->
       <div
-        class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-(--tui-border-normal)"
+        class="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-2 border-b border-(--tui-border-normal)"
       >
-        <div class="flex flex-wrap items-center gap-2 min-w-0">
-          <h2 class="text-base sm:text-lg font-bold truncate">
+        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+          <h2 class="text-sm sm:text-base font-bold truncate mr-1">
             {{ 'autoRoutes.dialogTitle' | translate }}
           </h2>
           <span
@@ -130,22 +143,9 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
             2. {{ 'autoRoutes.stepRoutes' | translate }}
           </span>
         </div>
-        <div class="flex items-center gap-3 shrink-0">
-          <span class="text-xs opacity-70">
-            {{ 'autoRoutes.holdsCount' | translate: { count: holds().length } }}
-          </span>
-          <button
-            tuiIconButton
-            type="button"
-            size="s"
-            appearance="flat"
-            iconStart="@tui.x"
-            [disabled]="isSaving()"
-            (click.zoneless)="cancel()"
-          >
-            {{ 'cancel' | translate }}
-          </button>
-        </div>
+        <span class="text-xs opacity-70 shrink-0">
+          {{ 'autoRoutes.holdsCount' | translate: { count: holds().length } }}
+        </span>
       </div>
 
       <!-- Main content -->
@@ -358,54 +358,58 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
         } @else {
           <!-- Step 2: Generation config + 25 proposals preview -->
           <div
-            class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-2xl bg-(--tui-background-neutral-1)"
+            class="shrink-0 grid grid-cols-2 sm:grid-cols-4 gap-2 p-2.5 rounded-2xl bg-(--tui-background-neutral-1) items-center"
           >
             <tui-textfield tuiTextfieldSize="s">
               <label tuiLabel for="gen-count">{{
                 'autoRoutes.count' | translate
               }}</label>
               <input
-                tuiInput
+                tuiInputNumber
                 id="gen-count"
-                type="number"
-                min="1"
-                max="50"
+                [min]="1"
+                [max]="50"
+                [step]="1"
                 [ngModel]="totalCount()"
                 (ngModelChange)="onTotalCountChange($event)"
               />
             </tui-textfield>
 
-            <label class="flex flex-col gap-1 text-xs">
-              <span class="opacity-70">{{
+            <tui-textfield
+              tuiChevron
+              tuiTextfieldSize="s"
+              [stringify]="gradeStringify"
+            >
+              <label tuiLabel for="gen-min-grade">{{
                 'autoRoutes.minGrade' | translate
-              }}</span>
-              <select
-                class="rounded-lg border border-(--tui-border-normal) bg-(--tui-background-base) px-2 py-1.5 text-sm"
+              }}</label>
+              <input
+                tuiSelect
+                id="gen-min-grade"
                 [ngModel]="minGrade()"
-                (ngModelChange)="minGrade.set(+$event)"
-              >
-                @for (g of gradeOptions; track g.value) {
-                  <option [value]="g.value">{{ g.label }}</option>
-                }
-              </select>
-            </label>
+                (ngModelChange)="minGrade.set($event)"
+              />
+              <tui-data-list-wrapper *tuiDropdown new [items]="gradeValues" />
+            </tui-textfield>
 
-            <label class="flex flex-col gap-1 text-xs">
-              <span class="opacity-70">{{
+            <tui-textfield
+              tuiChevron
+              tuiTextfieldSize="s"
+              [stringify]="gradeStringify"
+            >
+              <label tuiLabel for="gen-max-grade">{{
                 'autoRoutes.maxGrade' | translate
-              }}</span>
-              <select
-                class="rounded-lg border border-(--tui-border-normal) bg-(--tui-background-base) px-2 py-1.5 text-sm"
+              }}</label>
+              <input
+                tuiSelect
+                id="gen-max-grade"
                 [ngModel]="maxGrade()"
-                (ngModelChange)="maxGrade.set(+$event)"
-              >
-                @for (g of gradeOptions; track g.value) {
-                  <option [value]="g.value">{{ g.label }}</option>
-                }
-              </select>
-            </label>
+                (ngModelChange)="maxGrade.set($event)"
+              />
+              <tui-data-list-wrapper *tuiDropdown new [items]="gradeValues" />
+            </tui-textfield>
 
-            <div class="flex flex-col justify-between gap-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="flex items-center gap-2 cursor-pointer text-xs">
                 <input
                   tuiCheckbox
@@ -431,15 +435,31 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
           <div
             class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 overflow-hidden"
           >
-            <!-- Proposal visual preview -->
+            <!-- Zoomable proposal visual preview -->
             <div
-              class="lg:col-span-2 flex items-center justify-center w-full h-full min-h-0 rounded-2xl overflow-hidden bg-(--tui-background-neutral-1)"
+              #previewViewport
+              class="lg:col-span-2 relative flex items-center justify-center w-full h-full min-h-0 rounded-2xl overflow-hidden bg-(--tui-background-neutral-1) select-none touch-none"
+              (wheel.zoneless)="previewZoomPan.onWheel($event)"
+              (mousedown.zoneless)="previewZoomPan.onMouseDown($event)"
+              (mousemove.zoneless)="previewZoomPan.onMouseMove($event)"
+              (mouseup.zoneless)="previewZoomPan.onMouseUp()"
+              (mouseleave.zoneless)="previewZoomPan.onMouseUp()"
+              (touchstart.zoneless)="previewZoomPan.onTouchStart($event)"
+              (touchmove.zoneless)="previewZoomPan.onTouchMove($event)"
+              (touchend.zoneless)="previewZoomPan.onTouchEnd()"
             >
-              <div class="relative inline-block max-w-full max-h-full">
+              <div
+                #previewZoomContainer
+                class="relative inline-block max-w-full max-h-full origin-top-left transition-transform duration-75 ease-out"
+                [class.duration-0!]="previewZoomPan.isInteracting()"
+                [style.transform]="previewZoomTransform()"
+              >
                 <img
+                  #previewImg
                   [src]="data.imageUrl"
                   [alt]="data.topoName"
-                  class="block max-h-[calc(100dvh-18rem)] max-w-full w-auto h-auto"
+                  draggable="false"
+                  class="block max-h-[calc(100dvh-16rem)] max-w-full w-auto h-auto pointer-events-none"
                   (load)="onImageLoad($event)"
                 />
                 @if (previewPoints().length > 0) {
@@ -451,25 +471,99 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
                       <circle
                         [attr.cx]="pt.cx"
                         [attr.cy]="pt.cy"
-                        r="18"
-                        [attr.stroke]="pt.color"
-                        stroke-width="5"
+                        [attr.r]="pt.r"
+                        stroke="#000000"
+                        stroke-opacity="0.55"
+                        [attr.stroke-width]="pt.haloW"
                         fill="transparent"
                       />
+                      <circle
+                        [attr.cx]="pt.cx"
+                        [attr.cy]="pt.cy"
+                        [attr.r]="pt.r"
+                        [attr.stroke]="pt.color"
+                        [attr.stroke-width]="pt.strokeW"
+                        fill="transparent"
+                      />
+                      @if (pt.pill) {
+                        <rect
+                          [attr.x]="pt.pill.x"
+                          [attr.y]="pt.pill.y"
+                          [attr.width]="pt.pill.width"
+                          [attr.height]="pt.pill.height"
+                          [attr.rx]="pt.pill.rx"
+                          [attr.fill]="pt.color"
+                        />
+                        <text
+                          [attr.x]="pt.pill.textX"
+                          [attr.y]="pt.pill.textY"
+                          text-anchor="middle"
+                          [attr.font-size]="pt.pill.fontSize"
+                          font-weight="bold"
+                          fill="#ffffff"
+                        >
+                          {{ pt.stateLabel }}
+                        </text>
+                      }
                       @if (pt.label) {
                         <text
                           [attr.x]="pt.cx"
-                          [attr.y]="pt.cy + 5"
+                          [attr.y]="pt.cy + pt.numFontSize * 0.35"
                           text-anchor="middle"
-                          font-size="14"
+                          [attr.font-size]="pt.numFontSize"
                           font-weight="bold"
                           fill="#ffffff"
+                          stroke="#000000"
+                          stroke-width="1.5"
+                          paint-order="stroke"
                         >
                           {{ pt.label }}
                         </text>
                       }
                     }
                   </svg>
+                }
+              </div>
+
+              <!-- Preview zoom controls -->
+              <div
+                class="absolute right-3 top-3 z-10 flex items-center gap-1"
+                (mousedown.zoneless)="$event.stopPropagation()"
+                (click.zoneless)="$event.stopPropagation()"
+              >
+                <button
+                  tuiIconButton
+                  type="button"
+                  size="xs"
+                  appearance="primary-grayscale"
+                  iconStart="@tui.zoom-out"
+                  [disabled]="previewZoomScale() <= 1"
+                  (click.zoneless)="previewZoomStep(-0.5)"
+                >
+                  -
+                </button>
+                <button
+                  tuiIconButton
+                  type="button"
+                  size="xs"
+                  appearance="primary-grayscale"
+                  iconStart="@tui.zoom-in"
+                  [disabled]="previewZoomScale() >= 6"
+                  (click.zoneless)="previewZoomStep(0.5)"
+                >
+                  +
+                </button>
+                @if (previewZoomScale() > 1) {
+                  <button
+                    tuiIconButton
+                    type="button"
+                    size="xs"
+                    appearance="primary-grayscale"
+                    iconStart="@tui.rotate-ccw"
+                    (click.zoneless)="previewZoomPan.resetZoom()"
+                  >
+                    1x
+                  </button>
                 }
               </div>
             </div>
@@ -637,8 +731,18 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   private readonly holdsImg =
     viewChild<ElementRef<HTMLImageElement>>('holdsImg');
 
+  private readonly previewViewport =
+    viewChild<ElementRef<HTMLDivElement>>('previewViewport');
+  private readonly previewZoomContainer = viewChild<ElementRef<HTMLDivElement>>(
+    'previewZoomContainer',
+  );
+  private readonly previewImg =
+    viewChild<ElementRef<HTMLImageElement>>('previewImg');
+
   protected readonly data = this.ctx.data;
-  protected readonly gradeOptions = GRADE_OPTIONS;
+  protected readonly gradeValues = GRADE_VALUES;
+  protected readonly gradeStringify = (grade: number): string =>
+    GRADE_NUMBER_TO_LABEL[grade as VERTICAL_LIFE_GRADES] ?? String(grade);
   protected readonly boulderKind = ClimbingKinds.BOULDER;
 
   protected readonly step = signal<WizardStep>('holds');
@@ -657,6 +761,20 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     this.zoomScale,
     this.zoomPosition,
     () => this.getViewerElements(),
+    () => 1,
+    () => 6,
+  );
+
+  protected readonly previewZoomScale = signal(1);
+  protected readonly previewZoomPosition = signal({ x: 0, y: 0 });
+  protected readonly previewZoomTransform = computed(
+    () =>
+      `translate(${this.previewZoomPosition().x}px, ${this.previewZoomPosition().y}px) scale(${this.previewZoomScale()})`,
+  );
+  protected readonly previewZoomPan = new ZoomPanController(
+    this.previewZoomScale,
+    this.previewZoomPosition,
+    () => this.getPreviewViewerElements(),
     () => 1,
     () => 6,
   );
@@ -730,7 +848,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
       const effDiff = Math.round(getEffectiveHoldDifficulty(hold));
       const stroke =
         hold.role === 'foot'
-          ? '#38bdf8'
+          ? POINT_STATE_COLORS.foot
           : (DIFFICULTY_COLORS[effDiff] ?? '#eab308');
       const r = Math.max(
         5,
@@ -757,23 +875,38 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     if (!proposal) return [];
     const vw = this.svgViewBoxWidth;
     const vh = this.svgViewBoxHeight();
+    const widthFactor = proposal.path.width ?? 0.005;
+    const circleR = widthFactor * 3500;
+    const metrics = computeRouteRenderMetrics(widthFactor, false, vw);
     let handIdx = 1;
     return proposal.path.points.map((pt) => {
       const isFoot = pt.state === 'foot';
-      const color =
-        pt.state === 'start'
-          ? '#22c55e'
-          : pt.state === 'top'
-            ? '#ef4444'
-            : isFoot
-              ? '#38bdf8'
-              : proposal.color;
+      const color = getPointStateColor(pt.state, proposal.color);
+      const stateLabel = getPointStateLabel(pt.state);
+      const cx = Math.round(pt.x * vw);
+      const cy = Math.round(pt.y * vh);
+      const pill = stateLabel
+        ? computeTopoPointPillRect(
+            cx,
+            cy,
+            circleR,
+            metrics.strokeW,
+            pt.state,
+            pt.state === 'top' ? 'above' : 'below',
+          )
+        : null;
       const label = proposal.isTraverse && !isFoot ? String(handIdx++) : null;
       return {
-        cx: Math.round(pt.x * vw),
-        cy: Math.round(pt.y * vh),
+        cx,
+        cy,
+        r: circleR,
+        strokeW: metrics.strokeW,
+        haloW: metrics.haloW,
         color,
+        stateLabel,
+        pill,
         label,
+        numFontSize: Math.max(12, Math.round(circleR * 0.85)),
       };
     });
   });
@@ -797,12 +930,21 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.zoomPan.destroy();
+    this.previewZoomPan.destroy();
   }
 
   private getViewerElements() {
     const container = this.holdsViewport()?.nativeElement;
     const zoomContainer = this.holdsZoomContainer()?.nativeElement;
     const img = this.holdsImg()?.nativeElement;
+    if (!container || !zoomContainer || !img) return null;
+    return { container, zoomContainer, img };
+  }
+
+  private getPreviewViewerElements() {
+    const container = this.previewViewport()?.nativeElement;
+    const zoomContainer = this.previewZoomContainer()?.nativeElement;
+    const img = this.previewImg()?.nativeElement;
     if (!container || !zoomContainer || !img) return null;
     return { container, zoomContainer, img };
   }
@@ -816,6 +958,18 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
       this.zoomPan.resetZoom();
     } else {
       this.zoomScale.set(next);
+    }
+  }
+
+  previewZoomStep(delta: number): void {
+    const next = Math.min(
+      6,
+      Math.max(1, Number((this.previewZoomScale() + delta).toFixed(2))),
+    );
+    if (next <= 1) {
+      this.previewZoomPan.resetZoom();
+    } else {
+      this.previewZoomScale.set(next);
     }
   }
 
@@ -1008,6 +1162,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     }
 
     this.generateProposals();
+    this.previewZoomPan.resetZoom();
     this.step.set('routes');
   }
 

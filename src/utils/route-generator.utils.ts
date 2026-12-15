@@ -9,18 +9,8 @@ import {
   VERTICAL_LIFE_GRADES,
 } from '../models';
 
+import { getRouteColor } from './topo-styles.utils';
 import { getEffectiveHoldDifficulty } from './yolo-holds.utils';
-
-const PROPOSAL_COLORS = [
-  '#ef4444',
-  '#3b82f6',
-  '#22c55e',
-  '#eab308',
-  '#a855f7',
-  '#f97316',
-  '#ec4899',
-  '#14b8a6',
-];
 
 function createSeededRandom(seed: number): () => number {
   let s = seed >>> 0;
@@ -105,32 +95,47 @@ function selectFootHolds(
 ): DetectedHold[] {
   const usedIds = new Set(handHolds.map((h) => h.id));
   const desiredFootCount = Math.max(
-    1,
+    2,
     Math.min(
       Math.round(handHolds.length * (0.65 - (targetDifficulty - 1) * 0.08)),
       6,
     ),
   );
 
+  const highestHandY = Math.min(...handHolds.map((h) => h.y));
+  const lowestHandY = Math.max(...handHolds.map((h) => h.y));
+  const minHandX = Math.min(...handHolds.map((h) => h.x)) - 0.18;
+  const maxHandX = Math.max(...handHolds.map((h) => h.x)) + 0.18;
+
   const candidates: { item: DetectedHold; score: number }[] = [];
   for (const hold of allHolds) {
     if (usedIds.has(hold.id)) continue;
+    // Foot holds must sit below the top hands and within the route's horizontal corridor
+    if (hold.y <= highestHandY + 0.12) continue;
+    if (hold.x < minHandX || hold.x > maxHandX) continue;
+
     let bestHandScore = -1;
     for (const hand of handHolds) {
       const dy = hold.y - hand.y;
       const dx = Math.abs(hold.x - hand.x);
-      if (dy >= 0.06 && dy <= 0.36 && dx <= 0.22) {
-        const proximity = 1 - Math.abs(dy - 0.18) / 0.22 - dx / 0.35;
+      if (dy >= 0.1 && dy <= 0.42 && dx <= 0.2) {
+        const proximity = 1 - Math.abs(dy - 0.22) / 0.24 - dx / 0.3;
         if (proximity > bestHandScore) bestHandScore = proximity;
       }
     }
     if (bestHandScore > 0) {
-      const roleBonus = hold.role === 'foot' ? 0.45 : 0;
+      const roleBonus = hold.role === 'foot' ? 0.6 : 0;
+      const startFootBonus = hold.y >= lowestHandY + 0.06 ? 0.35 : 0;
       const diffScore =
         1 - Math.abs(getEffectiveHoldDifficulty(hold) - targetDifficulty) / 4;
       candidates.push({
         item: hold,
-        score: bestHandScore + roleBonus + diffScore * 0.3 + rng() * 0.15,
+        score:
+          bestHandScore +
+          roleBonus +
+          startFootBonus +
+          diffScore * 0.3 +
+          rng() * 0.12,
       });
     }
   }
@@ -138,7 +143,7 @@ function selectFootHolds(
   candidates.sort((a, b) => b.score - a.score);
   const picked: DetectedHold[] = [];
   for (const cand of candidates) {
-    if (picked.every((p) => dist(p, cand.item) > 0.05)) {
+    if (picked.every((p) => dist(p, cand.item) > 0.055)) {
       picked.push(cand.item);
       if (picked.length >= desiredFootCount) break;
     }
@@ -491,16 +496,30 @@ export function generateSprayWallRoutes(
     if (!points) continue;
 
     acceptedPoints.push(points);
+    const matchedHolds: DetectedHold[] = [];
     for (const pt of points) {
-      if (pt.state === 'foot') continue;
-      const matched = usableHands.find((h) => dist(h, pt) < 0.005);
+      const matched = holds.find((h) => dist(h, pt) < 0.005);
       if (matched) {
-        usageCount.set(matched.id, (usageCount.get(matched.id) ?? 0) + 1);
+        matchedHolds.push(matched);
+        if (pt.state !== 'foot') {
+          usageCount.set(matched.id, (usageCount.get(matched.id) ?? 0) + 1);
+        }
       }
     }
 
+    const avgHoldDiameter =
+      matchedHolds.length > 0
+        ? matchedHolds.reduce((sum, h) => sum + (h.w + h.h) / 2, 0) /
+          matchedHolds.length
+        : 0.035;
+    // TopoRouteRenderer computes circleR = width * 3500 in a 1000-wide viewBox,
+    // so width = avgHoldDiameter / 7 matches the detected hold radius 1:1.
+    const pathWidth = Number(
+      clamp(avgHoldDiameter / 7, 0.003, 0.012).toFixed(4),
+    );
+
     const movesCount = points.filter((p) => p.state !== 'foot').length;
-    const color = PROPOSAL_COLORS[proposals.length % PROPOSAL_COLORS.length];
+    const color = getRouteColor(job.grade);
     const gradeLabel =
       GRADE_NUMBER_TO_LABEL[job.grade as VERTICAL_LIFE_GRADES] ??
       String(job.grade);
@@ -519,6 +538,7 @@ export function generateSprayWallRoutes(
       path: {
         points,
         type: 'circle',
+        width: pathWidth,
         isTraverse: job.isTraverse,
         color,
       },

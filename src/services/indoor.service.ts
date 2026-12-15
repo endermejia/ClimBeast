@@ -857,7 +857,7 @@ export class IndoorService {
           name: proposal.name,
           slug,
           grade: proposal.grade,
-          color: proposal.color,
+          color: null,
           climbing_kind: ClimbingKinds.BOULDER,
           legacy: false,
           user_creator_id: userId,
