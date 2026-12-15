@@ -94,9 +94,17 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
     TuiSkeleton,
     TuiTextfield,
   ],
+  styles: `
+    :host {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+    }
+  `,
   template: `
     <div
-      class="flex flex-col w-full h-dvh min-h-0 overflow-hidden bg-(--tui-background-base)"
+      class="flex flex-col w-dvw h-dvh min-h-0 overflow-hidden bg-(--tui-background-base) text-(--tui-text-primary)"
     >
       <!-- Fullscreen header -->
       <div
@@ -611,7 +619,7 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
       </div>
     </div>
   `,
-  host: { class: 'block w-full h-full overflow-hidden' },
+  host: { class: 'block' },
 })
 export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   private readonly ctx =
