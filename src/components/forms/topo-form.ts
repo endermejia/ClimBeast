@@ -1406,8 +1406,8 @@ export class TopoFormComponent {
       imageUrl: imageUrl ?? undefined,
       maintainAspectRatio: false,
       allowFree: true,
-      imageQuality: 100,
-      resizeToWidth: 0,
+      imageQuality: 90,
+      resizeToWidth: 2560,
       maxFileSize: 0,
     };
 
