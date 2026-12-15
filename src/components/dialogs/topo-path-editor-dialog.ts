@@ -27,6 +27,7 @@ import {
   TuiChevron,
   TuiDataListWrapper,
   TuiInputNumber,
+  TuiSegmented,
   TuiSelect,
 } from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
@@ -145,6 +146,7 @@ export interface TopoPathEditorConfig {
     TuiInputNumber,
     TuiLabel,
     TuiLoader,
+    TuiSegmented,
     TuiSelect,
     TuiTextfield,
   ],
@@ -465,32 +467,19 @@ export interface TopoPathEditorConfig {
                   <span>{{ 'topos.editor.traverse' | translate }}</span>
                 </label>
 
-                <div class="flex items-center gap-1">
-                  <button
-                    tuiButton
-                    type="button"
-                    size="xs"
-                    iconStart="@tui.circle"
-                    [appearance]="
-                      aiPathType() === 'circle' ? 'primary' : 'secondary'
-                    "
-                    (click)="aiPathType.set('circle')"
-                  >
+                <tui-segmented
+                  size="s"
+                  [activeItemIndex]="aiPathType() === 'circle' ? 0 : 1"
+                >
+                  <button type="button" (click)="aiPathType.set('circle')">
+                    <tui-icon icon="@tui.circle" class="text-xs mr-1" />
                     {{ 'topos.editor.pathTypeCircle' | translate }}
                   </button>
-                  <button
-                    tuiButton
-                    type="button"
-                    size="xs"
-                    iconStart="@tui.minus"
-                    [appearance]="
-                      aiPathType() === 'line' ? 'primary' : 'secondary'
-                    "
-                    (click)="aiPathType.set('line')"
-                  >
+                  <button type="button" (click)="aiPathType.set('line')">
+                    <tui-icon icon="@tui.minus" class="text-xs mr-1" />
                     {{ 'topos.editor.pathTypeLine' | translate }}
                   </button>
-                </div>
+                </tui-segmented>
               </div>
 
               <button
