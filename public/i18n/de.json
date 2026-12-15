@@ -391,7 +391,7 @@
   "autoRoutes.detectHolds": "Griffe erkennen",
   "autoRoutes.dialogTitle": "Routen automatisch generieren",
   "autoRoutes.holdsCount": "{{count}} Griffe",
-  "autoRoutes.holdsHint": "Griff anklicken für Schwierigkeit (grün=leicht, rot=schwer), Rechtsklick für Tritt, oder Modus wechseln zum Hinzufügen/Löschen.",
+  "autoRoutes.holdsHint": "Klick Wand: Griff hinzufügen · Klick Griff: Schwierigkeit/Tritt · Rechtsklick: löschen · Mausrad/Ziehen: Zoom & Verschieben",
   "autoRoutes.includeTraverses": "Quergänge einschließen",
   "autoRoutes.maxGrade": "Max. Grad",
   "autoRoutes.minGrade": "Min. Grad",

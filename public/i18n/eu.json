@@ -391,7 +391,7 @@
   "autoRoutes.detectHolds": "Presak detektatu",
   "autoRoutes.dialogTitle": "Bideak automatikoki sortu",
   "autoRoutes.holdsCount": "{{count}} presa",
-  "autoRoutes.holdsHint": "Sakatu presa bat zailtasuna aldatzeko (berdea=erraza, gorria=zaila), eskuin-klika oina markatzeko, edo aldatu modua gehitu/ezabatzeko.",
+  "autoRoutes.holdsHint": "Klik horman: presa gehitu · Klik presan: zailtasuna/oina · Eskuin-klika: ezabatu · Gurpila/arrastatu: zoom eta mugitu",
   "autoRoutes.includeTraverses": "Zeharkaldiak sartu",
   "autoRoutes.maxGrade": "Gradu max.",
   "autoRoutes.minGrade": "Gradu min.",

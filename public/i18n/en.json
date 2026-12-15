@@ -391,7 +391,7 @@
   "autoRoutes.detectHolds": "Detect holds",
   "autoRoutes.dialogTitle": "Auto-generate routes",
   "autoRoutes.holdsCount": "{{count}} holds",
-  "autoRoutes.holdsHint": "Click a hold to cycle difficulty (green=easy, red=hard), right-click to mark as foot, or switch mode to add/delete holds.",
+  "autoRoutes.holdsHint": "Click wall: add hold · Click hold: cycle difficulty/foot · Right-click: delete · Wheel/drag: zoom & pan",
   "autoRoutes.includeTraverses": "Include traverses",
   "autoRoutes.maxGrade": "Max grade",
   "autoRoutes.minGrade": "Min grade",

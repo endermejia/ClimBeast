@@ -391,7 +391,7 @@
   "autoRoutes.detectHolds": "Rileva prese",
   "autoRoutes.dialogTitle": "Genera vie automaticamente",
   "autoRoutes.holdsCount": "{{count}} prese",
-  "autoRoutes.holdsHint": "Tocca una presa per regolare la difficoltà (verde=facile, rosso=dura), clic destro per piede, o cambia modalità per aggiungere/eliminare.",
+  "autoRoutes.holdsHint": "Clic parete: aggiungi presa · Clic presa: difficoltà/piede · Clic destro: elimina · Rotella/trascina: zoom e sposta",
   "autoRoutes.includeTraverses": "Includi traversi",
   "autoRoutes.maxGrade": "Grado max",
   "autoRoutes.minGrade": "Grado min",

@@ -391,7 +391,7 @@
   "autoRoutes.detectHolds": "Detectar preses",
   "autoRoutes.dialogTitle": "Generar vies automàticament",
   "autoRoutes.holdsCount": "{{count}} preses",
-  "autoRoutes.holdsHint": "Toca una presa per ajustar dificultat (verd=fàcil, roig=dura), clic dret per marcar com a peu, o canvia de mode per afegir/esborrar.",
+  "autoRoutes.holdsHint": "Clic en paret: afegir presa · Clic en presa: canviar dificultat/peu · Clic dret: esborrar · Roda/arrossegar: zoom i moure",
   "autoRoutes.includeTraverses": "Incloure travesses",
   "autoRoutes.maxGrade": "Grau màx.",
   "autoRoutes.minGrade": "Grau mín.",

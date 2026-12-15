@@ -391,7 +391,7 @@
   "autoRoutes.detectHolds": "Detectar presas",
   "autoRoutes.dialogTitle": "Generar vías automáticamente",
   "autoRoutes.holdsCount": "{{count}} presas",
-  "autoRoutes.holdsHint": "Toca una presa para ajustar dificultad (verde=fácil, rojo=dura), clic derecho para marcar como pie, o cambia de modo para añadir/borrar.",
+  "autoRoutes.holdsHint": "Clic en pared: añadir presa · Clic en presa: cambiar dificultad/pie · Clic derecho: borrar · Rueda/arrastrar: zoom y mover",
   "autoRoutes.includeTraverses": "Incluir travesías",
   "autoRoutes.maxGrade": "Grado máx.",
   "autoRoutes.minGrade": "Grado mín.",

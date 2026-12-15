@@ -1,4 +1,13 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  OnDestroy,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
@@ -11,7 +20,7 @@ import {
   TuiScrollbar,
   TuiTextfield,
 } from '@taiga-ui/core';
-import { TuiBadge, TuiSegmented, TuiSkeleton } from '@taiga-ui/kit';
+import { TuiBadge, TuiSkeleton } from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -40,6 +49,7 @@ import {
   getEffectiveHoldDifficulty,
   handleErrorToast,
 } from '../../utils';
+import { ZoomPanController } from '../../utils/zoom-pan.controller';
 
 export interface AutoGenerateRoutesDialogData {
   centerId: string;
@@ -51,7 +61,6 @@ export interface AutoGenerateRoutesDialogData {
   defaultCount?: number;
 }
 
-type HoldEditTool = 'calibrate' | 'add' | 'delete';
 type WizardStep = 'holds' | 'routes';
 
 const DIFFICULTY_COLORS: Record<number, string> = {
@@ -82,7 +91,6 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
     TuiInput,
     TuiLabel,
     TuiScrollbar,
-    TuiSegmented,
     TuiSkeleton,
     TuiTextfield,
   ],
@@ -119,23 +127,11 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
           @if (step() === 'holds') {
             <!-- Hold editor toolbar -->
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <tui-segmented
-                size="s"
-                [activeItemIndex]="toolIndex()"
-                (activeItemIndexChange)="onToolChange($event)"
-              >
-                <button type="button">
-                  {{ 'autoRoutes.toolCalibrate' | translate }}
-                </button>
-                <button type="button">
-                  {{ 'autoRoutes.toolAdd' | translate }}
-                </button>
-                <button type="button">
-                  {{ 'autoRoutes.toolDelete' | translate }}
-                </button>
-              </tui-segmented>
+              <p class="text-xs opacity-75">
+                {{ 'autoRoutes.holdsHint' | translate }}
+              </p>
 
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 shrink-0">
                 <button
                   tuiButton
                   type="button"
@@ -163,17 +159,22 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
               </div>
             </div>
 
-            <p class="text-xs opacity-75">
-              {{ 'autoRoutes.holdsHint' | translate }}
-            </p>
-
-            <!-- Interactive wall photo with holds overlay -->
+            <!-- Interactive zoomable wall photo with holds overlay -->
             <div
-              class="relative w-full rounded-2xl overflow-hidden bg-(--tui-background-neutral-1) select-none"
+              #holdsViewport
+              class="relative w-full h-[54vh] rounded-2xl overflow-hidden bg-(--tui-background-neutral-1) select-none touch-none"
+              (wheel.zoneless)="zoomPan.onWheel($event)"
+              (mousedown.zoneless)="zoomPan.onMouseDown($event)"
+              (mousemove.zoneless)="zoomPan.onMouseMove($event)"
+              (mouseup.zoneless)="zoomPan.onMouseUp()"
+              (mouseleave.zoneless)="zoomPan.onMouseUp()"
+              (touchstart.zoneless)="zoomPan.onTouchStart($event)"
+              (touchmove.zoneless)="zoomPan.onTouchMove($event)"
+              (touchend.zoneless)="zoomPan.onTouchEnd()"
             >
               @if (isLoadingHolds() || isDetecting()) {
                 <div
-                  class="w-full aspect-4/3 flex flex-col items-center justify-center gap-2 p-6 text-center"
+                  class="w-full h-full flex flex-col items-center justify-center gap-2 p-6 text-center"
                 >
                   <div
                     [tuiSkeleton]="true"
@@ -184,18 +185,26 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
                   </span>
                 </div>
               } @else {
-                <div class="flex justify-center w-full">
-                  <div class="relative inline-block max-w-full">
+                <div class="w-full h-full flex items-center justify-center">
+                  <div
+                    #holdsZoomContainer
+                    class="relative inline-block max-w-full max-h-full origin-top-left transition-transform duration-75 ease-out"
+                    [class.duration-0!]="zoomPan.isInteracting()"
+                    [style.transform]="zoomTransform()"
+                  >
                     <img
+                      #holdsImg
                       [src]="data.imageUrl"
                       [alt]="data.topoName"
-                      class="block max-h-[52vh] max-w-full w-auto h-auto"
+                      draggable="false"
+                      class="block max-h-[54vh] max-w-full w-auto h-auto pointer-events-none"
                       (load)="onImageLoad($event)"
                     />
                     <svg
                       class="absolute inset-0 w-full h-full cursor-crosshair"
                       [attr.viewBox]="svgViewBox()"
                       (click.zoneless)="onOverlayClick($event)"
+                      (contextmenu)="$event.preventDefault()"
                     >
                       @for (h of renderedHolds(); track h.id) {
                         <g
@@ -222,6 +231,48 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
                       }
                     </svg>
                   </div>
+                </div>
+
+                <!-- Zoom controls -->
+                <div
+                  class="absolute right-3 top-3 z-10 flex items-center gap-1"
+                  (mousedown.zoneless)="$event.stopPropagation()"
+                  (click.zoneless)="$event.stopPropagation()"
+                >
+                  <button
+                    tuiIconButton
+                    type="button"
+                    size="xs"
+                    appearance="primary-grayscale"
+                    iconStart="@tui.zoom-out"
+                    [disabled]="zoomScale() <= 1"
+                    (click.zoneless)="zoomStep(-0.5)"
+                  >
+                    -
+                  </button>
+                  <button
+                    tuiIconButton
+                    type="button"
+                    size="xs"
+                    appearance="primary-grayscale"
+                    iconStart="@tui.zoom-in"
+                    [disabled]="zoomScale() >= 6"
+                    (click.zoneless)="zoomStep(0.5)"
+                  >
+                    +
+                  </button>
+                  @if (zoomScale() > 1) {
+                    <button
+                      tuiIconButton
+                      type="button"
+                      size="xs"
+                      appearance="primary-grayscale"
+                      iconStart="@tui.rotate-ccw"
+                      (click.zoneless)="zoomPan.resetZoom()"
+                    >
+                      1x
+                    </button>
+                  }
                 </div>
               }
             </div>
@@ -487,22 +538,42 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
   `,
   host: { class: 'flex grow min-h-0' },
 })
-export class AutoGenerateRoutesDialogComponent implements OnInit {
+export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   private readonly ctx =
     injectContext<TuiDialogContext<number, AutoGenerateRoutesDialogData>>();
   private readonly holdDetector = inject(HoldDetectorService);
   private readonly indoor = inject(IndoorService);
   private readonly toast = inject(ToastService);
 
+  private readonly holdsViewport =
+    viewChild<ElementRef<HTMLDivElement>>('holdsViewport');
+  private readonly holdsZoomContainer =
+    viewChild<ElementRef<HTMLDivElement>>('holdsZoomContainer');
+  private readonly holdsImg =
+    viewChild<ElementRef<HTMLImageElement>>('holdsImg');
+
   protected readonly data = this.ctx.data;
   protected readonly gradeOptions = GRADE_OPTIONS;
   protected readonly boulderKind = ClimbingKinds.BOULDER;
 
   protected readonly step = signal<WizardStep>('holds');
-  protected readonly tool = signal<HoldEditTool>('calibrate');
   protected readonly holds = signal<DetectedHold[]>([]);
   protected readonly proposals = signal<GeneratedRouteProposal[]>([]);
   protected readonly activeProposalId = signal<string | null>(null);
+
+  protected readonly zoomScale = signal(1);
+  protected readonly zoomPosition = signal({ x: 0, y: 0 });
+  protected readonly zoomTransform = computed(
+    () =>
+      `translate(${this.zoomPosition().x}px, ${this.zoomPosition().y}px) scale(${this.zoomScale()})`,
+  );
+  protected readonly zoomPan = new ZoomPanController(
+    this.zoomScale,
+    this.zoomPosition,
+    () => this.getViewerElements(),
+    () => 1,
+    () => 6,
+  );
 
   protected readonly isLoadingHolds = signal(true);
   protected readonly isDetecting = signal(false);
@@ -538,11 +609,6 @@ export class AutoGenerateRoutesDialogComponent implements OnInit {
   protected readonly hasExistingRoutes = computed(
     () => (this.data.existingPaths?.length ?? 0) > 0,
   );
-
-  protected readonly toolIndex = computed(() => {
-    const t = this.tool();
-    return t === 'calibrate' ? 0 : t === 'add' ? 1 : 2;
-  });
 
   protected readonly detectionStatusKey = computed(() => {
     const stage = this.detectionStage();
@@ -627,15 +693,35 @@ export class AutoGenerateRoutesDialogComponent implements OnInit {
     await this.runDetection();
   }
 
+  ngOnDestroy(): void {
+    this.zoomPan.destroy();
+  }
+
+  private getViewerElements() {
+    const container = this.holdsViewport()?.nativeElement;
+    const zoomContainer = this.holdsZoomContainer()?.nativeElement;
+    const img = this.holdsImg()?.nativeElement;
+    if (!container || !zoomContainer || !img) return null;
+    return { container, zoomContainer, img };
+  }
+
+  zoomStep(delta: number): void {
+    const next = Math.min(
+      6,
+      Math.max(1, Number((this.zoomScale() + delta).toFixed(2))),
+    );
+    if (next <= 1) {
+      this.zoomPan.resetZoom();
+    } else {
+      this.zoomScale.set(next);
+    }
+  }
+
   onImageLoad(event: Event): void {
     const img = event.target as HTMLImageElement | null;
     if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
       this.imageAspectRatio.set(img.naturalWidth / img.naturalHeight);
     }
-  }
-
-  onToolChange(index: number): void {
-    this.tool.set(index === 0 ? 'calibrate' : index === 1 ? 'add' : 'delete');
   }
 
   onTotalCountChange(val: number): void {
@@ -691,7 +777,9 @@ export class AutoGenerateRoutesDialogComponent implements OnInit {
   }
 
   onOverlayClick(event: Event): void {
-    if (this.tool() !== 'add' || !(event instanceof MouseEvent)) return;
+    if (this.zoomPan.wasRecentlyDragging() || !(event instanceof MouseEvent)) {
+      return;
+    }
     const target = event.currentTarget as SVGSVGElement;
     const rect = target.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -725,32 +813,41 @@ export class AutoGenerateRoutesDialogComponent implements OnInit {
 
   onHoldClick(hold: DetectedHold, event: Event): void {
     event.stopPropagation();
-    const currentTool = this.tool();
-    if (currentTool === 'delete') {
-      this.holds.update((list) => list.filter((h) => h.id !== hold.id));
-      this.holdsDirty = true;
-      return;
-    }
-    if (currentTool === 'calibrate') {
-      const nextDiff = hold.difficulty >= 5 ? 1 : hold.difficulty + 1;
-      this.holds.update((list) =>
-        list.map((h) =>
-          h.id === hold.id
-            ? { ...h, difficulty: nextDiff, calibrated_difficulty: null }
-            : h,
-        ),
-      );
-      this.holdsDirty = true;
-    }
+    if (this.zoomPan.wasRecentlyDragging()) return;
+
+    this.holds.update((list) =>
+      list.map((h) => {
+        if (h.id !== hold.id) return h;
+        if (h.role === 'foot') {
+          return {
+            ...h,
+            role: 'both',
+            difficulty: 1,
+            calibrated_difficulty: null,
+          };
+        }
+        if (h.difficulty >= 5) {
+          return {
+            ...h,
+            role: 'foot',
+            difficulty: 4,
+            calibrated_difficulty: null,
+          };
+        }
+        return {
+          ...h,
+          difficulty: h.difficulty + 1,
+          calibrated_difficulty: null,
+        };
+      }),
+    );
+    this.holdsDirty = true;
   }
 
   onHoldContextMenu(hold: DetectedHold, event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
-    const nextRole = hold.role === 'foot' ? 'both' : 'foot';
-    this.holds.update((list) =>
-      list.map((h) => (h.id === hold.id ? { ...h, role: nextRole } : h)),
-    );
+    this.holds.update((list) => list.filter((h) => h.id !== hold.id));
     this.holdsDirty = true;
   }
 

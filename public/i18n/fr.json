@@ -391,7 +391,7 @@
   "autoRoutes.detectHolds": "Détecter les prises",
   "autoRoutes.dialogTitle": "Générer des voies automatiquement",
   "autoRoutes.holdsCount": "{{count}} prises",
-  "autoRoutes.holdsHint": "Cliquez sur une prise pour ajuster sa difficulté (vert=facile, rouge=dure), clic droit pour pied, ou changez de mode pour ajouter/supprimer.",
+  "autoRoutes.holdsHint": "Clic mur : ajouter prise · Clic prise : difficulté/pied · Clic droit : supprimer · Molette/glisser : zoom et déplacer",
   "autoRoutes.includeTraverses": "Inclure des traversées",
   "autoRoutes.maxGrade": "Cotation max.",
   "autoRoutes.minGrade": "Cotation min.",
