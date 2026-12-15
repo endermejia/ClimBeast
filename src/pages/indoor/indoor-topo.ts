@@ -72,6 +72,20 @@ import { TopoPageBase } from '../area/topo-page-base';
               [itemCount]="sortedAreaTopos().length"
               [actions]="headerActions()"
             >
+              @if (canAddRoute()) {
+                <button
+                  actionButtons
+                  tuiButton
+                  type="button"
+                  size="s"
+                  appearance="textfield"
+                  iconStart="@tui.plus"
+                  (click.zoneless)="openDrawNewRoute(t)"
+                >
+                  {{ 'topos.addRoute' | translate }}
+                </button>
+              }
+
               <ng-container titleInfo>
                 @if (t.legacy) {
                   <span
@@ -262,6 +276,12 @@ export class IndoorTopoComponent extends TopoPageBase {
     const t = this.topo();
     if (!t) return false;
     return this.authState.canCreateIndoorLine(t.indoor_center);
+  });
+
+  protected readonly canAddRoute = computed(() => {
+    const t = this.topo();
+    if (!t?.photo) return false;
+    return this.authState.canCreateIndoorRoute(t.indoor_center);
   });
 
   protected readonly headerActions = computed<SectionHeaderAction[]>(() => {
@@ -481,6 +501,42 @@ export class IndoorTopoComponent extends TopoPageBase {
     }
     this.indoorData.topoDetailResource.reload();
     this.indoorService.reloadCenterRoutes();
+  }
+
+  protected async openDrawNewRoute(topo: TopoDetail): Promise<void> {
+    if (!this.isBrowser) return;
+    const photoPath = topo.photo;
+    if (!photoPath) return;
+    const imageUrl =
+      this.topoImageResource.value() ||
+      this.supabase.getPublicUrl('indoor-assets', photoPath);
+    if (!imageUrl) return;
+
+    const result = await this.toposService.openTopoPathEditor({
+      imageUrl,
+      topoRoutes: [],
+      topoName: topo.name,
+      topoId: topo.id,
+      standalone: true,
+      isIndoor: true,
+      singleRouteMode: true,
+      nextRouteNumber: topo.topo_routes?.length ?? 0,
+      centerId: topo.center_id ? String(topo.center_id) : undefined,
+      center: topo.indoor_center ?? undefined,
+    });
+
+    if (result) {
+      if (topo.id) {
+        this.indoorService.invalidateTopoCache(topo.id);
+      }
+      this.indoorData.topoDetailResource.reload();
+      this.indoorService.reloadCenterRoutes();
+      const createdRoute =
+        typeof result === 'object' ? result.newIndoorRoutes?.[0] : undefined;
+      if (createdRoute?.id) {
+        this.selectedRouteId.set(createdRoute.id);
+      }
+    }
   }
 
   protected openEditTopo(topo: TopoDetail): void {

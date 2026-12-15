@@ -81,38 +81,40 @@ import { RoutePathMeta } from './topo-path-editor.utils';
       <div class="flex items-center justify-between px-5 pt-4 pb-2 shrink-0">
         <div class="flex items-center gap-2">
           <p class="sidebar-label m-0! p-0!">
-            {{ 'routes' | translate }}
+            {{ (singleRouteMode() ? 'topos.addRoute' : 'routes') | translate }}
           </p>
         </div>
-        <div class="flex items-center gap-1">
-          <button
-            tuiButton
-            [appearance]="showRouteSelector() ? 'secondary' : 'flat'"
-            size="s"
-            iconStart="@tui.link"
-            class="rounded-full!"
-            [title]="'topos.manageRoutes' | translate"
-            (click)="toggleRouteSelector.emit()"
-          >
-            {{ 'link' | translate }}
-          </button>
-          @if (canCreateRoute()) {
+        @if (!singleRouteMode()) {
+          <div class="flex items-center gap-1">
             <button
               tuiButton
-              appearance="flat"
+              [appearance]="showRouteSelector() ? 'secondary' : 'flat'"
               size="s"
-              iconStart="@tui.plus"
+              iconStart="@tui.link"
               class="rounded-full!"
-              (click)="createNewRoute.emit()"
+              [title]="'topos.manageRoutes' | translate"
+              (click)="toggleRouteSelector.emit()"
             >
-              {{ 'new' | translate }}
+              {{ 'link' | translate }}
             </button>
-          }
-        </div>
+            @if (canCreateRoute()) {
+              <button
+                tuiButton
+                appearance="flat"
+                size="s"
+                iconStart="@tui.plus"
+                class="rounded-full!"
+                (click)="createNewRoute.emit()"
+              >
+                {{ 'new' | translate }}
+              </button>
+            }
+          </div>
+        }
       </div>
 
       <!-- Multiselect to select routes of the crag and link new routes -->
-      @if (showRouteSelector()) {
+      @if (!singleRouteMode() && showRouteSelector()) {
         <div class="px-3 pb-2 shrink-0">
           <tui-textfield
             multi
@@ -181,113 +183,115 @@ import { RoutePathMeta } from './topo-path-editor.utils';
           }}</span>
         </div>
 
-        <div
-          #routeList
-          class="route-list"
-          cdkDropList
-          [cdkDropListDisabled]="!canReorderRoutes()"
-          (cdkDropListDropped)="routeDrop.emit($event)"
-        >
-          @for (item of routeItems(); track item.tr.route_id) {
-            <div
-              cdkDrag
-              class="route-item tui-interactive"
-              role="button"
-              tabindex="0"
-              [attr.data-route-id]="item.tr.route_id"
-              [class.route-item--active]="item.isSelected"
-              [tuiAppearance]="item.isSelected ? 'accent' : 'none'"
-              (click.zoneless)="routeSelect.emit(item.tr)"
-              (keydown.enter.zoneless)="routeSelect.emit(item.tr)"
-            >
-              @if (canReorderRoutes()) {
-                <tui-icon
-                  icon="@tui.grip-vertical"
-                  class="drag-handle opacity-30 shrink-0 cursor-grab active:cursor-grabbing"
-                  cdkDragHandle
-                  (click)="$event.stopPropagation()"
-                />
-              }
-              @if (!isIndoor()) {
-                <div class="route-num">{{ item.index + 1 }}</div>
-              }
-              <div class="route-info">
-                <div class="route-name">{{ item.tr.route.name }}</div>
-                @if (item.isTraverse) {
-                  <span
-                    class="text-[10px] text-(--tui-text-tertiary) flex items-center gap-0.5"
-                  >
-                    <tui-icon
-                      icon="@tui.arrow-right-left"
-                      class="text-[10px] scale-75"
-                    />
-                    {{ 'topos.editor.traverse' | translate }}
-                  </span>
+        @if (!singleRouteMode()) {
+          <div
+            #routeList
+            class="route-list"
+            cdkDropList
+            [cdkDropListDisabled]="!canReorderRoutes()"
+            (cdkDropListDropped)="routeDrop.emit($event)"
+          >
+            @for (item of routeItems(); track item.tr.route_id) {
+              <div
+                cdkDrag
+                class="route-item tui-interactive"
+                role="button"
+                tabindex="0"
+                [attr.data-route-id]="item.tr.route_id"
+                [class.route-item--active]="item.isSelected"
+                [tuiAppearance]="item.isSelected ? 'accent' : 'none'"
+                (click.zoneless)="routeSelect.emit(item.tr)"
+                (keydown.enter.zoneless)="routeSelect.emit(item.tr)"
+              >
+                @if (canReorderRoutes()) {
+                  <tui-icon
+                    icon="@tui.grip-vertical"
+                    class="drag-handle opacity-30 shrink-0 cursor-grab active:cursor-grabbing"
+                    cdkDragHandle
+                    (click)="$event.stopPropagation()"
+                  />
                 }
-              </div>
-              @if (item.isSelected && canEditSelectedRoute()) {
-                <button
-                  tuiIconButton
-                  appearance="flat"
-                  size="s"
-                  iconStart="@tui.pencil"
-                  class="rounded-full! opacity-60 hover:opacity-100"
-                  [title]="'edit' | translate"
-                  (click)="routeEdit.emit({ route: item.tr, event: $event })"
-                >
-                  {{ 'edit' | translate }}
-                </button>
-              }
-              <app-grade
-                [grade]="item.tr.route.grade"
-                [kind]="item.tr.route.climbing_kind"
-                size="s"
-              />
-
-              <div class="flex items-center gap-1">
-                @if (item.hasPath) {
-                  @if (item.isSelected && canEditSelectedLine()) {
-                    <button
-                      tuiIconButton
-                      appearance="flat"
-                      size="s"
-                      iconStart="@tui.trash"
-                      class="rounded-full!"
-                      [class.text-white!]="true"
-                      [title]="'delete' | translate"
-                      (click)="
-                        pathRemove.emit(item.tr); $event.stopPropagation()
-                      "
+                @if (!isIndoor()) {
+                  <div class="route-num">{{ item.index + 1 }}</div>
+                }
+                <div class="route-info">
+                  <div class="route-name">{{ item.tr.route.name }}</div>
+                  @if (item.isTraverse) {
+                    <span
+                      class="text-[10px] text-(--tui-text-tertiary) flex items-center gap-0.5"
                     >
-                      {{ 'delete' | translate }}
-                    </button>
-                  } @else {
-                    <tui-icon icon="@tui.check" class="path-check" />
+                      <tui-icon
+                        icon="@tui.arrow-right-left"
+                        class="text-[10px] scale-75"
+                      />
+                      {{ 'topos.editor.traverse' | translate }}
+                    </span>
                   }
-                }
-                @if (!item.hasPath || item.isSelected) {
+                </div>
+                @if (item.isSelected && canEditSelectedRoute()) {
                   <button
                     tuiIconButton
                     appearance="flat"
                     size="s"
-                    iconStart="@tui.unlink"
+                    iconStart="@tui.pencil"
                     class="rounded-full! opacity-60 hover:opacity-100"
-                    [title]="'unlink' | translate"
-                    (click)="
-                      routeUnlink.emit({ route: item.tr, event: $event })
-                    "
+                    [title]="'edit' | translate"
+                    (click)="routeEdit.emit({ route: item.tr, event: $event })"
                   >
-                    {{ 'unlink' | translate }}
+                    {{ 'edit' | translate }}
                   </button>
                 }
+                <app-grade
+                  [grade]="item.tr.route.grade"
+                  [kind]="item.tr.route.climbing_kind"
+                  size="s"
+                />
+
+                <div class="flex items-center gap-1">
+                  @if (item.hasPath) {
+                    @if (item.isSelected && canEditSelectedLine()) {
+                      <button
+                        tuiIconButton
+                        appearance="flat"
+                        size="s"
+                        iconStart="@tui.trash"
+                        class="rounded-full!"
+                        [class.text-white!]="true"
+                        [title]="'delete' | translate"
+                        (click)="
+                          pathRemove.emit(item.tr); $event.stopPropagation()
+                        "
+                      >
+                        {{ 'delete' | translate }}
+                      </button>
+                    } @else {
+                      <tui-icon icon="@tui.check" class="path-check" />
+                    }
+                  }
+                  @if (!item.hasPath || item.isSelected) {
+                    <button
+                      tuiIconButton
+                      appearance="flat"
+                      size="s"
+                      iconStart="@tui.unlink"
+                      class="rounded-full! opacity-60 hover:opacity-100"
+                      [title]="'unlink' | translate"
+                      (click)="
+                        routeUnlink.emit({ route: item.tr, event: $event })
+                      "
+                    >
+                      {{ 'unlink' | translate }}
+                    </button>
+                  }
+                </div>
+                <div
+                  *cdkDragPlaceholder
+                  class="route-item route-item--placeholder"
+                ></div>
               </div>
-              <div
-                *cdkDragPlaceholder
-                class="route-item route-item--placeholder"
-              ></div>
-            </div>
-          }
-        </div>
+            }
+          </div>
+        }
 
         <!-- Tips inside scrollbar (only once a route is selected) -->
         @if (selectedRoute()) {
@@ -441,7 +445,12 @@ import { RoutePathMeta } from './topo-path-editor.utils';
             data-clear-all-paths
             (click)="clearAllPaths.emit()"
           >
-            {{ 'topos.editor.clearAllPaths' | translate }}
+            {{
+              (singleRouteMode()
+                ? 'topos.editor.clearPath'
+                : 'topos.editor.clearAllPaths'
+              ) | translate
+            }}
           </button>
         }
       </div>
@@ -721,10 +730,11 @@ import { RoutePathMeta } from './topo-path-editor.utils';
 export class TopoPathEditorSidebarComponent {
   private readonly injector = inject(Injector);
   private readonly routeListElement =
-    viewChild.required<ElementRef<HTMLDivElement>>('routeList');
+    viewChild<ElementRef<HTMLDivElement>>('routeList');
 
   readonly isOpen = input.required<boolean>();
   readonly isIndoor = input<boolean>(false);
+  readonly singleRouteMode = input<boolean>(false);
   readonly topoRoutes = input.required<readonly TopoRouteWithRoute[]>();
   readonly selectedRoute = input<TopoRouteWithRoute | null>(null);
   readonly routePathsMeta =
@@ -767,6 +777,7 @@ export class TopoPathEditorSidebarComponent {
 
   constructor() {
     effect(() => {
+      if (this.singleRouteMode()) return;
       const selectedId = this.selectedRoute()?.route_id;
       if (selectedId !== undefined && selectedId !== null) {
         this.scrollRouteIntoView(selectedId);
@@ -812,7 +823,8 @@ export class TopoPathEditorSidebarComponent {
     afterNextRender(
       {
         write: () => {
-          const list = this.routeListElement().nativeElement;
+          const list = this.routeListElement()?.nativeElement;
+          if (!list) return;
           const target = Array.from(
             list.querySelectorAll<HTMLElement>('[data-route-id]'),
           ).find((el) => el.getAttribute('data-route-id') === String(routeId));

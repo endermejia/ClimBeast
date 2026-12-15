@@ -134,6 +134,9 @@ export interface SectionHeaderAction {
             </button>
           }
 
+          <!-- Custom action buttons slot -->
+          <ng-content select="[actionButtons]" />
+
           <!-- Ellipsis action menu -->
           @if (actions().length > 0) {
             <button
@@ -167,8 +170,6 @@ export interface SectionHeaderAction {
               </tui-data-list>
             </ng-template>
           }
-          <!-- Custom action buttons slot -->
-          <ng-content select="[actionButtons]" />
         </div>
       </div>
       <!-- Title / Dropdown -->

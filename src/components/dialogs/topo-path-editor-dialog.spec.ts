@@ -66,7 +66,23 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     };
   }
 
-  async function setup(config: TopoPathEditorConfig) {
+  let mockIndoorService: {
+    getCenterById: ReturnType<typeof vi.fn>;
+    invalidateTopoCache: ReturnType<typeof vi.fn>;
+    reloadCenterRoutes: ReturnType<typeof vi.fn>;
+    openIndoorRouteForm: ReturnType<typeof vi.fn>;
+  };
+  let mockDeleteEq: ReturnType<typeof vi.fn>;
+  let mockToast: {
+    success: ReturnType<typeof vi.fn>;
+    error: ReturnType<typeof vi.fn>;
+    logError: ReturnType<typeof vi.fn>;
+  };
+
+  async function setup(
+    config: TopoPathEditorConfig,
+    options?: { isNotDesktop?: boolean },
+  ) {
     mockToposService = {
       removeRoute: vi.fn().mockResolvedValue(undefined),
       addRoute: vi.fn().mockResolvedValue(undefined),
@@ -75,6 +91,14 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     };
     mockDialogs = { open: vi.fn().mockReturnValue(of(true)) };
     mockUpsert = vi.fn().mockResolvedValue({ data: null, error: null });
+    mockDeleteEq = vi.fn().mockResolvedValue({ data: null, error: null });
+    mockIndoorService = {
+      getCenterById: vi.fn().mockResolvedValue(null),
+      invalidateTopoCache: vi.fn(),
+      reloadCenterRoutes: vi.fn(),
+      openIndoorRouteForm: vi.fn().mockResolvedValue(false),
+    };
+    mockToast = { success: vi.fn(), error: vi.fn(), logError: vi.fn() };
     completeWith = vi.fn();
 
     await TestBed.configureTestingModule({
@@ -103,11 +127,7 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
         },
         {
           provide: IndoorService,
-          useValue: {
-            getCenterById: vi.fn().mockResolvedValue(null),
-            invalidateTopoCache: vi.fn(),
-            reloadCenterRoutes: vi.fn(),
-          },
+          useValue: mockIndoorService,
         },
         {
           provide: IndoorDataService,
@@ -116,8 +136,8 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
         {
           provide: LayoutService,
           useValue: {
-            isMobile: signal(false),
-            isNotDesktop: signal(false),
+            isMobile: signal(options?.isNotDesktop ?? false),
+            isNotDesktop: signal(options?.isNotDesktop ?? false),
           },
         },
         {
@@ -145,13 +165,14 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
                   }),
                 }),
                 upsert: mockUpsert,
+                delete: vi.fn().mockReturnValue({ eq: mockDeleteEq }),
               }),
             },
           },
         },
         {
           provide: ToastService,
-          useValue: { success: vi.fn(), error: vi.fn() },
+          useValue: mockToast,
         },
       ],
     }).compileComponents();
@@ -310,5 +331,197 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
       }),
     );
     expect(completeWith).toHaveBeenCalledWith(true);
+  });
+
+  it('in singleRouteMode starts with only a pre-selected draft route and closes sidebar on mobile', async () => {
+    const existing = createRoute(99, true);
+    const component = await setup(
+      {
+        imageUrl: 'https://example.com/topo.jpg',
+        topoRoutes: [existing],
+        topoId: 'topo-10',
+        standalone: true,
+        isIndoor: true,
+        singleRouteMode: true,
+        nextRouteNumber: 3,
+        centerId: 'center-1',
+      },
+      { isNotDesktop: true },
+    );
+
+    expect(component.topoRoutes).toHaveLength(1);
+    expect(component.topoRoutes[0].route_id).not.toBe(99);
+    expect(component.selectedRoute()).toBe(component.topoRoutes[0]);
+    expect(component.sidebarOpen()).toBe(false);
+    expect(component.pathsMap.size).toBe(1);
+    expect(
+      component.pathsMap.get(component.topoRoutes[0].route_id)?.points,
+    ).toEqual([]);
+  });
+
+  it('in singleRouteMode opens the route form after drawing and saves the path with the created route color', async () => {
+    const createdRoute = {
+      id: 'route-new-1',
+      name: 'New Boulder',
+      slug: 'new-boulder',
+      grade: 18,
+      climbing_kind: 'boulder',
+      color: '#3B82F6',
+      center_id: 'center-1',
+      topo_id: 'topo-10',
+      legacy: false,
+      user_creator_id: 'user-1',
+      created_at: '2026-01-01T00:00:00Z',
+    };
+    const component = await setup({
+      imageUrl: 'https://example.com/topo.jpg',
+      topoRoutes: [],
+      topoId: 'topo-10',
+      standalone: true,
+      isIndoor: true,
+      singleRouteMode: true,
+      nextRouteNumber: 4,
+      centerId: 'center-1',
+    });
+
+    const draft = component.selectedRoute()!;
+    component.pathsMap.set(draft.route_id, {
+      points: [
+        { x: 0.25, y: 0.8, state: 'start' },
+        { x: 0.5, y: 0.2, state: 'top' },
+      ],
+      type: 'circle',
+      isTraverse: false,
+      _ref: draft,
+    });
+    mockIndoorService.openIndoorRouteForm.mockResolvedValueOnce(createdRoute);
+
+    await component.saveAll();
+
+    expect(mockIndoorService.openIndoorRouteForm).toHaveBeenCalledWith(
+      'center-1',
+      undefined,
+      {
+        hideTopo: true,
+        defaultTopoId: 'topo-10',
+      },
+    );
+    expect(mockUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        topo_id: 'topo-10',
+        route_id: 'route-new-1',
+        number: 4,
+        user_creator_id: 'user-1',
+        path: expect.objectContaining({
+          color: '#3B82F6',
+          type: 'circle',
+          isTraverse: false,
+          points: [
+            { x: 0.25, y: 0.8, state: 'start' },
+            { x: 0.5, y: 0.2, state: 'top' },
+          ],
+        }),
+      }),
+    );
+    expect(mockIndoorService.invalidateTopoCache).toHaveBeenCalledWith(
+      'topo-10',
+    );
+    expect(mockIndoorService.reloadCenterRoutes).toHaveBeenCalled();
+    expect(completeWith).toHaveBeenCalledWith({
+      saved: true,
+      newIndoorRoutes: [createdRoute],
+    });
+  });
+
+  it('in singleRouteMode keeps drawn points and stays open when the route form is cancelled', async () => {
+    const component = await setup({
+      imageUrl: 'https://example.com/topo.jpg',
+      topoRoutes: [],
+      topoId: 'topo-10',
+      standalone: true,
+      isIndoor: true,
+      singleRouteMode: true,
+      centerId: 'center-1',
+    });
+
+    const draft = component.selectedRoute()!;
+    component.pathsMap.set(draft.route_id, {
+      points: [{ x: 0.4, y: 0.6, state: 'neutral' }],
+      type: 'circle',
+      _ref: draft,
+    });
+    mockIndoorService.openIndoorRouteForm.mockResolvedValueOnce(false);
+
+    await component.saveAll();
+
+    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(completeWith).not.toHaveBeenCalled();
+    expect(component.pathsMap.get(draft.route_id)?.points).toHaveLength(1);
+  });
+
+  it('in singleRouteMode rolls back the created route if persisting indoor_topo_routes fails', async () => {
+    const createdRoute = {
+      id: 'route-fail-1',
+      name: 'Fail Boulder',
+      color: '#EF4444',
+    };
+    const component = await setup({
+      imageUrl: 'https://example.com/topo.jpg',
+      topoRoutes: [],
+      topoId: 'topo-10',
+      standalone: true,
+      isIndoor: true,
+      singleRouteMode: true,
+      centerId: 'center-1',
+    });
+
+    const draft = component.selectedRoute()!;
+    component.pathsMap.set(draft.route_id, {
+      points: [{ x: 0.3, y: 0.7 }],
+      type: 'circle',
+      _ref: draft,
+    });
+    mockIndoorService.openIndoorRouteForm.mockResolvedValueOnce(createdRoute);
+    mockUpsert.mockResolvedValueOnce({
+      data: null,
+      error: { message: 'RLS error' },
+    });
+
+    await component.saveAll();
+
+    expect(mockDeleteEq).toHaveBeenCalledWith('id', 'route-fail-1');
+    expect(mockToast.error).toHaveBeenCalled();
+    expect(completeWith).not.toHaveBeenCalled();
+  });
+
+  it('in singleRouteMode clears only draft points and keeps the draft route selected', async () => {
+    const component = await setup({
+      imageUrl: 'https://example.com/topo.jpg',
+      topoRoutes: [],
+      topoId: 'topo-10',
+      standalone: true,
+      isIndoor: true,
+      singleRouteMode: true,
+      centerId: 'center-1',
+    });
+
+    const draft = component.selectedRoute()!;
+    component.pathsMap.set(draft.route_id, {
+      points: [{ x: 0.2, y: 0.5 }],
+      type: 'line',
+      isTraverse: true,
+      _ref: draft,
+    });
+
+    await component.clearAllPaths();
+
+    expect(component.selectedRoute()).toBe(draft);
+    expect(component.pathsMap.get(draft.route_id)).toEqual(
+      expect.objectContaining({
+        points: [],
+        type: 'line',
+        isTraverse: true,
+      }),
+    );
   });
 });

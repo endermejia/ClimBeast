@@ -12,7 +12,12 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { TuiButton, TuiDialogContext, TuiLoader } from '@taiga-ui/core';
+import {
+  TuiButton,
+  TuiDialogContext,
+  TuiIcon,
+  TuiLoader,
+} from '@taiga-ui/core';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
 import { TranslateModule } from '@ngx-translate/core';
@@ -31,13 +36,16 @@ import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import {
   ClimbingKind,
+  ClimbingKinds,
   IndoorCenterDto,
   IndoorRouteDto,
   RouteBasicWithOwnData,
   SelectedRoute,
+  TopoPath,
   TopoPathEditorResult,
   topoPathToJson,
   TopoRouteWithRoute,
+  VERTICAL_LIFE_GRADES,
 } from '../../models';
 
 import {
@@ -96,6 +104,16 @@ export interface TopoPathEditorConfig {
   centerId?: string;
   center?: IndoorCenterDto;
   cragId?: number | string;
+  /**
+   * Indoor single-route creation mode: draws only one blank draft route
+   * without showing existing routes, then prompts for route details on Next.
+   */
+  singleRouteMode?: boolean;
+  /**
+   * Order index assigned to the new route in `indoor_topo_routes` when
+   * `singleRouteMode` is active.
+   */
+  nextRouteNumber?: number;
 }
 
 @Component({
@@ -105,6 +123,7 @@ export interface TopoPathEditorConfig {
     TopoPathEditorSvgComponent,
     TranslateModule,
     TuiButton,
+    TuiIcon,
     TuiLoader,
   ],
   template: `
@@ -116,6 +135,7 @@ export interface TopoPathEditorConfig {
           #sidebar
           [isOpen]="sidebarOpen()"
           [isIndoor]="!!context.data.isIndoor"
+          [singleRouteMode]="isSingleRouteMode()"
           [topoRoutes]="topoRoutesList()"
           [selectedRoute]="selectedRoute()"
           [routePathsMeta]="routePathsMeta()"
@@ -217,6 +237,19 @@ export interface TopoPathEditorConfig {
             </button>
           }
 
+          <!-- Non-blocking prompt in single-route mode until the first point is drawn -->
+          @if (isSingleRouteMode() && !hasDraftPoints() && !loading()) {
+            <div
+              class="pointer-events-none absolute top-4 left-1/2 z-40 flex max-w-[calc(100%_-_2rem)] -translate-x-1/2 items-center gap-2 rounded-full bg-(--tui-background-accent-1) px-4 py-2 text-sm font-semibold text-(--tui-text-primary-on-accent-1) shadow-lg"
+              data-single-route-hint
+            >
+              <tui-icon icon="@tui.pen-tool" class="shrink-0 text-base" />
+              <span class="truncate">{{
+                'topos.editor.hintDrawReady' | translate
+              }}</span>
+            </div>
+          }
+
           <!-- Loading overlay -->
           @if (loading()) {
             <div class="loading-overlay">
@@ -235,11 +268,31 @@ export interface TopoPathEditorConfig {
             size="m"
             class="xl:hidden!"
             type="button"
-            [iconStart]="sidebarOpen() ? '@tui.x' : '@tui.list'"
-            [attr.aria-label]="(sidebarOpen() ? 'close' : 'routes') | translate"
+            [iconStart]="
+              sidebarOpen()
+                ? '@tui.x'
+                : isSingleRouteMode()
+                  ? '@tui.sliders-horizontal'
+                  : '@tui.list'
+            "
+            [attr.aria-label]="
+              (sidebarOpen()
+                ? 'close'
+                : isSingleRouteMode()
+                  ? 'options'
+                  : 'routes'
+              ) | translate
+            "
             (click)="toggleSidebar()"
           >
-            {{ (sidebarOpen() ? 'close' : 'routes') | translate }}
+            {{
+              (sidebarOpen()
+                ? 'close'
+                : isSingleRouteMode()
+                  ? 'options'
+                  : 'routes'
+              ) | translate
+            }}
           </button>
         </div>
 
@@ -258,10 +311,11 @@ export interface TopoPathEditorConfig {
             type="button"
             appearance="primary"
             size="m"
-            [disabled]="loading()"
+            [iconEnd]="isSingleRouteMode() ? '@tui.arrow-right' : ''"
+            [disabled]="loading() || (isSingleRouteMode() && !hasDraftPoints())"
             (click)="saveAll()"
           >
-            {{ 'save' | translate }}
+            {{ (isSingleRouteMode() ? 'next' : 'save') | translate }}
           </button>
         </div>
       </footer>
@@ -399,10 +453,15 @@ export interface TopoPathEditorConfig {
   },
 })
 export class TopoPathEditorDialogComponent implements AfterViewInit {
+  private static readonly DRAFT_NEW_ROUTE_ID = '__draft_new_route__';
+
   protected readonly context =
     injectContext<
       TuiDialogContext<TopoPathEditorResult | boolean, TopoPathEditorConfig>
     >();
+  protected readonly isSingleRouteMode = computed(
+    () => !!this.context.data.singleRouteMode,
+  );
   private readonly authState = inject(AuthStateService);
   private readonly topos = inject(ToposService);
   private readonly indoor = inject(IndoorService);
@@ -558,13 +617,24 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     return this.outdoorData.cragDetail()?.id;
   });
 
+  protected readonly hasDraftPoints = computed<boolean>(() => {
+    this.pathsVersion();
+    if (!this.isSingleRouteMode()) return false;
+    const selected = this.selectedRoute();
+    if (!selected) return false;
+    const entry = this.pathsMap.get(selected.route_id);
+    return (entry?.points?.length ?? 0) > 0;
+  });
+
   protected readonly cragRoutesResource = resource({
     params: () => ({
       cragId: this.effectiveCragId(),
       isIndoor: this.context.data.isIndoor,
       centerId: this.context.data.centerId,
+      singleRouteMode: this.isSingleRouteMode(),
     }),
     loader: async ({ params }) => {
+      if (params.singleRouteMode) return [];
       if (params.isIndoor) {
         if (!params.centerId) return [];
         await this.supabase.whenReady();
@@ -687,6 +757,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   });
 
   protected readonly canClearAllPaths = computed<boolean>(() => {
+    if (this.isSingleRouteMode()) return true;
     if (!this.context.data.isIndoor) return true;
     if (this.authState.isAdmin()) return true;
     const center = this.effectiveCenter();
@@ -868,29 +939,60 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   private readonly initialPathsSerialized = new Map<string, string>();
 
   constructor() {
-    this.topoRoutes = [...this.context.data.topoRoutes];
-    // Initialize paths from existing data
-    this.topoRoutes.forEach((tr) => {
-      if (tr.path) {
-        if (tr.path.width) {
-          this.lineWidth.set(tr.path.width);
-        }
-        this.pathsMap.set(tr.route_id, {
-          points: tr.path.points.map(cloneTopoPoint),
-          color: tr.path.color,
-          width: tr.path.width,
-          type: tr.path.type || 'line',
-          isTraverse: tr.path.isTraverse || false,
-          _ref: tr,
-        });
-        this.initialPathsSerialized.set(
-          String(tr.route_id),
-          serializeTopoPath(tr.path),
-        );
-      } else {
-        this.initialPathsSerialized.set(String(tr.route_id), '');
+    if (this.context.data.singleRouteMode) {
+      const draftRoute: TopoRouteWithRoute = {
+        topo_id: this.context.data.topoId ?? 0,
+        route_id: TopoPathEditorDialogComponent.DRAFT_NEW_ROUTE_ID,
+        number: this.context.data.nextRouteNumber ?? 0,
+        path: null,
+        user_creator_id: this.supabase.authUserId(),
+        route: {
+          id: TopoPathEditorDialogComponent.DRAFT_NEW_ROUTE_ID,
+          name: '',
+          slug: '',
+          grade: VERTICAL_LIFE_GRADES.G7a,
+          climbing_kind: ClimbingKinds.BOULDER,
+          color: '#EF4444',
+          own_ascent: null,
+          project: false,
+        } as unknown as RouteBasicWithOwnData,
+      };
+      this.topoRoutes = [draftRoute];
+      this.pathsMap.set(draftRoute.route_id, {
+        points: [],
+        type: 'circle',
+        _ref: draftRoute,
+      });
+      this.initialPathsSerialized.set(String(draftRoute.route_id), '');
+      this.selectedRoute.set(draftRoute);
+      if (this.layoutService.isNotDesktop()) {
+        this.sidebarOpen.set(false);
       }
-    });
+    } else {
+      this.topoRoutes = [...this.context.data.topoRoutes];
+      // Initialize paths from existing data
+      this.topoRoutes.forEach((tr) => {
+        if (tr.path) {
+          if (tr.path.width) {
+            this.lineWidth.set(tr.path.width);
+          }
+          this.pathsMap.set(tr.route_id, {
+            points: tr.path.points.map(cloneTopoPoint),
+            color: tr.path.color,
+            width: tr.path.width,
+            type: tr.path.type || 'line',
+            isTraverse: tr.path.isTraverse || false,
+            _ref: tr,
+          });
+          this.initialPathsSerialized.set(
+            String(tr.route_id),
+            serializeTopoPath(tr.path),
+          );
+        } else {
+          this.initialPathsSerialized.set(String(tr.route_id), '');
+        }
+      });
+    }
     this.initialLineWidth = this.lineWidth();
     this.historyState.set(
       createHistoryState(createPathsSnapshot(this.pathsMap)),
@@ -898,6 +1000,9 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   }
 
   private hasUnsavedChanges(): boolean {
+    if (this.context.data.singleRouteMode) {
+      return this.hasDraftPoints();
+    }
     return (
       this.canUndo() ||
       this.routesReordered ||
@@ -948,7 +1053,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     }
 
     if (event.key === 'Escape') {
-      if (this.selectedRoute()) {
+      if (this.selectedRoute() && !this.context.data.singleRouteMode) {
         event.preventDefault();
         event.stopPropagation();
         this.selectedRoute.set(null);
@@ -1583,10 +1688,15 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     removePoint(event, routeId, index, this.pathsMap);
     const updated = this.pathsMap.get(routeId);
     if (updated && updated.points.length === 0) {
-      this.pathsMap.delete(routeId);
-      this.pathsMap = new Map(this.pathsMap);
-      if (route) {
-        route.path = null;
+      if (this.context.data.singleRouteMode) {
+        this.pathsMap.set(routeId, { ...updated, points: [] });
+        this.pathsMap = new Map(this.pathsMap);
+      } else {
+        this.pathsMap.delete(routeId);
+        this.pathsMap = new Map(this.pathsMap);
+        if (route) {
+          route.path = null;
+        }
       }
     }
     this.recordHistory();
@@ -1627,6 +1737,31 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   }
 
   async clearAllPaths(): Promise<void> {
+    if (this.context.data.singleRouteMode) {
+      const selected = this.selectedRoute();
+      if (!selected) return;
+      const confirmed = await this.appDialogs.confirm({
+        labelKey: 'topos.editor.clearPath',
+        contentKey: 'topos.editor.removePathConfirm',
+        yesKey: 'delete',
+        appearance: 'primary-destructive',
+      });
+      if (!confirmed) return;
+
+      const current = this.pathsMap.get(selected.route_id);
+      this.pathsMap.set(selected.route_id, {
+        points: [],
+        type: current?.type || 'circle',
+        isTraverse: current?.isTraverse || false,
+        _ref: selected,
+      });
+      this.pathsMap = new Map(this.pathsMap);
+      this.recordHistory();
+      this.pathsVersion.update((v) => v + 1);
+      this.cdr.markForCheck();
+      return;
+    }
+
     if (!this.canClearAllPaths()) {
       this.toast.error('errors.insufficientPrivilege');
       return;
@@ -1667,7 +1802,77 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     this.context.completeWith(false);
   }
 
+  private async saveSingleRoute(): Promise<void> {
+    if (this.loading()) return;
+    const draftRoute = this.selectedRoute();
+    const entry = draftRoute ? this.pathsMap.get(draftRoute.route_id) : null;
+    if (!draftRoute || !entry || entry.points.length === 0) return;
+
+    const centerId = this.context.data.centerId;
+    const topoId = this.context.data.topoId;
+    if (!centerId || !topoId) {
+      throw new Error('Missing centerId or topoId for single route creation');
+    }
+
+    const result = await this.indoor.openIndoorRouteForm(centerId, undefined, {
+      hideTopo: true,
+      defaultTopoId: String(topoId),
+    });
+
+    if (!result || typeof result !== 'object') {
+      return;
+    }
+
+    const newRoute = result as IndoorRouteDto;
+    this.loading.set(true);
+    try {
+      const builtPath: TopoPath = {
+        points: entry.points.map(cloneTopoPoint),
+        color: newRoute.color ?? undefined,
+        width: this.lineWidth(),
+        type: entry.type || 'circle',
+        isTraverse: entry.isTraverse || false,
+      };
+
+      const { error } = await this.supabase.client
+        .from('indoor_topo_routes')
+        .upsert({
+          topo_id: String(topoId),
+          route_id: String(newRoute.id),
+          number: this.context.data.nextRouteNumber ?? 0,
+          path: topoPathToJson(builtPath),
+          user_creator_id: this.supabase.authUserId(),
+        });
+
+      if (error) {
+        await this.supabase.client
+          .from('indoor_routes')
+          .delete()
+          .eq('id', newRoute.id);
+        throw error;
+      }
+
+      this.indoor.invalidateTopoCache(topoId);
+      this.indoorData.topoDetailResource.reload();
+      this.indoor.reloadCenterRoutes();
+      this.unsavedGuard.markClean();
+      this.context.completeWith({
+        saved: true,
+        newIndoorRoutes: [newRoute],
+      });
+    } catch (error) {
+      console.error('Error saving single route path:', error);
+      handleErrorToast(error, this.toast);
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
   async saveAll(): Promise<void> {
+    if (this.context.data.singleRouteMode) {
+      await this.saveSingleRoute();
+      return;
+    }
     if (this.loading()) return;
     this.loading.set(true);
     try {
