@@ -9,7 +9,7 @@ import {
   VERTICAL_LIFE_GRADES,
 } from '../models';
 
-import { getRouteColor } from './topo-styles.utils';
+import { calculateRouteMoves, getRouteColor } from './topo-styles.utils';
 import { getEffectiveHoldDifficulty } from './yolo-holds.utils';
 
 function createSeededRandom(seed: number): () => number {
@@ -290,9 +290,9 @@ function buildBoulderSequence(
   let prevDx = 0;
   const topTargetY = Math.min(...handHolds.map((h) => h.y)) + 0.05;
 
-  while (sequence.length < targetMoves) {
+  while (sequence.length - startCount < targetMoves) {
     const cur = sequence[sequence.length - 1];
-    const remaining = targetMoves - sequence.length;
+    const remaining = targetMoves - (sequence.length - startCount);
     const idealStepDy = Math.max(0.04, (cur.y - topTargetY) / remaining);
 
     const candidates: { item: DetectedHold; score: number }[] = [];
@@ -414,9 +414,9 @@ function buildTraverseSequence(
 
   // Move strictly in one horizontal direction (no bounce-back) so move numbers
   // follow a clear progression and top never lands back near start.
-  while (sequence.length < targetMoves) {
+  while (sequence.length - 1 < targetMoves) {
     const cur = sequence[sequence.length - 1];
-    const remaining = targetMoves - sequence.length;
+    const remaining = targetMoves - (sequence.length - 1);
     const remainingX = Math.max(0.05, (targetEndX - cur.x) * dir);
     const idealStepDx = Math.min(
       maxReach * 0.85,
@@ -609,7 +609,7 @@ export function generateSprayWallRoutes(
       clamp(avgHoldDiameter / 7, 0.003, 0.012).toFixed(4),
     );
 
-    const movesCount = points.filter((p) => p.state !== 'foot').length;
+    const movesCount = calculateRouteMoves({ points });
     const color = getRouteColor(job.grade);
     const gradeLabel =
       GRADE_NUMBER_TO_LABEL[job.grade as VERTICAL_LIFE_GRADES] ??
