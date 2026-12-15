@@ -369,12 +369,20 @@ export class TopoViewerComponent {
   private lastTouchTime = 0;
 
   protected readonly zoomScale = linkedSignal({
-    source: () => ({ fs: this.isFullscreen() }),
+    source: () => ({
+      fs: this.isFullscreen(),
+      img: this.topoImage(),
+      name: this.topoName(),
+    }),
     computation: () => 1,
   });
 
   protected readonly zoomPosition = linkedSignal({
-    source: () => ({ fs: this.isFullscreen() }),
+    source: () => ({
+      fs: this.isFullscreen(),
+      img: this.topoImage(),
+      name: this.topoName(),
+    }),
     computation: () => ({ x: 0, y: 0 }),
   });
 
