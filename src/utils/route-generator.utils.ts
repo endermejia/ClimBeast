@@ -92,8 +92,76 @@ function selectFootHolds(
   allHolds: DetectedHold[],
   targetDifficulty: number,
   rng: () => number,
+  isTraverse = false,
 ): DetectedHold[] {
   const usedIds = new Set(handHolds.map((h) => h.id));
+  const highestHandY = Math.min(...handHolds.map((h) => h.y));
+  const lowestHandY = Math.max(...handHolds.map((h) => h.y));
+  const minHandX = Math.min(...handHolds.map((h) => h.x));
+  const maxHandX = Math.max(...handHolds.map((h) => h.x));
+
+  if (isTraverse) {
+    // Divide the traverse horizontally into even buckets so feet are spread
+    // across the start, middle, and end instead of bunching at the edges.
+    const spanX = Math.max(0.15, maxHandX - minHandX);
+    const bucketCount = Math.max(
+      3,
+      Math.min(
+        8,
+        Math.round(handHolds.length * (0.55 - (targetDifficulty - 1) * 0.05)),
+      ),
+    );
+    const bucketW = spanX / bucketCount;
+    const picked: DetectedHold[] = [];
+
+    for (let b = 0; b < bucketCount; b++) {
+      const bMinX = minHandX + b * bucketW - 0.03;
+      const bMaxX = minHandX + (b + 1) * bucketW + 0.03;
+      const bCenterX = minHandX + (b + 0.5) * bucketW;
+
+      // Find the local hand hold(s) closest horizontally to this bucket
+      const localHands = handHolds.filter(
+        (h) => h.x >= bMinX - 0.08 && h.x <= bMaxX + 0.08,
+      );
+      const refHandY =
+        localHands.length > 0
+          ? localHands.reduce((s, h) => s + h.y, 0) / localHands.length
+          : (highestHandY + lowestHandY) / 2;
+
+      const bucketCandidates: { item: DetectedHold; score: number }[] = [];
+      for (const hold of allHolds) {
+        if (usedIds.has(hold.id)) continue;
+        if (hold.x < bMinX || hold.x > bMaxX) continue;
+        const dy = hold.y - refHandY;
+        if (dy < 0.08 || dy > 0.44) continue;
+        if (picked.some((p) => dist(p, hold) <= 0.06)) continue;
+
+        const centerFit = 1 - Math.abs(hold.x - bCenterX) / (bucketW + 0.05);
+        const verticalFit = 1 - Math.abs(dy - 0.22) / 0.25;
+        const roleBonus = hold.role === 'foot' ? 0.5 : 0;
+        const diffScore =
+          1 - Math.abs(getEffectiveHoldDifficulty(hold) - targetDifficulty) / 4;
+
+        bucketCandidates.push({
+          item: hold,
+          score:
+            centerFit * 0.7 +
+            verticalFit * 0.8 +
+            roleBonus +
+            diffScore * 0.3 +
+            rng() * 0.12,
+        });
+      }
+
+      const best = pickWeightedTop(bucketCandidates, rng, 2);
+      if (best) {
+        picked.push(best);
+        usedIds.add(best.id);
+      }
+    }
+    return picked;
+  }
+
   const desiredFootCount = Math.max(
     2,
     Math.min(
@@ -102,17 +170,12 @@ function selectFootHolds(
     ),
   );
 
-  const highestHandY = Math.min(...handHolds.map((h) => h.y));
-  const lowestHandY = Math.max(...handHolds.map((h) => h.y));
-  const minHandX = Math.min(...handHolds.map((h) => h.x)) - 0.18;
-  const maxHandX = Math.max(...handHolds.map((h) => h.x)) + 0.18;
-
   const candidates: { item: DetectedHold; score: number }[] = [];
   for (const hold of allHolds) {
     if (usedIds.has(hold.id)) continue;
     // Foot holds must sit below the top hands and within the route's horizontal corridor
     if (hold.y <= highestHandY + 0.12) continue;
-    if (hold.x < minHandX || hold.x > maxHandX) continue;
+    if (hold.x < minHandX - 0.18 || hold.x > maxHandX + 0.18) continue;
 
     let bestHandScore = -1;
     for (const hand of handHolds) {
@@ -143,7 +206,7 @@ function selectFootHolds(
   candidates.sort((a, b) => b.score - a.score);
   const picked: DetectedHold[] = [];
   for (const cand of candidates) {
-    if (picked.every((p) => dist(p, cand.item) > 0.055)) {
+    if (picked.every((p) => dist(p, cand.item) > 0.065)) {
       picked.push(cand.item);
       if (picked.length >= desiredFootCount) break;
     }
@@ -265,7 +328,7 @@ function buildBoulderSequence(
 
   if (sequence.length < 3) return null;
 
-  const feet = selectFootHolds(sequence, allHolds, targetDiff, rng);
+  const feet = selectFootHolds(sequence, allHolds, targetDiff, rng, false);
   const points: TopoPoint[] = sequence.map((h, idx) => ({
     x: h.x,
     y: h.y,
@@ -369,7 +432,7 @@ function buildTraverseSequence(
 
   if (sequence.length < 5) return null;
 
-  const feet = selectFootHolds(sequence, allHolds, targetDiff, rng);
+  const feet = selectFootHolds(sequence, allHolds, targetDiff, rng, true);
   const points: TopoPoint[] = sequence.map((h, idx) => ({
     x: h.x,
     y: h.y,

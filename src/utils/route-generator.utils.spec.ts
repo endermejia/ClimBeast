@@ -56,6 +56,19 @@ describe('route-generator.utils', () => {
       if (p.isTraverse) {
         expect(p.path.isTraverse).toBe(true);
         expect(p.movesCount).toBeGreaterThanOrEqual(5);
+        const hands = p.path.points.filter((pt) => pt.state !== 'foot');
+        const feet = p.path.points.filter((pt) => pt.state === 'foot');
+        expect(feet.length).toBeGreaterThanOrEqual(2);
+        const minX = Math.min(...hands.map((h) => h.x));
+        const maxX = Math.max(...hands.map((h) => h.x));
+        const span = maxX - minX;
+        if (span > 0.3) {
+          // Ensure at least one foot exists in the middle half of the traverse
+          const hasMidFoot = feet.some(
+            (f) => f.x >= minX + span * 0.2 && f.x <= maxX - span * 0.2,
+          );
+          expect(hasMidFoot).toBe(true);
+        }
       }
     }
   });
