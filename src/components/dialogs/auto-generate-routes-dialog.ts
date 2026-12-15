@@ -151,16 +151,59 @@ const GRADE_VALUES: number[] = [
       <!-- Main content -->
       <div class="flex-1 min-h-0 flex flex-col gap-3 p-4 overflow-hidden">
         @if (step() === 'holds') {
-          <!-- Hold editor toolbar -->
+          <!-- Hold editor toolbar & visual legend -->
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-xs opacity-75">
-              {{
-                (isPolygonMode()
-                  ? 'autoRoutes.polygonHint'
-                  : 'autoRoutes.holdsHint'
-                ) | translate
-              }}
-            </p>
+            @if (isPolygonMode()) {
+              <p class="text-xs opacity-80">
+                {{ 'autoRoutes.polygonHint' | translate }}
+              </p>
+            } @else {
+              <div class="flex flex-col gap-1 min-w-0">
+                <div
+                  class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
+                >
+                  <div class="flex items-center gap-1 shrink-0">
+                    <span
+                      class="w-2.5 h-2.5 rounded-full bg-[#22c55e] inline-block shrink-0"
+                    ></span>
+                    <span>{{ 'autoRoutes.legendEasy' | translate }}</span>
+                  </div>
+                  <tui-icon
+                    icon="@tui.chevron-right"
+                    class="text-[10px] opacity-35 shrink-0"
+                  />
+                  <div class="flex items-center gap-1 shrink-0">
+                    <span
+                      class="w-2.5 h-2.5 rounded-full bg-[#eab308] inline-block shrink-0"
+                    ></span>
+                    <span>{{ 'autoRoutes.legendMedium' | translate }}</span>
+                  </div>
+                  <tui-icon
+                    icon="@tui.chevron-right"
+                    class="text-[10px] opacity-35 shrink-0"
+                  />
+                  <div class="flex items-center gap-1 shrink-0">
+                    <span
+                      class="w-2.5 h-2.5 rounded-full bg-[#ef4444] inline-block shrink-0"
+                    ></span>
+                    <span>{{ 'autoRoutes.legendHard' | translate }}</span>
+                  </div>
+                  <tui-icon
+                    icon="@tui.chevron-right"
+                    class="text-[10px] opacity-35 shrink-0"
+                  />
+                  <div class="flex items-center gap-1 shrink-0">
+                    <span
+                      class="w-2.5 h-2.5 rounded-full border-2 border-dashed border-[#EAB308] inline-block shrink-0"
+                    ></span>
+                    <span>{{ 'topos.legend.foot' | translate }}</span>
+                  </div>
+                </div>
+                <p class="text-[11px] opacity-70">
+                  {{ 'autoRoutes.holdsHint' | translate }}
+                </p>
+              </div>
+            }
 
             <div class="flex items-center gap-2 shrink-0">
               <button
