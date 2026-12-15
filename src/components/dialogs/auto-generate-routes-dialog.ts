@@ -231,7 +231,8 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
                   >
                     @for (h of renderedHolds(); track h.id) {
                       <g
-                        class="cursor-pointer"
+                        class="cursor-pointer transition-opacity"
+                        [attr.opacity]="h.opacity"
                         (click.zoneless)="onHoldClick(h.hold, $event)"
                         (contextmenu)="onHoldContextMenu(h.hold, $event)"
                         (wheel.zoneless)="onHoldWheel(h.hold, $event)"
@@ -514,7 +515,8 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
                 <div class="flex flex-col gap-1.5 pr-2">
                   @for (p of proposals(); track p.id) {
                     <div
-                      class="flex items-center gap-2 p-2 rounded-xl border transition-colors cursor-pointer"
+                      class="flex items-center gap-2 p-2 rounded-xl border transition-all cursor-pointer"
+                      [class.opacity-45]="!p.selected"
                       [class.border-(--tui-border-focus)]="
                         activeProposalId() === p.id
                       "
@@ -743,6 +745,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         stroke,
         dash: hold.role === 'foot' ? '6 4' : null,
         isSelected: hold.id === selectedId,
+        opacity: selectedId && hold.id !== selectedId ? 0.35 : 1,
       };
     });
   });
