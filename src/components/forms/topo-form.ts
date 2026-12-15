@@ -34,7 +34,6 @@ import {
 } from '@taiga-ui/core';
 import {
   TuiChevron,
-  TuiFiles,
   TuiInputChip,
   TuiInputFiles,
   TuiInputTime,
@@ -100,7 +99,6 @@ import { GradeComponent } from '../ui/avatar-grade';
     TuiChevron,
     TuiDataList,
     TuiDropdown,
-    TuiFiles,
     TuiFilterByInputPipe,
     TuiIcon,
     TuiInput,
@@ -117,120 +115,143 @@ import { GradeComponent } from '../ui/avatar-grade';
   template: `
     <form class="lw-form-sheet relative" (submit.zoneless)="onSubmit($event)">
       <tui-scrollbar class="lw-form-sheet-body">
-        <div class="flex flex-col gap-4">
-          <tui-textfield>
-            <label tuiLabel for="name">{{ 'topos.name' | translate }}</label>
-            <input
-              tuiInput
-              id="name"
-              [formField]="topoForm.name"
-              autocomplete="off"
-            />
-          </tui-textfield>
-
-          @if (isIndoor() && !isEdit() && archiveSourceTopoId()) {
-            <div class="flex items-center gap-2 px-1 text-xs opacity-75">
-              <tui-icon icon="@tui.info" class="shrink-0" />
-              <span>{{ 'topos.newVersionArchiveHint' | translate }}</span>
-            </div>
+        <div class="flex flex-col gap-5">
+          @if (isEdit()) {
+            <p class="text-sm opacity-70 m-0 -mt-1">
+              {{ 'topos.editSubtitle' | translate }}
+            </p>
           }
 
-          <!-- Visibility indicator -->
-          @let crag = outdoorDataService.cragDetail();
-          @if (!isIndoor() && crag) {
-            @let isSecret =
-              !crag.is_public && (crag.price === null || crag.price === 0);
-            <div class="flex items-center gap-2 px-1 text-xs opacity-75">
-              <tui-icon
-                [icon]="
-                  isSecret
-                    ? '@tui.lock'
-                    : crag.is_public
-                      ? '@tui.globe'
-                      : '@tui.credit-card'
-                "
-              />
-              <span>
-                {{
-                  (isSecret
-                    ? 'topos.visibility.secret'
-                    : crag.is_public
-                      ? 'topos.visibility.public'
-                      : 'topos.visibility.paywalled'
-                  ) | translate
-                }}
-              </span>
-            </div>
-          }
-
-          @if (!isIndoor()) {
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-center">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label class="flex items-center gap-2 cursor-pointer">
-                  <input
-                    tuiCheckbox
-                    type="checkbox"
-                    [formField]="topoForm.shade_morning"
-                    autocomplete="off"
-                  />
-                  <tui-icon
-                    [icon]="
-                      (
-                        { shade_morning: true, shade_afternoon: false }
-                        | shadeInfo
-                      )?.icon
-                    "
-                  />
-                  {{ 'filters.shade.morning' | translate }}
-                </label>
-
-                <label class="flex items-center gap-2 cursor-pointer">
-                  <input
-                    tuiCheckbox
-                    type="checkbox"
-                    [formField]="topoForm.shade_afternoon"
-                    autocomplete="off"
-                  />
-                  <tui-icon
-                    [icon]="
-                      (
-                        { shade_morning: false, shade_afternoon: true }
-                        | shadeInfo
-                      )?.icon
-                    "
-                  />
-                  {{ 'filters.shade.afternoon' | translate }}
-                </label>
-              </div>
-
-              <tui-textfield
-                [style.opacity]="showShadeChangeHour() ? '1' : '0.5'"
-              >
-                <label tuiLabel for="shade_change_hour">{{
-                  'topos.shadeChangeHour' | translate
+          <!-- Section 1: Basic info & wall photo -->
+          <section class="flex flex-col gap-4">
+            <div class="flex flex-col gap-1">
+              <tui-textfield>
+                <label tuiLabel for="name">{{
+                  'topos.name' | translate
                 }}</label>
                 <input
-                  tuiInputTime
-                  id="shade_change_hour"
+                  tuiInput
+                  id="name"
+                  [formField]="topoForm.name"
                   autocomplete="off"
-                  [ngModel]="shadeChangeHourTime()"
-                  (ngModelChange)="onShadeChangeHourChange($event)"
-                  name="shade_change_hour"
-                  [disabled]="!showShadeChangeHour()"
                 />
               </tui-textfield>
-            </div>
-          }
-
-          <section class="grid gap-3">
-            <!-- Header -->
-            <div class="flex items-center justify-between px-1">
-              <p class="text-sm font-bold uppercase tracking-wider opacity-60">
-                {{ 'photo' | translate }}
+              <p class="text-xs opacity-65 m-0 px-1">
+                {{ 'topos.nameHelper' | translate }}
               </p>
             </div>
 
-            <div class="grid gap-2">
+            @if (isIndoor() && !isEdit() && archiveSourceTopoId()) {
+              <div class="flex items-center gap-2 px-1 text-xs opacity-75">
+                <tui-icon icon="@tui.info" class="shrink-0" />
+                <span>{{ 'topos.newVersionArchiveHint' | translate }}</span>
+              </div>
+            }
+
+            <!-- Visibility indicator -->
+            @let crag = outdoorDataService.cragDetail();
+            @if (!isIndoor() && crag) {
+              @let isSecret =
+                !crag.is_public && (crag.price === null || crag.price === 0);
+              <div class="flex items-center gap-2 px-1 text-xs opacity-75">
+                <tui-icon
+                  [icon]="
+                    isSecret
+                      ? '@tui.lock'
+                      : crag.is_public
+                        ? '@tui.globe'
+                        : '@tui.credit-card'
+                  "
+                />
+                <span>
+                  {{
+                    (isSecret
+                      ? 'topos.visibility.secret'
+                      : crag.is_public
+                        ? 'topos.visibility.public'
+                        : 'topos.visibility.paywalled'
+                    ) | translate
+                  }}
+                </span>
+              </div>
+            }
+
+            @if (!isIndoor()) {
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-center">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input
+                      tuiCheckbox
+                      type="checkbox"
+                      [formField]="topoForm.shade_morning"
+                      autocomplete="off"
+                    />
+                    <tui-icon
+                      [icon]="
+                        (
+                          { shade_morning: true, shade_afternoon: false }
+                          | shadeInfo
+                        )?.icon
+                      "
+                    />
+                    {{ 'filters.shade.morning' | translate }}
+                  </label>
+
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input
+                      tuiCheckbox
+                      type="checkbox"
+                      [formField]="topoForm.shade_afternoon"
+                      autocomplete="off"
+                    />
+                    <tui-icon
+                      [icon]="
+                        (
+                          { shade_morning: false, shade_afternoon: true }
+                          | shadeInfo
+                        )?.icon
+                      "
+                    />
+                    {{ 'filters.shade.afternoon' | translate }}
+                  </label>
+                </div>
+
+                <tui-textfield
+                  [style.opacity]="showShadeChangeHour() ? '1' : '0.5'"
+                >
+                  <label tuiLabel for="shade_change_hour">{{
+                    'topos.shadeChangeHour' | translate
+                  }}</label>
+                  <input
+                    tuiInputTime
+                    id="shade_change_hour"
+                    autocomplete="off"
+                    [ngModel]="shadeChangeHourTime()"
+                    (ngModelChange)="onShadeChangeHourChange($event)"
+                    name="shade_change_hour"
+                    [disabled]="!showShadeChangeHour()"
+                  />
+                </tui-textfield>
+              </div>
+            }
+
+            <section class="flex flex-col gap-2.5">
+              <div class="flex items-center justify-between px-1">
+                <p
+                  class="text-xs font-bold uppercase tracking-wider opacity-65 m-0"
+                >
+                  {{ 'topos.wallPhotoLabel' | translate }}
+                </p>
+              </div>
+
+              <input
+                #replacePhotoInput
+                type="file"
+                accept="image/*"
+                class="hidden"
+                (change)="onReplacePhotoSelected($event)"
+              />
+
               @if (
                 !photoValue() &&
                 (!effectiveTopoData()?.photo || isExistingPhotoDeleted())
@@ -245,96 +266,136 @@ import { GradeComponent } from '../ui/avatar-grade';
                     autocomplete="off"
                   />
                 </label>
-              }
-
-              <tui-files class="mt-2">
-                @if (photoValue(); as file) {
-                  <div class="relative group">
-                    <tui-file
-                      [file]="file"
-                      (remove)="removePhotoFile()"
-                      (click.zoneless)="editPhoto(file, undefined, $event)"
-                    />
-                    @if (previewUrl()) {
-                      <div
-                        class="mt-2 rounded-xl overflow-hidden relative group cursor-pointer"
-                        (click.zoneless)="editPhoto(file)"
-                      >
-                        <img
-                          [src]="previewUrl()"
-                          class="w-full h-auto max-h-48 object-cover"
-                          alt="Preview"
-                        />
-                        <div
-                          class="absolute inset-0 bg-(--tui-background-neutral-1)/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                        >
-                          <tui-icon
-                            icon="@tui.pencil"
-                            class="text-(--tui-text-primary-on-accent-1) text-3xl"
-                          />
-                        </div>
-                      </div>
-                    }
-                  </div>
-                } @else if (effectiveTopoData()?.photo; as photoPath) {
-                  @if (!isExistingPhotoDeleted()) {
-                    <div class="relative group">
-                      <tui-file
-                        [file]="{ name: photoPath }"
-                        (remove)="onDeleteExistingPhoto()"
-                        (click.zoneless)="
-                          existingPhotoUrl()
-                            ? editPhoto(null, existingPhotoUrl()!, $event)
-                            : null
-                        "
+              } @else {
+                @let activePreview = previewUrl() || existingPhotoUrl();
+                <div
+                  class="rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-neutral-1)/30 overflow-hidden"
+                >
+                  <!-- Clean photo status bar (no raw storage paths) -->
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-b border-(--tui-border-normal)/60"
+                  >
+                    <div class="flex items-center gap-2 min-w-0">
+                      <tui-icon
+                        icon="@tui.circle-check"
+                        class="text-base text-emerald-500 shrink-0"
                       />
-                      @if (existingPhotoUrl(); as url) {
-                        <div
-                          class="mt-2 rounded-xl overflow-hidden relative group cursor-pointer"
-                          (click.zoneless)="editPhoto(null, url)"
+                      <div class="min-w-0">
+                        <p class="text-sm font-medium m-0 truncate">
+                          @if (photoValue(); as file) {
+                            {{ file.name }}
+                          } @else {
+                            {{ 'topos.photoLoaded' | translate }}
+                          }
+                        </p>
+                        @if (photoMetaSummary(); as meta) {
+                          <p class="text-xs opacity-65 m-0">{{ meta }}</p>
+                        }
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button
+                        tuiButton
+                        type="button"
+                        size="xs"
+                        appearance="secondary"
+                        iconStart="@tui.refresh-cw"
+                        [disabled]="isSubmitting() || isUpdatingLegacy()"
+                        (click.zoneless)="replacePhotoInput.click()"
+                      >
+                        {{ 'topos.replacePhoto' | translate }}
+                      </button>
+                      @if (photoValue()) {
+                        <button
+                          tuiButton
+                          type="button"
+                          size="xs"
+                          appearance="flat"
+                          iconStart="@tui.x"
+                          [disabled]="isSubmitting() || isUpdatingLegacy()"
+                          (click.zoneless)="removePhotoFile()"
                         >
-                          <img
-                            [src]="url"
-                            class="w-full h-auto max-h-48 object-cover"
-                            alt="Existing photo"
-                          />
-                          <div
-                            class="absolute inset-0 bg-(--tui-background-neutral-1)/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                          >
-                            <tui-icon
-                              icon="@tui.pencil"
-                              class="text-(--tui-text-primary-on-accent-1) text-3xl"
-                            />
-                          </div>
-                        </div>
+                          {{ 'cancel' | translate }}
+                        </button>
                       }
                     </div>
-                  }
-                }
-              </tui-files>
+                  </div>
 
-              <!-- Draw paths Button (Large and underneath) -->
-              @if (
-                (previewUrl() || existingPhotoUrl()) &&
-                (model().selectedRoutes.length > 0 || isIndoor())
-              ) {
-                <div class="mt-2">
-                  <button
-                    tuiButton
-                    type="button"
-                    appearance="accent"
-                    size="m"
-                    class="w-full"
-                    [iconStart]="'/image/topo.svg'"
-                    [disabled]="isSubmitting() || isUpdatingLegacy()"
-                    (click.zoneless)="openPathEditor()"
-                  >
-                    {{ 'editLines' | translate }}
-                  </button>
+                  <!-- Panoramic wall preview -->
+                  @if (activePreview) {
+                    <div
+                      class="relative group cursor-pointer bg-black/5"
+                      (click.zoneless)="
+                        photoValue()
+                          ? editPhoto(photoValue()!)
+                          : editPhoto(null, activePreview)
+                      "
+                    >
+                      <img
+                        [src]="activePreview"
+                        class="w-full h-auto max-h-52 object-cover block"
+                        [alt]="model().name || 'Wall photo'"
+                        (load)="onPreviewImageLoad($event)"
+                      />
+                      <div
+                        class="absolute inset-0 bg-black/35 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        <span
+                          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/70 text-white text-xs font-medium"
+                        >
+                          <tui-icon icon="@tui.crop" class="text-sm" />
+                          {{ 'edit' | translate }}
+                        </span>
+                      </div>
+                    </div>
+                  }
                 </div>
               }
-            </div>
+            </section>
           </section>
+
+          <!-- Section 2: Drawing & Route Editing Banner -->
+          @if (
+            (previewUrl() || existingPhotoUrl()) &&
+            (model().selectedRoutes.length > 0 || isIndoor())
+          ) {
+            <section
+              class="rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-neutral-1)/45 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="text-sm font-bold m-0">
+                    {{ 'topos.drawBannerTitle' | translate }}
+                  </p>
+                  @if (routesCount() > 0) {
+                    <span
+                      class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-(--tui-background-neutral-2) opacity-85"
+                    >
+                      {{
+                        'topos.routesCountBadge'
+                          | translate: { count: routesCount() }
+                      }}
+                    </span>
+                  }
+                </div>
+                <p class="text-xs opacity-70 m-0 mt-1">
+                  {{ 'topos.drawBannerDesc' | translate }}
+                </p>
+              </div>
+              <button
+                tuiButton
+                type="button"
+                appearance="accent"
+                size="m"
+                class="shrink-0"
+                [iconStart]="'/image/topo.svg'"
+                [disabled]="isSubmitting() || isUpdatingLegacy()"
+                (click.zoneless)="openPathEditor()"
+              >
+                {{ 'topos.openLineEditorAction' | translate }}
+              </button>
+            </section>
+          }
 
           @if (!isIndoor() && availableCrags().length > 0) {
             <div class="mt-2">
@@ -595,9 +656,7 @@ import { GradeComponent } from '../ui/avatar-grade';
                     type="button"
                     size="s"
                     class="shrink-0"
-                    [appearance]="
-                      model().legacy ? 'secondary' : 'secondary-destructive'
-                    "
+                    appearance="secondary"
                     [iconStart]="
                       model().legacy ? '@tui.archive-restore' : '@tui.archive'
                     "
@@ -619,6 +678,11 @@ import { GradeComponent } from '../ui/avatar-grade';
       </tui-scrollbar>
 
       <div class="lw-form-sheet-footer">
+        @if (isEdit()) {
+          <span class="hidden sm:inline text-xs opacity-60 mr-auto">
+            {{ 'topos.saveChangesHint' | translate }}
+          </span>
+        }
         <button
           tuiButton
           size="m"
@@ -641,7 +705,7 @@ import { GradeComponent } from '../ui/avatar-grade';
           appearance="primary"
           type="submit"
         >
-          {{ (isEdit() ? 'save' : 'create') | translate }}
+          {{ (isEdit() ? 'topos.saveChanges' : 'create') | translate }}
         </button>
       </div>
 
@@ -1783,6 +1847,51 @@ export class TopoFormComponent {
           .filter((r): r is SelectedRoute => r !== undefined);
         this.model.update((m) => ({ ...m, selectedRoutes: sorted }));
       }
+    }
+  }
+
+  protected readonly previewDimensions = signal<{
+    width: number;
+    height: number;
+  } | null>(null);
+
+  protected readonly routesCount = computed(() => {
+    const topoRoutes = this.effectiveTopoData()?.topo_routes?.length ?? 0;
+    const selected = this.model().selectedRoutes.length;
+    return Math.max(topoRoutes, selected);
+  });
+
+  protected readonly photoMetaSummary = computed(() => {
+    const parts: string[] = [];
+    const dims = this.previewDimensions();
+    if (dims) {
+      parts.push(`${dims.width} × ${dims.height}`);
+    }
+    const file = this.photoValue();
+    if (file?.size) {
+      parts.push(`${(file.size / (1024 * 1024)).toFixed(1)} MB`);
+    }
+    return parts.join(' · ') || null;
+  });
+
+  protected onPreviewImageLoad(event: Event): void {
+    const img = event.target as HTMLImageElement | null;
+    if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      this.previewDimensions.set({
+        width: img.naturalWidth,
+        height: img.naturalHeight,
+      });
+    }
+  }
+
+  protected onReplacePhotoSelected(event: Event): void {
+    const input = event.target as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (file) {
+      this.onPhotoControlChange(file);
+    }
+    if (input) {
+      input.value = '';
     }
   }
 
