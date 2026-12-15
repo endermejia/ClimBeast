@@ -1,0 +1,814 @@
+import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+
+import {
+  TuiButton,
+  TuiCheckbox,
+  type TuiDialogContext,
+  TuiIcon,
+  TuiInput,
+  TuiLabel,
+  TuiScrollbar,
+  TuiTextfield,
+} from '@taiga-ui/core';
+import { TuiBadge, TuiSegmented, TuiSkeleton } from '@taiga-ui/kit';
+import { injectContext } from '@taiga-ui/polymorpheus';
+
+import { TranslatePipe } from '@ngx-translate/core';
+
+import {
+  HoldDetectionStage,
+  HoldDetectorService,
+} from '../../services/hold-detector.service';
+import { IndoorService } from '../../services/indoor.service';
+import { ToastService } from '../../services/toast.service';
+
+import { GradeComponent } from '../ui/avatar-grade';
+
+import {
+  ClimbingKinds,
+  DEFAULT_ROUTE_GENERATION_CONFIG,
+  DetectedHold,
+  GeneratedRouteProposal,
+  GRADE_NUMBER_TO_LABEL,
+  TopoPath,
+  VERTICAL_LIFE_GRADES,
+} from '../../models';
+
+import {
+  generateSprayWallRoutes,
+  getEffectiveHoldDifficulty,
+  handleErrorToast,
+} from '../../utils';
+
+export interface AutoGenerateRoutesDialogData {
+  centerId: string;
+  topoId: string;
+  topoName: string;
+  imageUrl: string;
+  existingPaths?: TopoPath[];
+  nextRouteNumber?: number;
+  defaultCount?: number;
+}
+
+type HoldEditTool = 'calibrate' | 'add' | 'delete';
+type WizardStep = 'holds' | 'routes';
+
+const DIFFICULTY_COLORS: Record<number, string> = {
+  1: '#22c55e',
+  2: '#84cc16',
+  3: '#eab308',
+  4: '#f97316',
+  5: '#ef4444',
+};
+
+const GRADE_OPTIONS: { value: number; label: string }[] = [
+  10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+].map((value) => ({
+  value,
+  label: GRADE_NUMBER_TO_LABEL[value as VERTICAL_LIFE_GRADES] ?? String(value),
+}));
+
+@Component({
+  selector: 'app-auto-generate-routes-dialog',
+  imports: [
+    FormsModule,
+    GradeComponent,
+    TranslatePipe,
+    TuiBadge,
+    TuiButton,
+    TuiCheckbox,
+    TuiIcon,
+    TuiInput,
+    TuiLabel,
+    TuiScrollbar,
+    TuiSegmented,
+    TuiSkeleton,
+    TuiTextfield,
+  ],
+  template: `
+    <div class="lw-form-sheet">
+      <tui-scrollbar class="lw-form-sheet-body">
+        <div class="flex flex-col gap-4">
+          <!-- Step header -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span
+                tuiBadge
+                size="s"
+                [appearance]="step() === 'holds' ? 'accent' : 'neutral'"
+              >
+                1. {{ 'autoRoutes.stepHolds' | translate }}
+              </span>
+              <tui-icon icon="@tui.chevron-right" class="text-xs opacity-50" />
+              <span
+                tuiBadge
+                size="s"
+                [appearance]="step() === 'routes' ? 'accent' : 'neutral'"
+              >
+                2. {{ 'autoRoutes.stepRoutes' | translate }}
+              </span>
+            </div>
+            <span class="text-xs opacity-70">
+              {{
+                'autoRoutes.holdsCount' | translate: { count: holds().length }
+              }}
+            </span>
+          </div>
+
+          @if (step() === 'holds') {
+            <!-- Hold editor toolbar -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <tui-segmented
+                size="s"
+                [activeItemIndex]="toolIndex()"
+                (activeItemIndexChange)="onToolChange($event)"
+              >
+                <button type="button">
+                  {{ 'autoRoutes.toolCalibrate' | translate }}
+                </button>
+                <button type="button">
+                  {{ 'autoRoutes.toolAdd' | translate }}
+                </button>
+                <button type="button">
+                  {{ 'autoRoutes.toolDelete' | translate }}
+                </button>
+              </tui-segmented>
+
+              <div class="flex items-center gap-2">
+                <button
+                  tuiButton
+                  type="button"
+                  size="s"
+                  appearance="secondary"
+                  iconStart="@tui.scan-search"
+                  [disabled]="isDetecting() || isSaving()"
+                  (click.zoneless)="runDetection()"
+                >
+                  {{ 'autoRoutes.detectHolds' | translate }}
+                </button>
+                @if (holds().length > 0 && hasExistingRoutes()) {
+                  <button
+                    tuiButton
+                    type="button"
+                    size="s"
+                    appearance="flat"
+                    iconStart="@tui.refresh-cw"
+                    [disabled]="isDetecting() || isRecalibrating()"
+                    (click.zoneless)="recalibrateFromAscents()"
+                  >
+                    {{ 'autoRoutes.recalibrate' | translate }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <p class="text-xs opacity-75">
+              {{ 'autoRoutes.holdsHint' | translate }}
+            </p>
+
+            <!-- Interactive wall photo with holds overlay -->
+            <div
+              class="relative w-full rounded-2xl overflow-hidden bg-(--tui-background-neutral-1) select-none"
+            >
+              @if (isLoadingHolds() || isDetecting()) {
+                <div
+                  class="w-full aspect-4/3 flex flex-col items-center justify-center gap-2 p-6 text-center"
+                >
+                  <div
+                    [tuiSkeleton]="true"
+                    class="w-full h-48 rounded-xl"
+                  ></div>
+                  <span class="text-sm font-medium opacity-80">
+                    {{ detectionStatusKey() | translate }}
+                  </span>
+                </div>
+              } @else {
+                <div class="relative w-full">
+                  <img
+                    [src]="data.imageUrl"
+                    [alt]="data.topoName"
+                    class="w-full h-auto block max-h-[52vh] object-contain mx-auto"
+                    (load)="onImageLoad($event)"
+                  />
+                  <svg
+                    class="absolute inset-0 w-full h-full cursor-crosshair"
+                    [attr.viewBox]="'0 0 1000 1000'"
+                    preserveAspectRatio="none"
+                    (click.zoneless)="onOverlayClick($event)"
+                  >
+                    @for (h of renderedHolds(); track h.id) {
+                      <g
+                        class="cursor-pointer"
+                        (click.zoneless)="onHoldClick(h.hold, $event)"
+                        (contextmenu)="onHoldContextMenu(h.hold, $event)"
+                      >
+                        <circle
+                          [attr.cx]="h.cx"
+                          [attr.cy]="h.cy"
+                          [attr.r]="h.r"
+                          [attr.stroke]="h.stroke"
+                          [attr.stroke-dasharray]="h.dash"
+                          stroke-width="4"
+                          fill="transparent"
+                        />
+                        <circle
+                          [attr.cx]="h.cx"
+                          [attr.cy]="h.cy"
+                          r="4"
+                          [attr.fill]="h.stroke"
+                        />
+                      </g>
+                    }
+                  </svg>
+                </div>
+              }
+            </div>
+          } @else {
+            <!-- Step 2: Generation config + 25 proposals preview -->
+            <div
+              class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-2xl bg-(--tui-background-neutral-1)"
+            >
+              <tui-textfield tuiTextfieldSize="s">
+                <label tuiLabel for="gen-count">{{
+                  'autoRoutes.count' | translate
+                }}</label>
+                <input
+                  tuiInput
+                  id="gen-count"
+                  type="number"
+                  min="1"
+                  max="50"
+                  [ngModel]="totalCount()"
+                  (ngModelChange)="onTotalCountChange($event)"
+                />
+              </tui-textfield>
+
+              <label class="flex flex-col gap-1 text-xs">
+                <span class="opacity-70">{{
+                  'autoRoutes.minGrade' | translate
+                }}</span>
+                <select
+                  class="rounded-lg border border-(--tui-border-normal) bg-(--tui-background-base) px-2 py-1.5 text-sm"
+                  [ngModel]="minGrade()"
+                  (ngModelChange)="minGrade.set(+$event)"
+                >
+                  @for (g of gradeOptions; track g.value) {
+                    <option [value]="g.value">{{ g.label }}</option>
+                  }
+                </select>
+              </label>
+
+              <label class="flex flex-col gap-1 text-xs">
+                <span class="opacity-70">{{
+                  'autoRoutes.maxGrade' | translate
+                }}</span>
+                <select
+                  class="rounded-lg border border-(--tui-border-normal) bg-(--tui-background-base) px-2 py-1.5 text-sm"
+                  [ngModel]="maxGrade()"
+                  (ngModelChange)="maxGrade.set(+$event)"
+                >
+                  @for (g of gradeOptions; track g.value) {
+                    <option [value]="g.value">{{ g.label }}</option>
+                  }
+                </select>
+              </label>
+
+              <div class="flex flex-col justify-between gap-1">
+                <label class="flex items-center gap-2 cursor-pointer text-xs">
+                  <input
+                    tuiCheckbox
+                    type="checkbox"
+                    [ngModel]="includeTraverses()"
+                    (ngModelChange)="includeTraverses.set($event)"
+                  />
+                  <span>{{ 'autoRoutes.includeTraverses' | translate }}</span>
+                </label>
+                <button
+                  tuiButton
+                  type="button"
+                  size="xs"
+                  appearance="secondary"
+                  iconStart="@tui.shuffle"
+                  (click.zoneless)="generateProposals()"
+                >
+                  {{ 'autoRoutes.regenerate' | translate }}
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+              <!-- Proposal visual preview -->
+              <div
+                class="relative w-full rounded-2xl overflow-hidden bg-(--tui-background-neutral-1)"
+              >
+                <img
+                  [src]="data.imageUrl"
+                  [alt]="data.topoName"
+                  class="w-full h-auto block max-h-[48vh] object-contain mx-auto"
+                />
+                @if (previewPoints().length > 0) {
+                  <svg
+                    class="absolute inset-0 w-full h-full pointer-events-none"
+                    [attr.viewBox]="'0 0 1000 1000'"
+                    preserveAspectRatio="none"
+                  >
+                    @for (pt of previewPoints(); track $index) {
+                      <circle
+                        [attr.cx]="pt.cx"
+                        [attr.cy]="pt.cy"
+                        r="18"
+                        [attr.stroke]="pt.color"
+                        stroke-width="5"
+                        fill="transparent"
+                      />
+                      @if (pt.label) {
+                        <text
+                          [attr.x]="pt.cx"
+                          [attr.y]="pt.cy + 5"
+                          text-anchor="middle"
+                          font-size="14"
+                          font-weight="bold"
+                          fill="#ffffff"
+                        >
+                          {{ pt.label }}
+                        </text>
+                      }
+                    }
+                  </svg>
+                }
+              </div>
+
+              <!-- Proposals checklist -->
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between text-xs px-1">
+                  <span class="font-semibold">
+                    {{
+                      'autoRoutes.selectedSummary'
+                        | translate
+                          : {
+                              selected: selectedCount(),
+                              total: proposals().length,
+                            }
+                    }}
+                  </span>
+                  <div class="flex gap-2">
+                    <button
+                      tuiButton
+                      type="button"
+                      size="xs"
+                      appearance="flat"
+                      (click.zoneless)="setAllSelected(true)"
+                    >
+                      {{ 'autoRoutes.selectAll' | translate }}
+                    </button>
+                    <button
+                      tuiButton
+                      type="button"
+                      size="xs"
+                      appearance="flat"
+                      (click.zoneless)="setAllSelected(false)"
+                    >
+                      {{ 'autoRoutes.selectNone' | translate }}
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  class="flex flex-col gap-1.5 max-h-[44vh] overflow-y-auto pr-1"
+                >
+                  @for (p of proposals(); track p.id) {
+                    <div
+                      class="flex items-center gap-2 p-2 rounded-xl border transition-colors cursor-pointer"
+                      [class.border-(--tui-border-focus)]="
+                        activeProposalId() === p.id
+                      "
+                      [class.border-(--tui-border-normal)]="
+                        activeProposalId() !== p.id
+                      "
+                      (click.zoneless)="activeProposalId.set(p.id)"
+                    >
+                      <input
+                        tuiCheckbox
+                        type="checkbox"
+                        [ngModel]="p.selected"
+                        (ngModelChange)="toggleProposal(p.id, $event)"
+                        (click.zoneless)="$event.stopPropagation()"
+                      />
+                      <app-grade
+                        [grade]="p.grade"
+                        [kind]="boulderKind"
+                        size="xs"
+                      />
+                      <div class="flex-1 min-w-0">
+                        <div class="text-sm font-medium truncate">
+                          {{ p.name }}
+                        </div>
+                        <div class="text-xs opacity-65">
+                          {{
+                            (p.isTraverse
+                              ? 'autoRoutes.traverseLabel'
+                              : 'autoRoutes.boulderLabel'
+                            ) | translate
+                          }}
+                          · {{ p.movesCount }}
+                          {{ 'autoRoutes.movesUnit' | translate }}
+                        </div>
+                      </div>
+                    </div>
+                  } @empty {
+                    <p class="text-sm opacity-70 p-4 text-center">
+                      {{ 'autoRoutes.noProposals' | translate }}
+                    </p>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </tui-scrollbar>
+
+      <div class="lw-form-sheet-footer">
+        @if (step() === 'routes') {
+          <button
+            tuiButton
+            size="m"
+            appearance="flat"
+            type="button"
+            [disabled]="isSaving()"
+            (click.zoneless)="step.set('holds')"
+          >
+            {{ 'autoRoutes.backToHolds' | translate }}
+          </button>
+        }
+        <div class="grow"></div>
+        <button
+          tuiButton
+          size="m"
+          appearance="flat"
+          type="button"
+          [disabled]="isSaving()"
+          (click.zoneless)="cancel()"
+        >
+          {{ 'cancel' | translate }}
+        </button>
+
+        @if (step() === 'holds') {
+          <button
+            tuiButton
+            size="m"
+            appearance="primary"
+            type="button"
+            [disabled]="holds().length < 4 || isDetecting() || isSaving()"
+            (click.zoneless)="proceedToRoutes()"
+          >
+            {{ 'autoRoutes.nextStep' | translate }}
+          </button>
+        } @else {
+          <button
+            tuiButton
+            size="m"
+            appearance="primary"
+            type="button"
+            [disabled]="selectedCount() === 0 || isSaving()"
+            (click.zoneless)="saveSelectedRoutes()"
+          >
+            {{
+              (isSaving() ? 'autoRoutes.saving' : 'autoRoutes.createSelected')
+                | translate: { count: selectedCount() }
+            }}
+          </button>
+        }
+      </div>
+    </div>
+  `,
+  host: { class: 'flex grow min-h-0' },
+})
+export class AutoGenerateRoutesDialogComponent implements OnInit {
+  private readonly ctx =
+    injectContext<TuiDialogContext<number, AutoGenerateRoutesDialogData>>();
+  private readonly holdDetector = inject(HoldDetectorService);
+  private readonly indoor = inject(IndoorService);
+  private readonly toast = inject(ToastService);
+
+  protected readonly data = this.ctx.data;
+  protected readonly gradeOptions = GRADE_OPTIONS;
+  protected readonly boulderKind = ClimbingKinds.BOULDER;
+
+  protected readonly step = signal<WizardStep>('holds');
+  protected readonly tool = signal<HoldEditTool>('calibrate');
+  protected readonly holds = signal<DetectedHold[]>([]);
+  protected readonly proposals = signal<GeneratedRouteProposal[]>([]);
+  protected readonly activeProposalId = signal<string | null>(null);
+
+  protected readonly isLoadingHolds = signal(true);
+  protected readonly isDetecting = signal(false);
+  protected readonly isRecalibrating = signal(false);
+  protected readonly isSaving = signal(false);
+  protected readonly detectionStage = signal<HoldDetectionStage | null>(null);
+
+  protected readonly totalCount = signal<number>(
+    this.data.defaultCount ?? DEFAULT_ROUTE_GENERATION_CONFIG.totalCount,
+  );
+  protected readonly minGrade = signal<number>(
+    DEFAULT_ROUTE_GENERATION_CONFIG.minGrade,
+  );
+  protected readonly maxGrade = signal<number>(
+    DEFAULT_ROUTE_GENERATION_CONFIG.maxGrade,
+  );
+  protected readonly includeTraverses = signal<boolean>(
+    DEFAULT_ROUTE_GENERATION_CONFIG.includeTraverses,
+  );
+
+  private holdsDirty = false;
+  private manualCounter = 1;
+
+  protected readonly hasExistingRoutes = computed(
+    () => (this.data.existingPaths?.length ?? 0) > 0,
+  );
+
+  protected readonly toolIndex = computed(() => {
+    const t = this.tool();
+    return t === 'calibrate' ? 0 : t === 'add' ? 1 : 2;
+  });
+
+  protected readonly detectionStatusKey = computed(() => {
+    const stage = this.detectionStage();
+    if (stage === 'loading-model') return 'autoRoutes.statusLoadingModel';
+    if (stage === 'preprocessing') return 'autoRoutes.statusPreprocessing';
+    if (stage === 'inferring') return 'autoRoutes.statusInferring';
+    if (stage === 'postprocessing') return 'autoRoutes.statusPostprocessing';
+    return 'autoRoutes.statusLoadingHolds';
+  });
+
+  protected readonly selectedCount = computed(
+    () => this.proposals().filter((p) => p.selected).length,
+  );
+
+  protected readonly renderedHolds = computed(() =>
+    this.holds().map((hold) => {
+      const effDiff = Math.round(getEffectiveHoldDifficulty(hold));
+      const stroke =
+        hold.role === 'foot'
+          ? '#38bdf8'
+          : (DIFFICULTY_COLORS[effDiff] ?? '#eab308');
+      const r = Math.max(
+        10,
+        Math.min(28, Math.round(((hold.w + hold.h) / 4) * 1000)),
+      );
+      return {
+        id: hold.id,
+        hold,
+        cx: Math.round(hold.x * 1000),
+        cy: Math.round(hold.y * 1000),
+        r,
+        stroke,
+        dash: hold.role === 'foot' ? '6 4' : null,
+      };
+    }),
+  );
+
+  protected readonly previewPoints = computed(() => {
+    const activeId = this.activeProposalId();
+    const proposal =
+      this.proposals().find((p) => p.id === activeId) ?? this.proposals()[0];
+    if (!proposal) return [];
+    let handIdx = 1;
+    return proposal.path.points.map((pt) => {
+      const isFoot = pt.state === 'foot';
+      const color =
+        pt.state === 'start'
+          ? '#22c55e'
+          : pt.state === 'top'
+            ? '#ef4444'
+            : isFoot
+              ? '#38bdf8'
+              : proposal.color;
+      const label = proposal.isTraverse && !isFoot ? String(handIdx++) : null;
+      return {
+        cx: Math.round(pt.x * 1000),
+        cy: Math.round(pt.y * 1000),
+        color,
+        label,
+      };
+    });
+  });
+
+  async ngOnInit(): Promise<void> {
+    try {
+      const saved = await this.indoor.getTopoHolds(this.data.topoId);
+      if (saved.length > 0) {
+        this.holds.set(saved);
+        this.isLoadingHolds.set(false);
+        return;
+      }
+    } catch (e) {
+      console.error('[AutoGenerateRoutesDialog] Failed loading saved holds', e);
+    } finally {
+      this.isLoadingHolds.set(false);
+    }
+
+    await this.runDetection();
+  }
+
+  onImageLoad(_event: Event): void {
+    // Aspect ratio is handled natively by the image container
+  }
+
+  onToolChange(index: number): void {
+    this.tool.set(index === 0 ? 'calibrate' : index === 1 ? 'add' : 'delete');
+  }
+
+  onTotalCountChange(val: number): void {
+    const parsed = Number(val);
+    if (!Number.isNaN(parsed)) {
+      this.totalCount.set(Math.min(50, Math.max(1, Math.round(parsed))));
+    }
+  }
+
+  async runDetection(): Promise<void> {
+    if (this.isDetecting()) return;
+    this.isDetecting.set(true);
+    try {
+      const detected = await this.holdDetector.detectFromImageUrl(
+        this.data.imageUrl,
+        {
+          onProgress: (stage) => this.detectionStage.set(stage),
+        },
+      );
+      this.holds.set(detected);
+      this.holdsDirty = true;
+    } catch (e) {
+      console.error('[AutoGenerateRoutesDialog] YOLO detection error', e);
+      handleErrorToast(e, this.toast);
+    } finally {
+      this.isDetecting.set(false);
+      this.detectionStage.set(null);
+    }
+  }
+
+  async recalibrateFromAscents(): Promise<void> {
+    if (this.isRecalibrating()) return;
+    this.isRecalibrating.set(true);
+    try {
+      if (this.holdsDirty) {
+        const saved = await this.indoor.saveTopoHolds(
+          this.data.topoId,
+          this.holds(),
+        );
+        this.holds.set(saved);
+        this.holdsDirty = false;
+      }
+      await this.indoor.recalibrateTopoHolds(this.data.topoId);
+      const refreshed = await this.indoor.getTopoHolds(this.data.topoId);
+      this.holds.set(refreshed);
+      this.toast.success('autoRoutes.recalibratedToast');
+    } catch (e) {
+      console.error('[AutoGenerateRoutesDialog] Recalibration error', e);
+      handleErrorToast(e, this.toast);
+    } finally {
+      this.isRecalibrating.set(false);
+    }
+  }
+
+  onOverlayClick(event: Event): void {
+    if (this.tool() !== 'add' || !(event instanceof MouseEvent)) return;
+    const target = event.currentTarget as SVGSVGElement;
+    const rect = target.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    const x = Math.min(
+      1,
+      Math.max(0, (event.clientX - rect.left) / rect.width),
+    );
+    const y = Math.min(
+      1,
+      Math.max(0, (event.clientY - rect.top) / rect.height),
+    );
+
+    const newHold: DetectedHold = {
+      id: `manual-${this.manualCounter++}`,
+      x: Number(x.toFixed(4)),
+      y: Number(y.toFixed(4)),
+      w: 0.035,
+      h: 0.035,
+      confidence: 1,
+      source: 'manual',
+      role: 'both',
+      difficulty: 3,
+      calibrated_difficulty: null,
+      route_samples: 0,
+      ascent_samples: 0,
+    };
+    this.holds.update((list) => [...list, newHold]);
+    this.holdsDirty = true;
+  }
+
+  onHoldClick(hold: DetectedHold, event: Event): void {
+    event.stopPropagation();
+    const currentTool = this.tool();
+    if (currentTool === 'delete') {
+      this.holds.update((list) => list.filter((h) => h.id !== hold.id));
+      this.holdsDirty = true;
+      return;
+    }
+    if (currentTool === 'calibrate') {
+      const nextDiff = hold.difficulty >= 5 ? 1 : hold.difficulty + 1;
+      this.holds.update((list) =>
+        list.map((h) =>
+          h.id === hold.id
+            ? { ...h, difficulty: nextDiff, calibrated_difficulty: null }
+            : h,
+        ),
+      );
+      this.holdsDirty = true;
+    }
+  }
+
+  onHoldContextMenu(hold: DetectedHold, event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const nextRole = hold.role === 'foot' ? 'both' : 'foot';
+    this.holds.update((list) =>
+      list.map((h) => (h.id === hold.id ? { ...h, role: nextRole } : h)),
+    );
+    this.holdsDirty = true;
+  }
+
+  async proceedToRoutes(): Promise<void> {
+    if (this.holds().length < 4) return;
+    if (this.holdsDirty) {
+      this.isSaving.set(true);
+      try {
+        const saved = await this.indoor.saveTopoHolds(
+          this.data.topoId,
+          this.holds(),
+        );
+        this.holds.set(saved);
+        this.holdsDirty = false;
+      } catch (e) {
+        console.error('[AutoGenerateRoutesDialog] Failed saving holds', e);
+        handleErrorToast(e, this.toast);
+        this.isSaving.set(false);
+        return;
+      }
+      this.isSaving.set(false);
+    }
+
+    this.generateProposals();
+    this.step.set('routes');
+  }
+
+  generateProposals(): void {
+    const generated = generateSprayWallRoutes(
+      this.holds(),
+      {
+        totalCount: this.totalCount(),
+        minGrade: this.minGrade(),
+        maxGrade: this.maxGrade(),
+        includeTraverses: this.includeTraverses(),
+      },
+      this.data.existingPaths ?? [],
+    );
+    this.proposals.set(generated);
+    this.activeProposalId.set(generated[0]?.id ?? null);
+  }
+
+  toggleProposal(id: string, selected: boolean): void {
+    this.proposals.update((list) =>
+      list.map((p) => (p.id === id ? { ...p, selected } : p)),
+    );
+  }
+
+  setAllSelected(selected: boolean): void {
+    this.proposals.update((list) => list.map((p) => ({ ...p, selected })));
+  }
+
+  async saveSelectedRoutes(): Promise<void> {
+    const toCreate = this.proposals().filter((p) => p.selected);
+    if (toCreate.length === 0 || this.isSaving()) return;
+
+    this.isSaving.set(true);
+    try {
+      const created = await this.indoor.createGeneratedRoutesBatch(
+        this.data.centerId,
+        this.data.topoId,
+        toCreate,
+        this.data.nextRouteNumber ?? 0,
+      );
+      this.toast.success('autoRoutes.createdToast');
+      this.ctx.completeWith(created.length);
+    } catch (e) {
+      console.error('[AutoGenerateRoutesDialog] Failed saving batch routes', e);
+      handleErrorToast(e, this.toast);
+    } finally {
+      this.isSaving.set(false);
+    }
+  }
+
+  cancel(): void {
+    this.ctx.completeWith(0);
+  }
+}
+
+export default AutoGenerateRoutesDialogComponent;

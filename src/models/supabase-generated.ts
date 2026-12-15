@@ -2654,6 +2654,69 @@ export type Database = {
           },
         ];
       };
+      indoor_topo_holds: {
+        Row: {
+          ascent_samples: number;
+          calibrated_difficulty: number | null;
+          confidence: number;
+          created_at: string;
+          difficulty: number;
+          h: number;
+          id: string;
+          role: string;
+          route_samples: number;
+          source: string;
+          topo_id: string;
+          updated_at: string;
+          w: number;
+          x: number;
+          y: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          ascent_samples?: number;
+          calibrated_difficulty?: number | null;
+          confidence?: number;
+          created_at?: string;
+          difficulty?: number;
+          h?: number;
+          id?: string;
+          role?: string;
+          route_samples?: number;
+          source?: string;
+          topo_id: string;
+          updated_at?: string;
+          w?: number;
+          x: number;
+          y: number;
+        };
+        Update: {
+          ascent_samples?: number;
+          calibrated_difficulty?: number | null;
+          confidence?: number;
+          created_at?: string;
+          difficulty?: number;
+          h?: number;
+          id?: string;
+          role?: string;
+          route_samples?: number;
+          source?: string;
+          topo_id?: string;
+          updated_at?: string;
+          w?: number;
+          x?: number;
+          y?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'indoor_topo_holds_topo_id_fkey';
+            columns: ['topo_id'];
+            isOneToOne: false;
+            referencedRelation: 'indoor_topos';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       indoor_topo_photos: {
         Row: {
           created_at: string;
@@ -4502,6 +4565,7 @@ export type Database = {
         Args: { user_a: string; user_b: string };
         Returns: boolean;
       };
+      immutable_unaccent_lower: { Args: { input: string }; Returns: string };
       import_8a_ascents: {
         Args: { ascents: Json };
         Returns: Database['public']['CompositeTypes']['import_8a_ascents_result'];
@@ -4627,6 +4691,10 @@ export type Database = {
       postgis_wagyu_version: {
         Args: Record<PropertyKey, never>;
         Returns: string;
+      };
+      recalibrate_indoor_topo_holds: {
+        Args: { p_topo_id: string };
+        Returns: number;
       };
       reject_follow_request: {
         Args: { p_request_id: number };

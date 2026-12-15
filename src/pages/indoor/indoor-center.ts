@@ -401,18 +401,6 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                               }
                             </div>
                           }
-
-                          @if (canCreateRoute()) {
-                            <button
-                              tuiButton
-                              appearance="textfield"
-                              size="s"
-                              iconStart="@tui.plus"
-                              (click.zoneless)="createRoute()"
-                            >
-                              {{ 'new' | translate }}
-                            </button>
-                          }
                         </div>
 
                         <div
@@ -954,11 +942,6 @@ export class IndoorCenterComponent {
     return this.authState.isAdmin();
   });
 
-  protected readonly canCreateRoute = computed(() => {
-    const center = this.center();
-    return this.authState.canCreateIndoorRoute(center);
-  });
-
   protected readonly canEdit = computed(() => {
     const center = this.center();
     if (!center) return false;
@@ -1226,13 +1209,4 @@ export class IndoorCenterComponent {
     'friday',
     'saturday',
   ][new Date().getDay()];
-
-  async createRoute(): Promise<void> {
-    const id = this.center()?.id;
-    if (!id) return;
-    const success = await this.indoor.openIndoorRouteForm(id);
-    if (success) {
-      this.centerRoutesResource.reload();
-    }
-  }
 }

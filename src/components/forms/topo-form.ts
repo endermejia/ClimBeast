@@ -126,6 +126,13 @@ import { GradeComponent } from '../ui/avatar-grade';
             />
           </tui-textfield>
 
+          @if (isIndoor() && !isEdit() && archiveSourceTopoId()) {
+            <div class="flex items-center gap-2 px-1 text-xs opacity-75">
+              <tui-icon icon="@tui.info" class="shrink-0" />
+              <span>{{ 'topos.newVersionArchiveHint' | translate }}</span>
+            </div>
+          }
+
           <!-- Visibility indicator -->
           @let crag = outdoorDataService.cragDetail();
           @if (!isIndoor() && crag) {
@@ -211,17 +218,6 @@ import { GradeComponent } from '../ui/avatar-grade';
                 />
               </tui-textfield>
             </div>
-          }
-
-          @if (isIndoor()) {
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input
-                tuiCheckbox
-                type="checkbox"
-                [formField]="topoForm.legacy"
-              />
-              <span>{{ 'topos.markAsLegacy' | translate }}</span>
-            </label>
           }
 
           <section class="grid gap-3">
@@ -378,77 +374,108 @@ import { GradeComponent } from '../ui/avatar-grade';
             </div>
           }
 
-          <div class="mt-4">
-            <div class="flex items-center justify-between mb-2">
-              <h3 class="text-lg font-semibold">
-                {{ 'topos.manageRoutes' | translate }}
-              </h3>
-              @if (isIndoor() && canCreateRoute()) {
+          @if (!isIndoor()) {
+            <div class="mt-4">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-lg font-semibold">
+                  {{ 'topos.manageRoutes' | translate }}
+                </h3>
+              </div>
+              <tui-textfield
+                multi
+                tuiChevron
+                [stringify]="stringifyRoute"
+                [disabledItemHandler]="strings"
+                [identityMatcher]="routeIdentityMatcher"
+              >
+                <label tuiLabel for="routes-select">{{
+                  'routes' | translate
+                }}</label>
+                <input
+                  tuiInputChip
+                  id="routes-select"
+                  autocomplete="off"
+                  [ngModel]="model().selectedRoutes"
+                  (ngModelChange)="onSelectedRoutesChange($event)"
+                  name="selectedRoutes"
+                  [placeholder]="'select' | translate"
+                />
+                <tui-input-chip *tuiItem />
+                <tui-data-list *tuiDropdown>
+                  <tui-opt-group
+                    [label]="'routes' | translate"
+                    tuiMultiSelectGroup
+                  >
+                    @for (
+                      route of availableRoutes() | tuiFilterByInput;
+                      track route.id
+                    ) {
+                      <button type="button" new tuiOption [value]="route">
+                        <div tuiCell size="s">
+                          <app-grade
+                            [grade]="route.grade ?? 0"
+                            [kind]="route.climbing_kind"
+                          />
+                          <div tuiTitle>
+                            {{ route.name }}
+                            @if (routeIdsInOtherTopos().has(route.id)) {
+                              <tui-icon
+                                icon="@tui.image"
+                                class="text-xs opacity-50"
+                                style="font-size: 0.85rem"
+                              />
+                            }
+                          </div>
+                        </div>
+                      </button>
+                    }
+                  </tui-opt-group>
+                </tui-data-list>
+              </tui-textfield>
+            </div>
+          }
+
+          @if (isIndoor() && isEdit()) {
+            <div
+              class="pt-3 border-t border-(--tui-border-normal) flex flex-col gap-2"
+            >
+              @if (canCreateTopo()) {
                 <button
                   tuiButton
                   type="button"
-                  appearance="flat"
-                  size="s"
-                  iconStart="@tui.plus"
-                  class="rounded-full!"
-                  (click)="createNewIndoorRoute()"
+                  size="m"
+                  appearance="secondary"
+                  iconStart="@tui.image-plus"
+                  class="w-full"
+                  [disabled]="isUpdatingLegacy()"
+                  (click.zoneless)="createNewTopoVersion()"
                 >
-                  {{ 'routes.newTitle' | translate }}
+                  {{ 'topos.createNewVersionAction' | translate }}
                 </button>
               }
+              <button
+                tuiButton
+                type="button"
+                size="m"
+                class="w-full"
+                [appearance]="
+                  model().legacy ? 'secondary' : 'secondary-destructive'
+                "
+                [iconStart]="
+                  model().legacy ? '@tui.archive-restore' : '@tui.archive'
+                "
+                [disabled]="isUpdatingLegacy()"
+                (click.zoneless)="toggleIndoorTopoLegacy()"
+              >
+                {{
+                  (model().legacy
+                    ? 'topos.unmarkAsLegacyAction'
+                    : 'topos.markAsLegacyAction'
+                  ) | translate
+                }}
+              </button>
             </div>
-            <tui-textfield
-              multi
-              tuiChevron
-              [stringify]="stringifyRoute"
-              [disabledItemHandler]="strings"
-              [identityMatcher]="routeIdentityMatcher"
-            >
-              <label tuiLabel for="routes-select">{{
-                'routes' | translate
-              }}</label>
-              <input
-                tuiInputChip
-                id="routes-select"
-                autocomplete="off"
-                [ngModel]="model().selectedRoutes"
-                (ngModelChange)="onSelectedRoutesChange($event)"
-                name="selectedRoutes"
-                [placeholder]="'select' | translate"
-              />
-              <tui-input-chip *tuiItem />
-              <tui-data-list *tuiDropdown>
-                <tui-opt-group
-                  [label]="'routes' | translate"
-                  tuiMultiSelectGroup
-                >
-                  @for (
-                    route of availableRoutes() | tuiFilterByInput;
-                    track route.id
-                  ) {
-                    <button type="button" new tuiOption [value]="route">
-                      <div tuiCell size="s">
-                        <app-grade
-                          [grade]="route.grade ?? 0"
-                          [kind]="route.climbing_kind"
-                        />
-                        <div tuiTitle>
-                          {{ route.name }}
-                          @if (routeIdsInOtherTopos().has(route.id)) {
-                            <tui-icon
-                              icon="@tui.image"
-                              class="text-xs opacity-50"
-                              style="font-size: 0.85rem"
-                            />
-                          }
-                        </div>
-                      </div>
-                    </button>
-                  }
-                </tui-opt-group>
-              </tui-data-list>
-            </tui-textfield>
-          </div>
+          }
         </div>
       </tui-scrollbar>
 
@@ -506,6 +533,8 @@ export class TopoFormComponent {
       center?: IndoorCenterDto;
       indoorTopoData?: IndoorTopoFormData;
       initialRoutes?: (IndoorRouteDto & { path?: TopoPath | null })[];
+      initialName?: string;
+      archiveSourceTopoId?: string;
     }
   > | null = (() => {
     try {
@@ -522,6 +551,8 @@ export class TopoFormComponent {
             center?: IndoorCenterDto;
             indoorTopoData?: IndoorTopoFormData;
             initialRoutes?: (IndoorRouteDto & { path?: TopoPath | null })[];
+            initialName?: string;
+            archiveSourceTopoId?: string;
           }
         >
       >();
@@ -583,6 +614,20 @@ export class TopoFormComponent {
     const centerId = this.centerId();
     return centerId ? this.authState.canCreateIndoorInCenter(centerId) : false;
   });
+
+  readonly canCreateTopo = computed<boolean>(() => {
+    if (!this.isIndoor()) return false;
+    const center = this.effectiveCenter();
+    if (center) {
+      return this.authState.canCreateIndoorTopo(center);
+    }
+    const centerId = this.centerId();
+    return centerId ? this.authState.canCreateIndoorInCenter(centerId) : false;
+  });
+
+  protected readonly archiveSourceTopoId = computed<string | undefined>(
+    () => this._dialogCtx?.data?.archiveSourceTopoId,
+  );
 
   private readonly dialogCragId = this._dialogCtx?.data?.cragId;
   private readonly dialogTopoData = computed(() => {
@@ -653,6 +698,7 @@ export class TopoFormComponent {
   protected readonly photoValue = computed(() => this.model().photoControl);
   protected readonly previewUrl = signal<string | null>(null);
   protected readonly isProcessingPhoto = signal(false);
+  protected readonly isUpdatingLegacy = signal(false);
   protected readonly isExistingPhotoDeleted = signal(false);
   protected pendingPaths = signal<
     {
@@ -820,6 +866,7 @@ export class TopoFormComponent {
   });
 
   private hasManualEdits = false;
+  private hasPersistedChanges = false;
   private readonly unsavedGuard = this.unsavedChanges.register(
     () =>
       this.topoForm().dirty() ||
@@ -880,13 +927,22 @@ export class TopoFormComponent {
       () => {
         if (!this.isIndoor()) return;
         const data = this._dialogCtx?.data?.indoorTopoData;
-        if (!data) return;
-        this.model.update((m) => ({
-          ...m,
-          name: data.name,
-          photo: data.image_url || data.photo || null,
-          legacy: data.legacy || false,
-        }));
+        if (data) {
+          this.model.update((m) => ({
+            ...m,
+            name: data.name,
+            photo: data.image_url || data.photo || null,
+            legacy: data.legacy || false,
+          }));
+          return;
+        }
+        const initialName = this._dialogCtx?.data?.initialName;
+        if (initialName) {
+          this.model.update((m) => ({
+            ...m,
+            name: initialName,
+          }));
+        }
       },
       { allowSignalWrites: true },
     );
@@ -1008,7 +1064,7 @@ export class TopoFormComponent {
 
   async onSubmit(event: Event): Promise<void> {
     event.preventDefault();
-    submit(this.topoForm, async () => {
+    await submit(this.topoForm, async () => {
       if (this.isIndoor()) {
         const centerId = this._dialogCtx?.data?.centerId;
         if (!centerId) return;
@@ -1062,6 +1118,10 @@ export class TopoFormComponent {
           } else {
             const topo = await this.indoor.createTopo(payload);
             topoId = topo?.id;
+            const archiveSourceTopoId = this.archiveSourceTopoId();
+            if (topoId && archiveSourceTopoId) {
+              await this.indoor.setTopoLegacy(archiveSourceTopoId, true);
+            }
             this.toast.success('messages.toasts.topoCreated');
           }
 
@@ -1134,9 +1194,34 @@ export class TopoFormComponent {
             this.indoor.reloadCenterRoutes();
           }
 
+          if (!indoorTopoData && topoId && finalImageUrl) {
+            const shouldGenerate = await this.appDialogs.confirm({
+              labelKey: 'autoRoutes.suggestTitle',
+              contentKey: 'autoRoutes.suggestConfirm',
+              yesKey: 'autoRoutes.suggestAccept',
+              noKey: 'autoRoutes.suggestLater',
+              appearance: 'primary',
+            });
+            if (shouldGenerate) {
+              const imageUrl = this.supabase.getPublicUrl(
+                'indoor-assets',
+                finalImageUrl,
+              );
+              await this.indoor.openAutoGenerateRoutesDialog({
+                centerId,
+                topoId,
+                topoName: name,
+                imageUrl,
+                defaultCount: 25,
+              });
+            }
+          }
+
           this.unsavedGuard.markClean();
           if (this._dialogCtx) {
-            this._dialogCtx.completeWith(true);
+            this._dialogCtx.completeWith(
+              !indoorTopoData && topoId ? topoId : true,
+            );
           }
         } catch (e) {
           console.error('[TopoFormComponent] Error submitting indoor topo:', e);
@@ -1527,6 +1612,70 @@ export class TopoFormComponent {
     }
   }
 
+  async createNewTopoVersion(): Promise<void> {
+    if (!this.isIndoor() || !this.isEdit() || this.isUpdatingLegacy()) return;
+    const centerId = this.centerId();
+    const sourceTopo = this._dialogCtx?.data?.indoorTopoData;
+    if (!centerId || !sourceTopo) return;
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
+
+    const currentName = this.model().name.trim() || sourceTopo.name;
+    const result = await this.indoor.openIndoorTopoForm(
+      centerId,
+      undefined,
+      this.effectiveCenter() ?? undefined,
+      {
+        initialName: currentName,
+        archiveSourceTopoId: this.model().legacy ? undefined : sourceTopo.id,
+      },
+    );
+
+    if (result) {
+      this.unsavedGuard.markClean();
+      if (this._dialogCtx) {
+        this._dialogCtx.completeWith(result);
+      }
+    }
+  }
+
+  async toggleIndoorTopoLegacy(): Promise<void> {
+    if (!this.isIndoor() || !this.isEdit() || this.isUpdatingLegacy()) return;
+    const topoId = this._dialogCtx?.data?.indoorTopoData?.id;
+    if (!topoId) return;
+
+    const targetLegacy = !this.model().legacy;
+    const confirmed = await this.appDialogs.confirm({
+      labelKey: targetLegacy
+        ? 'topos.markAsLegacyConfirmTitle'
+        : 'topos.unmarkAsLegacyConfirmTitle',
+      contentKey: targetLegacy
+        ? 'topos.markAsLegacyConfirm'
+        : 'topos.unmarkAsLegacyConfirm',
+      yesKey: 'accept',
+      noKey: 'cancel',
+      appearance: targetLegacy ? 'primary-destructive' : 'primary',
+    });
+    if (!confirmed) return;
+
+    this.isUpdatingLegacy.set(true);
+    try {
+      await this.indoor.setTopoLegacy(topoId, targetLegacy);
+      this.model.update((m) => ({ ...m, legacy: targetLegacy }));
+      this.hasPersistedChanges = true;
+      this.indoorRoutes.reload();
+      this.toast.success(
+        targetLegacy
+          ? 'messages.toasts.topoMarkedLegacy'
+          : 'messages.toasts.topoUnmarkedLegacy',
+      );
+    } catch (e) {
+      console.error('[TopoFormComponent] Error updating topo legacy:', e);
+      handleErrorToast(e, this.toast);
+    } finally {
+      this.isUpdatingLegacy.set(false);
+    }
+  }
+
   async goBack(): Promise<void> {
     if (!(await this.unsavedGuard.confirmIfDirty())) return;
     const idsToDelete = this.pendingNewIndoorRouteIds();
@@ -1534,7 +1683,11 @@ export class TopoFormComponent {
       void Promise.all(idsToDelete.map((id) => this.indoor.deleteRoute(id)));
     }
     if (this._dialogCtx) {
-      this._dialogCtx.$implicit.complete();
+      if (this.hasPersistedChanges) {
+        this._dialogCtx.completeWith(true);
+      } else {
+        this._dialogCtx.$implicit.complete();
+      }
     } else {
       this.location.back();
     }

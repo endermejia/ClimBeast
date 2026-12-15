@@ -1,0 +1,60 @@
+import type { Database } from './supabase-generated';
+import type { TopoPath } from './topo.model';
+
+export type HoldSource = 'yolo' | 'manual' | 'inferred';
+export type HoldRole = 'hand' | 'foot' | 'both';
+
+export type IndoorTopoHoldDto =
+  Database['public']['Tables']['indoor_topo_holds']['Row'];
+export type IndoorTopoHoldInsertDto =
+  Database['public']['Tables']['indoor_topo_holds']['Insert'];
+
+export interface DetectedHold {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  confidence: number;
+  source: HoldSource;
+  role: HoldRole;
+  difficulty: number;
+  calibrated_difficulty?: number | null;
+  route_samples?: number;
+  ascent_samples?: number;
+}
+
+export interface RouteGenerationConfig {
+  totalCount: number;
+  boulderRatio: number;
+  minGrade: number;
+  maxGrade: number;
+  minBoulderMoves: number;
+  maxBoulderMoves: number;
+  minTraverseMoves: number;
+  maxTraverseMoves: number;
+  includeTraverses: boolean;
+}
+
+export interface GeneratedRouteProposal {
+  id: string;
+  selected: boolean;
+  name: string;
+  grade: number;
+  isTraverse: boolean;
+  movesCount: number;
+  path: TopoPath;
+  color: string;
+}
+
+export const DEFAULT_ROUTE_GENERATION_CONFIG: RouteGenerationConfig = {
+  totalCount: 25,
+  boulderRatio: 0.72, // ~18 boulders + ~7 traverses when totalCount = 25
+  minGrade: 10, // 5a
+  maxGrade: 23, // 7b+
+  minBoulderMoves: 4,
+  maxBoulderMoves: 10,
+  minTraverseMoves: 8,
+  maxTraverseMoves: 18,
+  includeTraverses: true,
+};

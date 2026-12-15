@@ -792,4 +792,48 @@ describe('IndoorService - Admin Requests', () => {
       expect(result).toEqual(created);
     });
   });
+
+  describe('setTopoLegacy', () => {
+    it('marks topo and all related routes as legacy and can reverse it', async () => {
+      const updateTopoEq = vi.fn().mockResolvedValue({ error: null });
+      const updateTopo = vi.fn().mockReturnValue({ eq: updateTopoEq });
+      const selectTopoRoutesEq = vi.fn().mockResolvedValue({
+        data: [{ route_id: 'r-1' }, { route_id: 'r-2' }],
+        error: null,
+      });
+      const updateDirectRoutesEq = vi.fn().mockResolvedValue({ error: null });
+      const updateLinkedRoutesIn = vi.fn().mockResolvedValue({ error: null });
+      const updateRoutes = vi.fn().mockReturnValue({
+        eq: updateDirectRoutesEq,
+        in: updateLinkedRoutesIn,
+      });
+
+      vi.spyOn(mockSupabase.client, 'from').mockImplementation((table) => {
+        if (table === 'indoor_topos') {
+          return { update: updateTopo } as unknown as ReturnType<
+            typeof mockSupabase.client.from
+          >;
+        }
+        if (table === 'indoor_topo_routes') {
+          return {
+            select: vi.fn().mockReturnValue({ eq: selectTopoRoutesEq }),
+          } as unknown as ReturnType<typeof mockSupabase.client.from>;
+        }
+        return { update: updateRoutes } as unknown as ReturnType<
+          typeof mockSupabase.client.from
+        >;
+      });
+
+      await expect(service.setTopoLegacy('topo-1', true)).resolves.toBe(true);
+      expect(updateTopo).toHaveBeenCalledWith({ legacy: true });
+      expect(updateTopoEq).toHaveBeenCalledWith('id', 'topo-1');
+      expect(updateRoutes).toHaveBeenCalledWith({ legacy: true });
+      expect(updateDirectRoutesEq).toHaveBeenCalledWith('topo_id', 'topo-1');
+      expect(updateLinkedRoutesIn).toHaveBeenCalledWith('id', ['r-1', 'r-2']);
+
+      await expect(service.setTopoLegacy('topo-1', false)).resolves.toBe(true);
+      expect(updateTopo).toHaveBeenLastCalledWith({ legacy: false });
+      expect(updateRoutes).toHaveBeenLastCalledWith({ legacy: false });
+    });
+  });
 });

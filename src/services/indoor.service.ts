@@ -6,13 +6,22 @@ import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 
+import {
+  AutoGenerateRoutesDialogComponent,
+  type AutoGenerateRoutesDialogData,
+} from '../components/dialogs/auto-generate-routes-dialog';
 import { IndoorCenterFormComponent } from '../components/forms/indoor-center-form';
 import IndoorRouteFormComponent from '../components/forms/indoor-route-form';
 import TopoFormComponent from '../components/forms/topo-form';
 
 import {
+  ClimbingKinds,
+  DetectedHold,
   EquipperDto,
   EquipperWithAvatar,
+  GeneratedRouteProposal,
+  HoldRole,
+  HoldSource,
   IndoorAscentDto,
   IndoorAscentInsertDto,
   IndoorAscentQueryRow,
@@ -25,12 +34,14 @@ import {
   IndoorRouteWithExtras,
   IndoorSaleDto,
   IndoorTopoDto,
+  IndoorTopoHoldDto,
   IndoorTopoListItem,
   IndoorTopoQueryRow,
   IndoorTopoRouteWithRoute,
   IndoorVoucherDto,
   IndoorVoucherPurchaseWithVoucher,
   RouteAscentWithExtras,
+  topoPathToJson,
 } from '../models';
 import type { TopoPath } from '../models/topo.model';
 
@@ -675,6 +686,52 @@ export class IndoorService {
     return true;
   }
 
+  async setTopoLegacy(topoId: string, legacy: boolean): Promise<boolean> {
+    if (!this.isBrowser) return false;
+    await this.supabase.whenReady();
+
+    const { error: topoError } = await this.supabase.client
+      .from('indoor_topos')
+      .update({ legacy })
+      .eq('id', topoId);
+    if (topoError) throw topoError;
+
+    const { data: topoRoutes, error: topoRoutesError } =
+      await this.supabase.client
+        .from('indoor_topo_routes')
+        .select('route_id')
+        .eq('topo_id', topoId);
+    if (topoRoutesError) throw topoRoutesError;
+
+    const { error: directRoutesError } = await this.supabase.client
+      .from('indoor_routes')
+      .update({ legacy })
+      .eq('topo_id', topoId);
+    if (directRoutesError) throw directRoutesError;
+
+    const routeIds = Array.from(
+      new Set(
+        (topoRoutes ?? [])
+          .map((row) => row.route_id)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
+    if (routeIds.length > 0) {
+      const { error: linkedRoutesError } = await this.supabase.client
+        .from('indoor_routes')
+        .update({ legacy })
+        .in('id', routeIds);
+      if (linkedRoutesError) throw linkedRoutesError;
+    }
+
+    this.invalidateTopoCache(topoId);
+    this.indoorData.topoDetailResource.reload();
+    this.indoorData.centerToposResource.reload();
+    this.reloadCenterRoutes();
+    this.equipperService.equipperIndoorRoutesResource.reload();
+    return true;
+  }
+
   async deleteTopo(id: string): Promise<boolean> {
     const { error } = await this.supabase.client
       .from('indoor_topos')
@@ -683,6 +740,177 @@ export class IndoorService {
 
     if (error) throw error;
     return true;
+  }
+
+  async getTopoHolds(topoId: string): Promise<DetectedHold[]> {
+    if (!this.isBrowser || !topoId) return [];
+    await this.supabase.whenReady();
+    const { data, error } = await this.supabase.client
+      .from('indoor_topo_holds')
+      .select('*')
+      .eq('topo_id', topoId)
+      .order('created_at', { ascending: true });
+
+    if (error) throw error;
+    return (data ?? []).map((row: IndoorTopoHoldDto) => ({
+      id: row.id,
+      x: row.x,
+      y: row.y,
+      w: row.w,
+      h: row.h,
+      confidence: row.confidence,
+      source: row.source as HoldSource,
+      role: row.role as HoldRole,
+      difficulty: row.difficulty,
+      calibrated_difficulty: row.calibrated_difficulty,
+      route_samples: row.route_samples,
+      ascent_samples: row.ascent_samples,
+    }));
+  }
+
+  async saveTopoHolds(
+    topoId: string,
+    holds: DetectedHold[],
+  ): Promise<DetectedHold[]> {
+    if (!this.isBrowser || !topoId) return [];
+    await this.supabase.whenReady();
+
+    const { error: deleteErr } = await this.supabase.client
+      .from('indoor_topo_holds')
+      .delete()
+      .eq('topo_id', topoId);
+    if (deleteErr) throw deleteErr;
+
+    if (holds.length === 0) return [];
+
+    const rows = holds.map((h) => ({
+      topo_id: topoId,
+      x: h.x,
+      y: h.y,
+      w: h.w,
+      h: h.h,
+      confidence: h.confidence,
+      source: h.source,
+      role: h.role,
+      difficulty: Math.min(5, Math.max(1, Math.round(h.difficulty))),
+      calibrated_difficulty: h.calibrated_difficulty ?? null,
+      route_samples: h.route_samples ?? 0,
+      ascent_samples: h.ascent_samples ?? 0,
+    }));
+
+    const { data, error } = await this.supabase.client
+      .from('indoor_topo_holds')
+      .insert(rows)
+      .select('*');
+    if (error) throw error;
+
+    return (data ?? []).map((row: IndoorTopoHoldDto) => ({
+      id: row.id,
+      x: row.x,
+      y: row.y,
+      w: row.w,
+      h: row.h,
+      confidence: row.confidence,
+      source: row.source as HoldSource,
+      role: row.role as HoldRole,
+      difficulty: row.difficulty,
+      calibrated_difficulty: row.calibrated_difficulty,
+      route_samples: row.route_samples,
+      ascent_samples: row.ascent_samples,
+    }));
+  }
+
+  async recalibrateTopoHolds(topoId: string): Promise<number> {
+    if (!this.isBrowser || !topoId) return 0;
+    await this.supabase.whenReady();
+    const { data, error } = await this.supabase.client.rpc(
+      'recalibrate_indoor_topo_holds',
+      { p_topo_id: topoId },
+    );
+    if (error) throw error;
+    return typeof data === 'number' ? data : 0;
+  }
+
+  async createGeneratedRoutesBatch(
+    centerId: string,
+    topoId: string,
+    proposals: GeneratedRouteProposal[],
+    startNumber = 0,
+  ): Promise<IndoorRouteDto[]> {
+    if (!this.isBrowser || !centerId || !topoId || proposals.length === 0) {
+      return [];
+    }
+    await this.supabase.whenReady();
+    const userId = this.supabase.authUserId();
+    const created: IndoorRouteDto[] = [];
+
+    for (let i = 0; i < proposals.length; i++) {
+      const proposal = proposals[i];
+      const baseSlug = slugify(proposal.name);
+      const slug = await this.uniqueRouteSlug(centerId, baseSlug);
+
+      const { data: route, error: routeErr } = await this.supabase.client
+        .from('indoor_routes')
+        .insert({
+          center_id: centerId,
+          topo_id: topoId,
+          name: proposal.name,
+          slug,
+          grade: proposal.grade,
+          color: proposal.color,
+          climbing_kind: ClimbingKinds.BOULDER,
+          legacy: false,
+          user_creator_id: userId,
+        })
+        .select('*')
+        .single();
+
+      if (routeErr) throw routeErr;
+      if (!route) continue;
+
+      const { error: linkErr } = await this.supabase.client
+        .from('indoor_topo_routes')
+        .insert({
+          topo_id: topoId,
+          route_id: route.id,
+          number: startNumber + i,
+          path: topoPathToJson(proposal.path),
+          user_creator_id: userId,
+        });
+      if (linkErr) throw linkErr;
+
+      created.push(route as IndoorRouteDto);
+    }
+
+    try {
+      await this.recalibrateTopoHolds(topoId);
+    } catch {
+      // Best-effort Phase C recalibration
+    }
+
+    this.invalidateTopoCache(topoId);
+    this.indoorData.topoDetailResource.reload();
+    this.indoorData.centerToposResource.reload();
+    this.reloadCenterRoutes();
+    this.equipperService.equipperIndoorRoutesResource.reload();
+    return created;
+  }
+
+  openAutoGenerateRoutesDialog(
+    data: AutoGenerateRoutesDialogData,
+  ): Promise<number> {
+    return firstValueFrom(
+      this.dialogs.open<number>(
+        new PolymorpheusComponent(AutoGenerateRoutesDialogComponent),
+        {
+          label: this.translate.instant('autoRoutes.dialogTitle'),
+          size: 'l',
+          data,
+          dismissible: false,
+        },
+      ),
+      { defaultValue: 0 },
+    );
   }
 
   openIndoorRouteForm(
@@ -713,7 +941,8 @@ export class IndoorService {
     centerId: string,
     topoData?: IndoorTopoDto,
     center?: IndoorCenterDto,
-  ): Promise<boolean> {
+    options?: { initialName?: string; archiveSourceTopoId?: string },
+  ): Promise<string | boolean> {
     let initialRoutes: IndoorRouteDto[] & { path?: TopoPath | null }[] = [];
     if (topoData) {
       try {
@@ -743,21 +972,26 @@ export class IndoorService {
     }
 
     return firstValueFrom(
-      this.dialogs.open<boolean>(new PolymorpheusComponent(TopoFormComponent), {
-        label: this.translate.instant(
-          topoData ? 'topos.editTitle' : 'topos.newTitle',
-        ),
-        size: 'l',
-        data: {
-          type: 'indoor',
-          centerId,
-          center,
-          indoorTopoData: topoData,
-          initialRoutes,
-          initialRouteIds: initialRoutes.map((r) => r.id),
+      this.dialogs.open<string | boolean>(
+        new PolymorpheusComponent(TopoFormComponent),
+        {
+          label: this.translate.instant(
+            topoData ? 'topos.editTitle' : 'topos.newTitle',
+          ),
+          size: 'l',
+          data: {
+            type: 'indoor',
+            centerId,
+            center,
+            indoorTopoData: topoData,
+            initialRoutes,
+            initialRouteIds: initialRoutes.map((r) => r.id),
+            initialName: options?.initialName,
+            archiveSourceTopoId: options?.archiveSourceTopoId,
+          },
+          dismissible: false,
         },
-        dismissible: false,
-      }),
+      ),
       { defaultValue: false },
     );
   }

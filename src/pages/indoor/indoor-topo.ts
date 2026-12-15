@@ -326,6 +326,12 @@ export class IndoorTopoComponent extends TopoPageBase {
           appearance: 'neutral',
           action: () => void this.openDrawNewRoute(t),
         },
+        {
+          label: 'autoRoutes.actionLabel',
+          icon: '@tui.sparkles',
+          appearance: 'neutral',
+          action: () => void this.openAutoGenerateRoutes(t),
+        },
         ...baseActions,
       ];
     }
@@ -569,6 +575,37 @@ export class IndoorTopoComponent extends TopoPageBase {
     }
   }
 
+  protected async openAutoGenerateRoutes(topo: TopoDetail): Promise<void> {
+    if (!this.isBrowser) return;
+    const centerId = topo.center_id ? String(topo.center_id) : '';
+    const photoPath = topo.photo;
+    if (!centerId || !photoPath || !topo.id) return;
+    const imageUrl =
+      this.topoImageResource.value() ||
+      this.supabase.getPublicUrl('indoor-assets', photoPath);
+    if (!imageUrl) return;
+
+    const existingPaths = (topo.topo_routes ?? [])
+      .map((tr) => tr.path)
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
+    const createdCount = await this.indoorService.openAutoGenerateRoutesDialog({
+      centerId,
+      topoId: String(topo.id),
+      topoName: topo.name,
+      imageUrl,
+      existingPaths,
+      nextRouteNumber: topo.topo_routes?.length ?? 0,
+      defaultCount: 25,
+    });
+
+    if (createdCount > 0) {
+      this.indoorService.invalidateTopoCache(topo.id);
+      this.indoorData.topoDetailResource.reload();
+      this.indoorService.reloadCenterRoutes();
+    }
+  }
+
   protected openEditTopo(topo: TopoDetail): void {
     if (!this.isBrowser) return;
     const centerId = topo.center_id as string;
@@ -591,8 +628,18 @@ export class IndoorTopoComponent extends TopoPageBase {
         } as IndoorTopoDto,
         topo.indoor_center ?? undefined,
       )
-      .then((success: boolean) => {
-        if (!success) return;
+      .then((result: string | boolean) => {
+        if (!result) return;
+        if (typeof result === 'string' && result !== topoId) {
+          this.indoorData.centerToposResource.reload();
+          void this.router.navigate([
+            '/indoor',
+            this.centerSlug(),
+            'topo',
+            result,
+          ]);
+          return;
+        }
         // La foto pudo cambiar en el mismo path: descartar la copia guardada.
         void this.topoImageCache.invalidate(topo.photo);
         this.indoorData.topoDetailResource.reload();

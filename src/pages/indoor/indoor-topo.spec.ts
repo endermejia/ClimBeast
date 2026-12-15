@@ -292,6 +292,7 @@ describe('IndoorTopoComponent - quick single-route draw button', () => {
     ).headerActions();
     expect(actions.map((a) => a.label)).toEqual([
       'topos.addRoute',
+      'autoRoutes.actionLabel',
       'editLines',
       'edit',
       'delete',
