@@ -184,43 +184,44 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
                   </span>
                 </div>
               } @else {
-                <div class="relative w-full">
-                  <img
-                    [src]="data.imageUrl"
-                    [alt]="data.topoName"
-                    class="w-full h-auto block max-h-[52vh] object-contain mx-auto"
-                    (load)="onImageLoad($event)"
-                  />
-                  <svg
-                    class="absolute inset-0 w-full h-full cursor-crosshair"
-                    [attr.viewBox]="'0 0 1000 1000'"
-                    preserveAspectRatio="none"
-                    (click.zoneless)="onOverlayClick($event)"
-                  >
-                    @for (h of renderedHolds(); track h.id) {
-                      <g
-                        class="cursor-pointer"
-                        (click.zoneless)="onHoldClick(h.hold, $event)"
-                        (contextmenu)="onHoldContextMenu(h.hold, $event)"
-                      >
-                        <circle
-                          [attr.cx]="h.cx"
-                          [attr.cy]="h.cy"
-                          [attr.r]="h.r"
-                          [attr.stroke]="h.stroke"
-                          [attr.stroke-dasharray]="h.dash"
-                          stroke-width="4"
-                          fill="transparent"
-                        />
-                        <circle
-                          [attr.cx]="h.cx"
-                          [attr.cy]="h.cy"
-                          r="4"
-                          [attr.fill]="h.stroke"
-                        />
-                      </g>
-                    }
-                  </svg>
+                <div class="flex justify-center w-full">
+                  <div class="relative inline-block max-w-full">
+                    <img
+                      [src]="data.imageUrl"
+                      [alt]="data.topoName"
+                      class="block max-h-[52vh] max-w-full w-auto h-auto"
+                      (load)="onImageLoad($event)"
+                    />
+                    <svg
+                      class="absolute inset-0 w-full h-full cursor-crosshair"
+                      [attr.viewBox]="svgViewBox()"
+                      (click.zoneless)="onOverlayClick($event)"
+                    >
+                      @for (h of renderedHolds(); track h.id) {
+                        <g
+                          class="cursor-pointer"
+                          (click.zoneless)="onHoldClick(h.hold, $event)"
+                          (contextmenu)="onHoldContextMenu(h.hold, $event)"
+                        >
+                          <circle
+                            [attr.cx]="h.cx"
+                            [attr.cy]="h.cy"
+                            [attr.r]="h.r"
+                            [attr.stroke]="h.stroke"
+                            [attr.stroke-dasharray]="h.dash"
+                            stroke-width="3"
+                            fill="transparent"
+                          />
+                          <circle
+                            [attr.cx]="h.cx"
+                            [attr.cy]="h.cy"
+                            r="3"
+                            [attr.fill]="h.stroke"
+                          />
+                        </g>
+                      }
+                    </svg>
+                  </div>
                 </div>
               }
             </div>
@@ -300,43 +301,45 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
               <!-- Proposal visual preview -->
               <div
-                class="relative w-full rounded-2xl overflow-hidden bg-(--tui-background-neutral-1)"
+                class="flex justify-center w-full rounded-2xl overflow-hidden bg-(--tui-background-neutral-1)"
               >
-                <img
-                  [src]="data.imageUrl"
-                  [alt]="data.topoName"
-                  class="w-full h-auto block max-h-[48vh] object-contain mx-auto"
-                />
-                @if (previewPoints().length > 0) {
-                  <svg
-                    class="absolute inset-0 w-full h-full pointer-events-none"
-                    [attr.viewBox]="'0 0 1000 1000'"
-                    preserveAspectRatio="none"
-                  >
-                    @for (pt of previewPoints(); track $index) {
-                      <circle
-                        [attr.cx]="pt.cx"
-                        [attr.cy]="pt.cy"
-                        r="18"
-                        [attr.stroke]="pt.color"
-                        stroke-width="5"
-                        fill="transparent"
-                      />
-                      @if (pt.label) {
-                        <text
-                          [attr.x]="pt.cx"
-                          [attr.y]="pt.cy + 5"
-                          text-anchor="middle"
-                          font-size="14"
-                          font-weight="bold"
-                          fill="#ffffff"
-                        >
-                          {{ pt.label }}
-                        </text>
+                <div class="relative inline-block max-w-full">
+                  <img
+                    [src]="data.imageUrl"
+                    [alt]="data.topoName"
+                    class="block max-h-[48vh] max-w-full w-auto h-auto"
+                    (load)="onImageLoad($event)"
+                  />
+                  @if (previewPoints().length > 0) {
+                    <svg
+                      class="absolute inset-0 w-full h-full pointer-events-none"
+                      [attr.viewBox]="svgViewBox()"
+                    >
+                      @for (pt of previewPoints(); track $index) {
+                        <circle
+                          [attr.cx]="pt.cx"
+                          [attr.cy]="pt.cy"
+                          r="18"
+                          [attr.stroke]="pt.color"
+                          stroke-width="5"
+                          fill="transparent"
+                        />
+                        @if (pt.label) {
+                          <text
+                            [attr.x]="pt.cx"
+                            [attr.y]="pt.cy + 5"
+                            text-anchor="middle"
+                            font-size="14"
+                            font-weight="bold"
+                            fill="#ffffff"
+                          >
+                            {{ pt.label }}
+                          </text>
+                        }
                       }
-                    }
-                  </svg>
-                }
+                    </svg>
+                  }
+                </div>
               </div>
 
               <!-- Proposals checklist -->
@@ -506,6 +509,15 @@ export class AutoGenerateRoutesDialogComponent implements OnInit {
   protected readonly isRecalibrating = signal(false);
   protected readonly isSaving = signal(false);
   protected readonly detectionStage = signal<HoldDetectionStage | null>(null);
+  protected readonly imageAspectRatio = signal<number>(1);
+
+  protected readonly svgViewBoxWidth = 1000;
+  protected readonly svgViewBoxHeight = computed(() =>
+    Math.max(200, Math.round(this.svgViewBoxWidth / this.imageAspectRatio())),
+  );
+  protected readonly svgViewBox = computed(
+    () => `0 0 ${this.svgViewBoxWidth} ${this.svgViewBoxHeight()}`,
+  );
 
   protected readonly totalCount = signal<number>(
     this.data.defaultCount ?? DEFAULT_ROUTE_GENERATION_CONFIG.totalCount,
@@ -545,34 +557,38 @@ export class AutoGenerateRoutesDialogComponent implements OnInit {
     () => this.proposals().filter((p) => p.selected).length,
   );
 
-  protected readonly renderedHolds = computed(() =>
-    this.holds().map((hold) => {
+  protected readonly renderedHolds = computed(() => {
+    const vw = this.svgViewBoxWidth;
+    const vh = this.svgViewBoxHeight();
+    return this.holds().map((hold) => {
       const effDiff = Math.round(getEffectiveHoldDifficulty(hold));
       const stroke =
         hold.role === 'foot'
           ? '#38bdf8'
           : (DIFFICULTY_COLORS[effDiff] ?? '#eab308');
       const r = Math.max(
-        10,
-        Math.min(28, Math.round(((hold.w + hold.h) / 4) * 1000)),
+        8,
+        Math.min(26, Math.round((hold.w * vw + hold.h * vh) / 4)),
       );
       return {
         id: hold.id,
         hold,
-        cx: Math.round(hold.x * 1000),
-        cy: Math.round(hold.y * 1000),
+        cx: Math.round(hold.x * vw),
+        cy: Math.round(hold.y * vh),
         r,
         stroke,
         dash: hold.role === 'foot' ? '6 4' : null,
       };
-    }),
-  );
+    });
+  });
 
   protected readonly previewPoints = computed(() => {
     const activeId = this.activeProposalId();
     const proposal =
       this.proposals().find((p) => p.id === activeId) ?? this.proposals()[0];
     if (!proposal) return [];
+    const vw = this.svgViewBoxWidth;
+    const vh = this.svgViewBoxHeight();
     let handIdx = 1;
     return proposal.path.points.map((pt) => {
       const isFoot = pt.state === 'foot';
@@ -586,8 +602,8 @@ export class AutoGenerateRoutesDialogComponent implements OnInit {
               : proposal.color;
       const label = proposal.isTraverse && !isFoot ? String(handIdx++) : null;
       return {
-        cx: Math.round(pt.x * 1000),
-        cy: Math.round(pt.y * 1000),
+        cx: Math.round(pt.x * vw),
+        cy: Math.round(pt.y * vh),
         color,
         label,
       };
@@ -611,8 +627,11 @@ export class AutoGenerateRoutesDialogComponent implements OnInit {
     await this.runDetection();
   }
 
-  onImageLoad(_event: Event): void {
-    // Aspect ratio is handled natively by the image container
+  onImageLoad(event: Event): void {
+    const img = event.target as HTMLImageElement | null;
+    if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+      this.imageAspectRatio.set(img.naturalWidth / img.naturalHeight);
+    }
   }
 
   onToolChange(index: number): void {
