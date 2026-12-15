@@ -57,7 +57,10 @@ describe('route-generator.utils', () => {
         GRADE_NUMBER_TO_LABEL[p.grade as VERTICAL_LIFE_GRADES],
       ).toBeDefined();
       expect(p.path.type).toBe('circle');
-      expect(p.path.points.some((pt) => pt.state === 'start')).toBe(true);
+      const starts = p.path.points.filter((pt) => pt.state === 'start');
+      expect(starts.length).toBeGreaterThanOrEqual(1);
+      // Start holds must be reachable, never on the ceiling
+      expect(starts.every((pt) => pt.y >= 0.34)).toBe(true);
       expect(p.path.points.some((pt) => pt.state === 'top')).toBe(true);
       expect(p.movesCount).toBeGreaterThanOrEqual(3);
       if (p.isTraverse) {

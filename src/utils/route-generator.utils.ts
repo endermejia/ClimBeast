@@ -372,8 +372,8 @@ function buildTraverseSequence(
 
   // Keep traverse hands high enough on the wall so a climber's body and feet
   // fit comfortably below them without scraping the floor.
-  const upperBand = handHolds.filter((h) => h.y >= 0.12 && h.y <= 0.56);
-  const relaxedBand = handHolds.filter((h) => h.y <= 0.68);
+  const upperBand = handHolds.filter((h) => h.y >= 0.16 && h.y <= 0.56);
+  const relaxedBand = handHolds.filter((h) => h.y >= 0.16 && h.y <= 0.68);
   const usable =
     upperBand.length >= 5
       ? upperBand
@@ -381,9 +381,15 @@ function buildTraverseSequence(
         ? relaxedBand
         : handHolds;
 
-  const sortedByX = [...usable].sort((a, b) =>
-    dir === 1 ? a.x - b.x : b.x - a.x,
-  );
+  // Traverse start must be reachable from the ground/mid-wall, never on the ceiling.
+  const reachableStarts = usable.filter((h) => h.y >= 0.34 && h.y <= 0.62);
+  const startCandidates =
+    reachableStarts.length >= 2
+      ? reachableStarts
+      : usable.filter((h) => h.y >= 0.28);
+  const sortedByX = [
+    ...(startCandidates.length > 0 ? startCandidates : usable),
+  ].sort((a, b) => (dir === 1 ? a.x - b.x : b.x - a.x));
   const startPool = sortedByX.slice(
     0,
     Math.max(3, Math.ceil(sortedByX.length * 0.25)),
