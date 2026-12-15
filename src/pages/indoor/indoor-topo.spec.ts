@@ -64,6 +64,10 @@ function makeIndoorTopo(overrides?: Partial<TopoDetail>): TopoDetail {
 describe('IndoorTopoComponent - quick single-route draw button', () => {
   let topoDetailSignal: ReturnType<typeof signal<TopoDetail | null>>;
   let selectedTopoIdSignal: ReturnType<typeof signal<string | null>>;
+  let isAdminSignal: ReturnType<typeof signal<boolean>>;
+  let isIndoorAdminOfSpy: ReturnType<typeof vi.fn>;
+  let canEditIndoorTopoSpy: ReturnType<typeof vi.fn>;
+  let canCreateIndoorLineSpy: ReturnType<typeof vi.fn>;
   let canCreateIndoorRouteSpy: ReturnType<typeof vi.fn>;
   let openTopoPathEditorSpy: ReturnType<typeof vi.fn>;
   let invalidateTopoCacheSpy: ReturnType<typeof vi.fn>;
@@ -73,6 +77,10 @@ describe('IndoorTopoComponent - quick single-route draw button', () => {
   beforeEach(async () => {
     topoDetailSignal = signal<TopoDetail | null>(makeIndoorTopo());
     selectedTopoIdSignal = signal<string | null>('topo-1');
+    isAdminSignal = signal(false);
+    isIndoorAdminOfSpy = vi.fn().mockReturnValue(false);
+    canEditIndoorTopoSpy = vi.fn().mockReturnValue(false);
+    canCreateIndoorLineSpy = vi.fn().mockReturnValue(false);
     canCreateIndoorRouteSpy = vi.fn().mockReturnValue(true);
     openTopoPathEditorSpy = vi.fn().mockResolvedValue(false);
     invalidateTopoCacheSpy = vi.fn();
@@ -89,10 +97,10 @@ describe('IndoorTopoComponent - quick single-route draw button', () => {
         {
           provide: AuthStateService,
           useValue: {
-            isAdmin: signal(false),
-            isIndoorAdminOf: vi.fn().mockReturnValue(false),
-            canEditIndoorTopo: vi.fn().mockReturnValue(false),
-            canCreateIndoorLine: vi.fn().mockReturnValue(false),
+            isAdmin: isAdminSignal,
+            isIndoorAdminOf: isIndoorAdminOfSpy,
+            canEditIndoorTopo: canEditIndoorTopoSpy,
+            canCreateIndoorLine: canCreateIndoorLineSpy,
             canCreateIndoorRoute: canCreateIndoorRouteSpy,
           },
         },
@@ -256,5 +264,49 @@ describe('IndoorTopoComponent - quick single-route draw button', () => {
         }
       ).selectedRouteId(),
     ).toBe('new-route-42');
+  });
+
+  it('places topos.addRoute inside the 3-dots menu and hides the standalone button for admins and users with topo permissions', async () => {
+    isAdminSignal.set(true);
+    isIndoorAdminOfSpy.mockReturnValue(true);
+    canEditIndoorTopoSpy.mockReturnValue(true);
+    canCreateIndoorLineSpy.mockReturnValue(true);
+    canCreateIndoorRouteSpy.mockReturnValue(true);
+
+    const fixture = TestBed.createComponent(IndoorTopoComponent);
+    fixture.componentRef.setInput('centerSlug', 'boulder-gym');
+    fixture.componentRef.setInput('id', 'topo-1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('button[actionButtons]')).toBeNull();
+    expect(
+      host.querySelector('button[iconStart="@tui.ellipsis-vertical"]'),
+    ).not.toBeNull();
+
+    const actions = (
+      fixture.componentInstance as unknown as {
+        headerActions: () => { label: string; action: () => void }[];
+      }
+    ).headerActions();
+    expect(actions.map((a) => a.label)).toEqual([
+      'topos.addRoute',
+      'editLines',
+      'edit',
+      'delete',
+    ]);
+
+    actions[0].action();
+    await Promise.resolve();
+
+    expect(openTopoPathEditorSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        isIndoor: true,
+        singleRouteMode: true,
+        topoId: 'topo-1',
+        centerId: 'c1',
+      }),
+    );
   });
 });

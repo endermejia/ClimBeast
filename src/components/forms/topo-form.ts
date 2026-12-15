@@ -330,7 +330,7 @@ import { GradeComponent } from '../ui/avatar-grade';
                     [iconStart]="'/image/topo.svg'"
                     (click)="openPathEditor()"
                   >
-                    {{ 'draw' | translate }}
+                    {{ 'editLines' | translate }}
                   </button>
                 </div>
               }

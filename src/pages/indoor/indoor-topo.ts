@@ -72,7 +72,7 @@ import { TopoPageBase } from '../area/topo-page-base';
               [itemCount]="sortedAreaTopos().length"
               [actions]="headerActions()"
             >
-              @if (canAddRoute()) {
+              @if (showStandaloneAddRoute()) {
                 <button
                   actionButtons
                   tuiButton
@@ -284,28 +284,58 @@ export class IndoorTopoComponent extends TopoPageBase {
     return this.authState.canCreateIndoorRoute(t.indoor_center);
   });
 
+  private readonly managementHeaderActions = computed<SectionHeaderAction[]>(
+    () => {
+      const t = this.topo();
+      if (!t) return [];
+
+      const centerId = t.center_id ?? '';
+      const isAdmin = this.authState.isAdmin();
+      const isCenterAdmin = this.authState.isIndoorAdminOf(centerId);
+
+      return this.buildTopoHeaderActions(
+        t,
+        {
+          canDraw: this.canDraw(),
+          canEdit: this.canEdit(),
+          canDelete: isAdmin || isCenterAdmin,
+        },
+        {
+          onDraw: (topo) => void this.openDrawTopo(topo),
+          onEdit: (topo) => this.openEditTopo(topo),
+          onDelete: (topo) => this.deleteTopo(topo),
+        },
+      );
+    },
+  );
+
   protected readonly headerActions = computed<SectionHeaderAction[]>(() => {
     const t = this.topo();
     if (!t) return [];
 
-    const centerId = t.center_id ?? '';
-    const isAdmin = this.authState.isAdmin();
-    const isCenterAdmin = this.authState.isIndoorAdminOf(centerId);
+    const baseActions = this.managementHeaderActions();
+    if (baseActions.length === 0) {
+      return [];
+    }
 
-    return this.buildTopoHeaderActions(
-      t,
-      {
-        canDraw: this.canDraw(),
-        canEdit: this.canEdit(),
-        canDelete: isAdmin || isCenterAdmin,
-      },
-      {
-        onDraw: (topo) => void this.openDrawTopo(topo),
-        onEdit: (topo) => this.openEditTopo(topo),
-        onDelete: (topo) => this.deleteTopo(topo),
-      },
-    );
+    if (this.canAddRoute()) {
+      return [
+        {
+          label: 'topos.addRoute',
+          icon: '@tui.plus',
+          appearance: 'neutral',
+          action: () => void this.openDrawNewRoute(t),
+        },
+        ...baseActions,
+      ];
+    }
+
+    return baseActions;
   });
+
+  protected readonly showStandaloneAddRoute = computed(
+    () => this.canAddRoute() && this.managementHeaderActions().length === 0,
+  );
 
   protected readonly columns = computed(() => {
     const hasMoves = this.hasMovesData();

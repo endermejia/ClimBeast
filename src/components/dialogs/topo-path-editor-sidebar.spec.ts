@@ -259,32 +259,4 @@ describe('TopoPathEditorSidebarComponent', () => {
       behavior: 'smooth',
     });
   });
-
-  it('hides route list and link/new buttons in singleRouteMode while keeping tips and path controls', () => {
-    componentRef.setInput('singleRouteMode', true);
-    componentRef.setInput('selectedRoute', route1);
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('.route-list')).toBeNull();
-    expect(fixture.nativeElement.querySelectorAll('.route-item')).toHaveLength(
-      0,
-    );
-    expect(
-      fixture.nativeElement.querySelectorAll('aside > div:first-child button'),
-    ).toHaveLength(0);
-    expect(
-      fixture.nativeElement
-        .querySelector('.sidebar-label')
-        ?.textContent?.trim(),
-    ).toBe('topos.addRoute');
-    expect(fixture.nativeElement.querySelector('.tips')).not.toBeNull();
-    expect(
-      fixture.nativeElement.querySelector('.path-type-control'),
-    ).not.toBeNull();
-    expect(
-      fixture.nativeElement
-        .querySelector('[data-clear-all-paths]')
-        ?.textContent?.trim(),
-    ).toBe('topos.editor.clearPath');
-  });
 });

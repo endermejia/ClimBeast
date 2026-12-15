@@ -314,7 +314,7 @@ export abstract class TopoPageBase {
     const actions: SectionHeaderAction[] = [];
     if (permissions.canDraw) {
       actions.push({
-        label: 'draw',
+        label: 'editLines',
         icon: '/image/topo.svg',
         appearance: 'neutral',
         action: () => handlers.onDraw(topo),

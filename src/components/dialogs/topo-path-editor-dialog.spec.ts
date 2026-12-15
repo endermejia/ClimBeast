@@ -333,7 +333,7 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     expect(completeWith).toHaveBeenCalledWith(true);
   });
 
-  it('in singleRouteMode starts with only a pre-selected draft route and closes sidebar on mobile', async () => {
+  it('in singleRouteMode starts on setup without sidebar on both desktop and mobile', async () => {
     const existing = createRoute(99, true);
     const component = await setup(
       {
@@ -346,17 +346,43 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
         nextRouteNumber: 3,
         centerId: 'center-1',
       },
-      { isNotDesktop: true },
+      { isNotDesktop: false },
     );
+
+    const internal = component as unknown as {
+      singleRouteStep: () => 'setup' | 'draw';
+      setSelectedRoutePathType: (type: 'line' | 'circle') => void;
+      toggleSelectedRouteTraverse: () => void;
+      startSingleRouteDrawing: () => void;
+      openSingleRouteSetup: () => void;
+    };
 
     expect(component.topoRoutes).toHaveLength(1);
     expect(component.topoRoutes[0].route_id).not.toBe(99);
     expect(component.selectedRoute()).toBe(component.topoRoutes[0]);
     expect(component.sidebarOpen()).toBe(false);
+    expect(internal.singleRouteStep()).toBe('setup');
     expect(component.pathsMap.size).toBe(1);
     expect(
       component.pathsMap.get(component.topoRoutes[0].route_id)?.points,
     ).toEqual([]);
+
+    // Configure line + traverse during setup, then start drawing
+    internal.setSelectedRoutePathType('line');
+    internal.toggleSelectedRouteTraverse();
+    internal.startSingleRouteDrawing();
+
+    expect(internal.singleRouteStep()).toBe('draw');
+    expect(component.pathsMap.get(component.topoRoutes[0].route_id)).toEqual(
+      expect.objectContaining({
+        type: 'line',
+        isTraverse: true,
+      }),
+    );
+
+    // Can reopen instructions overlay from draw step
+    internal.openSingleRouteSetup();
+    expect(internal.singleRouteStep()).toBe('setup');
   });
 
   it('in singleRouteMode opens the route form after drawing and saves the path with the created route color', async () => {

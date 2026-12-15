@@ -130,48 +130,49 @@ export interface TopoPathEditorConfig {
     <div class="editor-root">
       <!-- ═════════════════════ BODY (canvas + sidebar) ═════════════════════ -->
       <div class="editor-body">
-        <!-- ── ROUTE SIDEBAR ── -->
-        <app-topo-path-editor-sidebar
-          #sidebar
-          [isOpen]="sidebarOpen()"
-          [isIndoor]="!!context.data.isIndoor"
-          [singleRouteMode]="isSingleRouteMode()"
-          [topoRoutes]="topoRoutesList()"
-          [selectedRoute]="selectedRoute()"
-          [routePathsMeta]="routePathsMeta()"
-          [showRouteSelector]="showRouteSelector()"
-          [availableRoutes]="availableRoutes()"
-          [selectedRoutesForMultiselect]="selectedRoutesForMultiselect()"
-          [canCreateRoute]="canCreateRoute()"
-          [canReorderRoutes]="canReorderRoutes()"
-          [canEditSelectedRoute]="canEditSelectedRoute()"
-          [canEditSelectedLine]="canEditSelectedLine()"
-          [canClearAllPaths]="canClearAllPaths()"
-          [deletePointTipKey]="deletePointTipKey()"
-          [selectedRoutePathType]="selectedRoutePathType()"
-          [selectedRouteIsTraverse]="selectedRouteIsTraverse()"
-          [lineWidth]="lineWidth()"
-          (toggleRouteSelector)="toggleRouteSelector()"
-          (createNewRoute)="createNewIndoorRoute()"
-          (selectedRoutesChange)="onSelectedRoutesChange($event)"
-          (routeDrop)="dropRoute($event)"
-          (routeSelect)="selectRoute($event, true)"
-          (routeEdit)="editRoute($event.route, $event.event)"
-          (pathRemove)="removePath($event)"
-          (clearAllPaths)="clearAllPaths()"
-          (routeUnlink)="unlinkRoute($event.route, $event.event)"
-          (pathTypeChange)="setSelectedRoutePathType($event)"
-          (traverseToggle)="toggleSelectedRouteTraverse()"
-          (lineWidthChange)="lineWidth.set($event)"
-        />
+        <!-- ── ROUTE SIDEBAR (hidden in simplified singleRouteMode) ── -->
+        @if (!isSingleRouteMode()) {
+          <app-topo-path-editor-sidebar
+            #sidebar
+            [isOpen]="sidebarOpen()"
+            [isIndoor]="!!context.data.isIndoor"
+            [topoRoutes]="topoRoutesList()"
+            [selectedRoute]="selectedRoute()"
+            [routePathsMeta]="routePathsMeta()"
+            [showRouteSelector]="showRouteSelector()"
+            [availableRoutes]="availableRoutes()"
+            [selectedRoutesForMultiselect]="selectedRoutesForMultiselect()"
+            [canCreateRoute]="canCreateRoute()"
+            [canReorderRoutes]="canReorderRoutes()"
+            [canEditSelectedRoute]="canEditSelectedRoute()"
+            [canEditSelectedLine]="canEditSelectedLine()"
+            [canClearAllPaths]="canClearAllPaths()"
+            [deletePointTipKey]="deletePointTipKey()"
+            [selectedRoutePathType]="selectedRoutePathType()"
+            [selectedRouteIsTraverse]="selectedRouteIsTraverse()"
+            [lineWidth]="lineWidth()"
+            (toggleRouteSelector)="toggleRouteSelector()"
+            (createNewRoute)="createNewIndoorRoute()"
+            (selectedRoutesChange)="onSelectedRoutesChange($event)"
+            (routeDrop)="dropRoute($event)"
+            (routeSelect)="selectRoute($event, true)"
+            (routeEdit)="editRoute($event.route, $event.event)"
+            (pathRemove)="removePath($event)"
+            (clearAllPaths)="clearAllPaths()"
+            (routeUnlink)="unlinkRoute($event.route, $event.event)"
+            (pathTypeChange)="setSelectedRoutePathType($event)"
+            (traverseToggle)="toggleSelectedRouteTraverse()"
+            (lineWidthChange)="lineWidth.set($event)"
+          />
 
-        <!-- Mobile backdrop -->
-        @if (sidebarOpen()) {
-          <div
-            class="mobile-backdrop"
-            (click)="sidebarOpen.set(false)"
-            role="presentation"
-          ></div>
+          <!-- Mobile backdrop -->
+          @if (sidebarOpen()) {
+            <div
+              class="mobile-backdrop"
+              (click)="sidebarOpen.set(false)"
+              role="presentation"
+            ></div>
+          }
         }
 
         <!-- ── CANVAS AREA ── -->
@@ -222,8 +223,8 @@ export interface TopoPathEditorConfig {
             />
           </div>
 
-          <!-- Guidance shown while no route is selected -->
-          @if (!selectedRoute() && !loading()) {
+          <!-- Guidance shown while no route is selected (standard editor mode) -->
+          @if (!isSingleRouteMode() && !selectedRoute() && !loading()) {
             <button
               tuiButton
               type="button"
@@ -237,16 +238,283 @@ export interface TopoPathEditorConfig {
             </button>
           }
 
-          <!-- Non-blocking prompt in single-route mode until the first point is drawn -->
-          @if (isSingleRouteMode() && !hasDraftPoints() && !loading()) {
+          <!-- Floating compact drawing bar in single-route mode -->
+          @if (
+            isSingleRouteMode() && singleRouteStep() === 'draw' && !loading()
+          ) {
             <div
-              class="pointer-events-none absolute top-4 left-1/2 z-40 flex max-w-[calc(100%_-_2rem)] -translate-x-1/2 items-center gap-2 rounded-full bg-(--tui-background-accent-1) px-4 py-2 text-sm font-semibold text-(--tui-text-primary-on-accent-1) shadow-lg"
-              data-single-route-hint
+              class="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 px-2 py-1.5 rounded-full bg-(--tui-background-base)/90 backdrop-blur-md border border-(--tui-border-normal) shadow-lg max-w-[calc(100%-1.5rem)]"
+              data-single-route-toolbar
+              (mousedown.zoneless)="$event.stopPropagation()"
+              (touchstart.zoneless)="$event.stopPropagation()"
             >
-              <tui-icon icon="@tui.pen-tool" class="shrink-0 text-base" />
-              <span class="truncate">{{
-                'topos.editor.hintDrawReady' | translate
-              }}</span>
+              <button
+                tuiIconButton
+                type="button"
+                size="xs"
+                iconStart="@tui.circle"
+                class="rounded-full!"
+                [appearance]="
+                  selectedRoutePathType() === 'circle' ? 'primary' : 'flat'
+                "
+                [title]="'topos.editor.pathTypeCircle' | translate"
+                [attr.aria-label]="'topos.editor.pathTypeCircle' | translate"
+                (click)="setSelectedRoutePathType('circle')"
+              >
+                {{ 'topos.editor.pathTypeCircle' | translate }}
+              </button>
+              <button
+                tuiIconButton
+                type="button"
+                size="xs"
+                iconStart="@tui.minus"
+                class="rounded-full!"
+                [appearance]="
+                  selectedRoutePathType() === 'line' ? 'primary' : 'flat'
+                "
+                [title]="'topos.editor.pathTypeLine' | translate"
+                [attr.aria-label]="'topos.editor.pathTypeLine' | translate"
+                (click)="setSelectedRoutePathType('line')"
+              >
+                {{ 'topos.editor.pathTypeLine' | translate }}
+              </button>
+              <button
+                tuiIconButton
+                type="button"
+                size="xs"
+                iconStart="@tui.arrow-right-left"
+                class="rounded-full!"
+                [appearance]="selectedRouteIsTraverse() ? 'primary' : 'flat'"
+                [title]="'topos.editor.traverse' | translate"
+                [attr.aria-label]="'topos.editor.traverse' | translate"
+                (click)="toggleSelectedRouteTraverse()"
+              >
+                {{ 'topos.editor.traverse' | translate }}
+              </button>
+              <span
+                class="h-4 w-px bg-(--tui-border-normal) mx-0.5"
+                aria-hidden="true"
+              ></span>
+              <button
+                tuiIconButton
+                type="button"
+                size="xs"
+                appearance="flat"
+                iconStart="@tui.undo-2"
+                class="rounded-full!"
+                [disabled]="!canUndo()"
+                [title]="'undo' | translate"
+                [attr.aria-label]="'undo' | translate"
+                (click)="undo()"
+              >
+                {{ 'undo' | translate }}
+              </button>
+              <button
+                tuiIconButton
+                type="button"
+                size="xs"
+                appearance="flat"
+                iconStart="@tui.trash"
+                class="rounded-full!"
+                [disabled]="!hasDraftPoints()"
+                [title]="'topos.editor.clearPath' | translate"
+                [attr.aria-label]="'topos.editor.clearPath' | translate"
+                (click)="clearAllPaths()"
+              >
+                {{ 'topos.editor.clearPath' | translate }}
+              </button>
+              <button
+                tuiIconButton
+                type="button"
+                size="xs"
+                appearance="flat"
+                iconStart="@tui.circle-help"
+                class="rounded-full!"
+                [title]="'topos.editor.instructions' | translate"
+                [attr.aria-label]="'topos.editor.instructions' | translate"
+                (click)="openSingleRouteSetup()"
+              >
+                {{ 'topos.editor.instructions' | translate }}
+              </button>
+            </div>
+          }
+
+          <!-- Setup & instructions overlay in single-route mode -->
+          @if (
+            isSingleRouteMode() && singleRouteStep() === 'setup' && !loading()
+          ) {
+            <div
+              class="absolute inset-0 z-40 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
+              data-single-route-setup
+              (mousedown.zoneless)="$event.stopPropagation()"
+              (touchstart.zoneless)="$event.stopPropagation()"
+            >
+              <div
+                class="w-full max-w-md max-h-full overflow-y-auto rounded-2xl bg-(--tui-background-base) border border-(--tui-border-normal) shadow-2xl p-5 flex flex-col gap-4"
+              >
+                <div class="flex flex-col gap-0.5">
+                  <h2 class="text-lg font-bold m-0 flex items-center gap-2">
+                    <tui-icon icon="@tui.plus" class="text-xl" />
+                    <span>{{ 'topos.addRoute' | translate }}</span>
+                  </h2>
+                  @if (context.data.topoName) {
+                    <p class="text-xs text-(--tui-text-secondary) m-0">
+                      {{ context.data.topoName }}
+                    </p>
+                  }
+                </div>
+
+                <!-- Path type & traverse selectors -->
+                <div class="flex flex-col gap-2.5">
+                  <span
+                    class="text-xs font-semibold uppercase tracking-wider text-(--tui-text-tertiary)"
+                  >
+                    {{ 'topos.editor.pathType' | translate }}
+                  </span>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button
+                      tuiButton
+                      type="button"
+                      size="s"
+                      iconStart="@tui.circle"
+                      [appearance]="
+                        selectedRoutePathType() === 'circle'
+                          ? 'primary'
+                          : 'secondary'
+                      "
+                      (click)="setSelectedRoutePathType('circle')"
+                    >
+                      {{ 'topos.editor.pathTypeCircle' | translate }}
+                    </button>
+                    <button
+                      tuiButton
+                      type="button"
+                      size="s"
+                      iconStart="@tui.minus"
+                      [appearance]="
+                        selectedRoutePathType() === 'line'
+                          ? 'primary'
+                          : 'secondary'
+                      "
+                      (click)="setSelectedRoutePathType('line')"
+                    >
+                      {{ 'topos.editor.pathTypeLine' | translate }}
+                    </button>
+                  </div>
+
+                  <button
+                    tuiButton
+                    type="button"
+                    size="s"
+                    iconStart="@tui.arrow-right-left"
+                    [appearance]="
+                      selectedRouteIsTraverse() ? 'primary' : 'secondary'
+                    "
+                    class="w-full"
+                    (click)="toggleSelectedRouteTraverse()"
+                  >
+                    {{ 'topos.editor.traverse' | translate }}
+                  </button>
+                  <p class="text-[11px] text-(--tui-text-tertiary) m-0 -mt-1">
+                    {{ 'topos.editor.traverseHint' | translate }}
+                  </p>
+                </div>
+
+                <!-- Drawing instructions -->
+                <div
+                  class="rounded-xl bg-(--tui-background-neutral-2) p-3.5 flex flex-col gap-2 text-xs text-(--tui-text-secondary)"
+                >
+                  <span
+                    class="text-[11px] font-semibold uppercase tracking-wider text-(--tui-text-tertiary)"
+                  >
+                    {{ 'topos.editor.instructions' | translate }}
+                  </span>
+                  <p class="m-0 flex items-center gap-2">
+                    <tui-icon
+                      icon="@tui.mouse-pointer-2"
+                      class="shrink-0 opacity-75"
+                    />
+                    <span>{{ 'topos.editor.addPoint' | translate }}</span>
+                  </p>
+                  <p class="m-0 flex items-center gap-2">
+                    <tui-icon icon="@tui.move" class="shrink-0 opacity-75" />
+                    <span>{{ 'topos.editor.movePoint' | translate }}</span>
+                  </p>
+                  <p class="m-0 flex items-center gap-2">
+                    <tui-icon icon="@tui.trash" class="shrink-0 opacity-75" />
+                    <span>{{ deletePointTipKey() | translate }}</span>
+                  </p>
+                  <div class="flex items-start gap-2">
+                    <tui-icon
+                      icon="@tui.mouse-pointer-click"
+                      class="mt-0.5 shrink-0 opacity-75"
+                    />
+                    <div class="flex-1 flex flex-col gap-1.5 min-w-0">
+                      <span
+                        >{{ 'topos.editor.cyclePointState' | translate }}:</span
+                      >
+                      <div
+                        class="flex items-center flex-wrap gap-x-1.5 gap-y-1"
+                      >
+                        <span class="inline-flex items-center gap-1">
+                          <span
+                            class="w-2.5 h-2.5 rounded-full bg-[#22C55E] inline-block shrink-0"
+                          ></span>
+                          <span>{{ 'topos.legend.start' | translate }}</span>
+                        </span>
+                        <tui-icon
+                          icon="@tui.chevron-right"
+                          class="text-[10px] opacity-35 shrink-0"
+                        />
+                        <span class="inline-flex items-center gap-1">
+                          <span
+                            class="w-2.5 h-2.5 rounded-full bg-[#EF4444] inline-block shrink-0"
+                          ></span>
+                          <span>{{ 'topos.legend.top' | translate }}</span>
+                        </span>
+                        <tui-icon
+                          icon="@tui.chevron-right"
+                          class="text-[10px] opacity-35 shrink-0"
+                        />
+                        <span class="inline-flex items-center gap-1">
+                          <span
+                            class="w-2.5 h-2.5 rounded-full bg-[#3B82F6] inline-block shrink-0"
+                          ></span>
+                          <span>{{ 'topos.legend.match' | translate }}</span>
+                        </span>
+                        <tui-icon
+                          icon="@tui.chevron-right"
+                          class="text-[10px] opacity-35 shrink-0"
+                        />
+                        <span class="inline-flex items-center gap-1">
+                          <span
+                            class="w-2.5 h-2.5 rounded-full bg-[#EAB308] inline-block shrink-0"
+                          ></span>
+                          <span>{{ 'topos.legend.foot' | translate }}</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  tuiButton
+                  type="button"
+                  appearance="primary"
+                  size="m"
+                  iconEnd="@tui.arrow-right"
+                  class="w-full"
+                  data-start-drawing
+                  (click)="startSingleRouteDrawing()"
+                >
+                  {{
+                    (hasStartedDrawing()
+                      ? 'close'
+                      : 'topos.editor.startDrawing'
+                    ) | translate
+                  }}
+                </button>
+              </div>
             </div>
           }
 
@@ -261,40 +529,35 @@ export interface TopoPathEditorConfig {
 
       <!-- ═══════════════════════ FOOTER ═══════════════════════ -->
       <footer class="editor-footer">
-        <div class="footer-actions-left xl:hidden!">
-          <button
-            tuiIconButton
-            appearance="flat"
-            size="m"
-            class="xl:hidden!"
-            type="button"
-            [iconStart]="
-              sidebarOpen()
-                ? '@tui.x'
-                : isSingleRouteMode()
-                  ? '@tui.sliders-horizontal'
-                  : '@tui.list'
-            "
-            [attr.aria-label]="
-              (sidebarOpen()
-                ? 'close'
-                : isSingleRouteMode()
-                  ? 'options'
-                  : 'routes'
-              ) | translate
-            "
-            (click)="toggleSidebar()"
-          >
-            {{
-              (sidebarOpen()
-                ? 'close'
-                : isSingleRouteMode()
-                  ? 'options'
-                  : 'routes'
-              ) | translate
-            }}
-          </button>
-        </div>
+        @if (isSingleRouteMode()) {
+          <div class="text-xs font-medium text-(--tui-text-secondary) truncate">
+            @if (draftPointCount() > 0) {
+              {{
+                'topos.editor.pointsCount'
+                  | translate: { count: draftPointCount() }
+              }}
+            } @else {
+              {{ 'topos.editor.drawAtLeastOnePoint' | translate }}
+            }
+          </div>
+        } @else {
+          <div class="footer-actions-left xl:hidden!">
+            <button
+              tuiIconButton
+              appearance="flat"
+              size="m"
+              class="xl:hidden!"
+              type="button"
+              [iconStart]="sidebarOpen() ? '@tui.x' : '@tui.list'"
+              [attr.aria-label]="
+                (sidebarOpen() ? 'close' : 'routes') | translate
+              "
+              (click)="toggleSidebar()"
+            >
+              {{ (sidebarOpen() ? 'close' : 'routes') | translate }}
+            </button>
+          </div>
+        }
 
         <div class="footer-actions-right">
           <button
@@ -556,9 +819,14 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   protected readonly sidebarComponent =
     viewChild<TopoPathEditorSidebarComponent>('sidebar');
 
+  protected readonly singleRouteStep = signal<'setup' | 'draw'>(
+    this.context.data.singleRouteMode ? 'setup' : 'draw',
+  );
+  protected readonly hasStartedDrawing = signal(false);
+
   loading = signal(false);
   selectedRoute = signal<TopoRouteWithRoute | null>(null);
-  sidebarOpen = signal(true);
+  sidebarOpen = signal(!this.context.data.singleRouteMode);
   showRouteSelector = signal(false);
 
   toggleSidebar(): void {
@@ -617,14 +885,17 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     return this.outdoorData.cragDetail()?.id;
   });
 
-  protected readonly hasDraftPoints = computed<boolean>(() => {
+  protected readonly draftPointCount = computed<number>(() => {
     this.pathsVersion();
-    if (!this.isSingleRouteMode()) return false;
+    if (!this.isSingleRouteMode()) return 0;
     const selected = this.selectedRoute();
-    if (!selected) return false;
-    const entry = this.pathsMap.get(selected.route_id);
-    return (entry?.points?.length ?? 0) > 0;
+    if (!selected) return 0;
+    return this.pathsMap.get(selected.route_id)?.points.length ?? 0;
   });
+
+  protected readonly hasDraftPoints = computed<boolean>(
+    () => this.draftPointCount() > 0,
+  );
 
   protected readonly cragRoutesResource = resource({
     params: () => ({
@@ -965,9 +1236,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       });
       this.initialPathsSerialized.set(String(draftRoute.route_id), '');
       this.selectedRoute.set(draftRoute);
-      if (this.layoutService.isNotDesktop()) {
-        this.sidebarOpen.set(false);
-      }
+      this.sidebarOpen.set(false);
     } else {
       this.topoRoutes = [...this.context.data.topoRoutes];
       // Initialize paths from existing data
@@ -997,6 +1266,22 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     this.historyState.set(
       createHistoryState(createPathsSnapshot(this.pathsMap)),
     );
+  }
+
+  protected startSingleRouteDrawing(): void {
+    this.hasStartedDrawing.set(true);
+    this.singleRouteStep.set('draw');
+    if (!this.hasDraftPoints()) {
+      this.historyState.set(
+        createHistoryState(createPathsSnapshot(this.pathsMap)),
+      );
+    }
+    this.cdr.markForCheck();
+  }
+
+  protected openSingleRouteSetup(): void {
+    this.singleRouteStep.set('setup');
+    this.cdr.markForCheck();
   }
 
   private hasUnsavedChanges(): boolean {
@@ -1053,7 +1338,16 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     }
 
     if (event.key === 'Escape') {
-      if (this.selectedRoute() && !this.context.data.singleRouteMode) {
+      if (this.context.data.singleRouteMode) {
+        if (this.singleRouteStep() === 'setup' && this.hasStartedDrawing()) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.singleRouteStep.set('draw');
+          this.cdr.markForCheck();
+        }
+        return;
+      }
+      if (this.selectedRoute()) {
         event.preventDefault();
         event.stopPropagation();
         this.selectedRoute.set(null);
@@ -1118,6 +1412,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   }
 
   onWheel(event: Event): void {
+    if (this.isSingleRouteMode() && this.singleRouteStep() === 'setup') return;
     handleWheelZoom(
       event,
       this.zoomPanState,
@@ -1486,6 +1781,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   }
 
   onImageClick(event: Event): void {
+    if (this.isSingleRouteMode() && this.singleRouteStep() === 'setup') return;
     const mouseEvent = event as MouseEvent;
     if (mouseEvent.button !== 0 || this.draggingPoint) return;
 
@@ -1509,7 +1805,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     event.preventDefault();
     const parsedRouteId = parseRouteId(routeId);
 
-    if (this.context.data.isIndoor) {
+    if (this.context.data.isIndoor && !this.isSingleRouteMode()) {
       const route = this.topoRoutes.find((r) => r.route_id === parsedRouteId);
       if (route?.path) {
         const center = this.context.data.center;
@@ -1533,10 +1829,11 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   }
 
   private addPoint(event: MouseEvent): void {
+    if (this.isSingleRouteMode() && this.singleRouteStep() === 'setup') return;
     const route = this.selectedRoute();
     if (!route) return;
 
-    if (this.context.data.isIndoor && route.path) {
+    if (this.context.data.isIndoor && !this.isSingleRouteMode() && route.path) {
       const center = this.context.data.center;
       const canEdit = center
         ? this.authState.canEditIndoorLine(center, route)
@@ -1567,7 +1864,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   ): void {
     const parsedRouteId = parseRouteId(routeId);
 
-    if (this.context.data.isIndoor) {
+    if (this.context.data.isIndoor && !this.isSingleRouteMode()) {
       const route = this.topoRoutes.find((r) => r.route_id === parsedRouteId);
       if (route?.path) {
         const center = this.context.data.center;
@@ -1650,6 +1947,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   }
 
   onTouchStart(event: Event): void {
+    if (this.isSingleRouteMode() && this.singleRouteStep() === 'setup') return;
     setupEditorTouchPanPinch(
       event,
       this.zoomPanState,
@@ -1676,7 +1974,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
 
   removePoint(event: Event, routeId: string | number, index: number): void {
     const route = this.topoRoutes.find((r) => r.route_id === routeId);
-    if (this.context.data.isIndoor) {
+    if (this.context.data.isIndoor && !this.isSingleRouteMode()) {
       if (route?.path) {
         const center = this.context.data.center;
         const canEdit = center

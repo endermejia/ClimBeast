@@ -230,7 +230,11 @@ describe('TopoPageBase route query param selection', () => {
       { canDraw: true, canEdit: true, canDelete: true },
       { onDraw, onEdit, onDelete },
     );
-    expect(allActions.map((a) => a.label)).toEqual(['draw', 'edit', 'delete']);
+    expect(allActions.map((a) => a.label)).toEqual([
+      'editLines',
+      'edit',
+      'delete',
+    ]);
     allActions.forEach((a) => a.action());
     expect(onDraw).toHaveBeenCalledWith(topo);
     expect(onEdit).toHaveBeenCalledWith(topo);
@@ -241,7 +245,7 @@ describe('TopoPageBase route query param selection', () => {
       { canDraw: true, canEdit: false, canDelete: true },
       { onDraw, onEdit, onDelete },
     );
-    expect(drawOnly.map((a) => a.label)).toEqual(['draw']);
+    expect(drawOnly.map((a) => a.label)).toEqual(['editLines']);
   });
 
   it('maps topo routes to table rows and editor payload', () => {
