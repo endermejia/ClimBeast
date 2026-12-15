@@ -208,6 +208,22 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
 
             <div class="flex items-center gap-2 shrink-0">
               <button
+                tuiIconButton
+                type="button"
+                size="s"
+                appearance="secondary"
+                iconStart="@tui.undo-2"
+                [disabled]="
+                  isDetecting() ||
+                  isSaving() ||
+                  (holdsHistory().length === 0 &&
+                    (!isPolygonMode() || polygonPoints().length === 0))
+                "
+                (click.zoneless)="undoHolds()"
+              >
+                {{ 'autoRoutes.undoPoint' | translate }}
+              </button>
+              <button
                 tuiButton
                 type="button"
                 size="s"
@@ -844,7 +860,10 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
       </div>
     </div>
   `,
-  host: { class: 'block' },
+  host: {
+    class: 'block',
+    '(window:keydown)': 'onKeyDown($event)',
+  },
 })
 export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   private readonly ctx =
@@ -876,6 +895,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
 
   protected readonly step = signal<WizardStep>('holds');
   protected readonly holds = signal<DetectedHold[]>([]);
+  protected readonly holdsHistory = signal<DetectedHold[][]>([]);
   protected readonly selectedHoldId = signal<string | null>(null);
   protected readonly isPolygonMode = signal(false);
   protected readonly polygonPoints = signal<{ x: number; y: number }[]>([]);
@@ -1165,6 +1185,9 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
           onProgress: (stage) => this.detectionStage.set(stage),
         },
       );
+      if (this.holds().length > 0) {
+        this.pushHoldsSnapshot();
+      }
       this.holds.set(detected);
       this.holdsDirty = true;
     } catch (e) {
@@ -1200,6 +1223,42 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     }
   }
 
+  protected onKeyDown(event: KeyboardEvent): void {
+    if (this.step() !== 'holds') return;
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.shiftKey &&
+      event.key.toLowerCase() === 'z'
+    ) {
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      event.preventDefault();
+      this.undoHolds();
+    }
+  }
+
+  private pushHoldsSnapshot(): void {
+    const snapshot = this.holds().map((h) => ({ ...h }));
+    this.holdsHistory.update((history) => [...history.slice(-39), snapshot]);
+  }
+
+  undoHolds(): void {
+    if (this.isPolygonMode() && this.polygonPoints().length > 0) {
+      this.undoPolygonPoint();
+      return;
+    }
+    const history = this.holdsHistory();
+    if (history.length === 0) return;
+    const previous = history[history.length - 1];
+    this.holdsHistory.set(history.slice(0, -1));
+    this.holds.set(previous);
+    const sel = this.selectedHoldId();
+    if (sel && !previous.some((h) => h.id === sel)) {
+      this.selectedHoldId.set(null);
+    }
+    this.holdsDirty = true;
+  }
+
   togglePolygonMode(): void {
     if (this.isPolygonMode()) {
       this.cancelPolygonMode();
@@ -1222,6 +1281,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   deleteHoldsInsidePolygon(): void {
     const idsToDelete = this.holdsInsidePolygonIds();
     if (idsToDelete.size === 0) return;
+    this.pushHoldsSnapshot();
     this.holds.update((list) => list.filter((h) => !idsToDelete.has(h.id)));
     this.holdsDirty = true;
     this.cancelPolygonMode();
@@ -1281,6 +1341,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
       route_samples: 0,
       ascent_samples: 0,
     };
+    this.pushHoldsSnapshot();
     this.holds.update((list) => [...list, newHold]);
     this.selectedHoldId.set(newHold.id);
     this.holdsDirty = true;
@@ -1291,6 +1352,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     event.stopPropagation();
     if (this.zoomPan.wasRecentlyDragging()) return;
 
+    this.pushHoldsSnapshot();
     this.selectedHoldId.set(hold.id);
     this.holds.update((list) =>
       list.map((h) => {
@@ -1330,6 +1392,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   }
 
   resizeHold(holdId: string, factor: number): void {
+    this.pushHoldsSnapshot();
     this.holds.update((list) =>
       list.map((h) => {
         if (h.id !== holdId) return h;
@@ -1347,6 +1410,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   }
 
   deleteHold(holdId: string): void {
+    this.pushHoldsSnapshot();
     this.holds.update((list) => list.filter((h) => h.id !== holdId));
     if (this.selectedHoldId() === holdId) {
       this.selectedHoldId.set(null);
