@@ -410,17 +410,30 @@ function buildTraverseSequence(
 
   const sequence: DetectedHold[] = [first];
   const usedIds = new Set<string>([first.id]);
-  const targetEndX = dir === 1 ? 0.92 : 0.08;
+  let currentDir = dir;
+  let bounced = false;
+  let bounceOffsetY = 0;
 
-  // Move strictly in one horizontal direction (no bounce-back) so move numbers
-  // follow a clear progression and top never lands back near start.
   while (sequence.length - 1 < targetMoves) {
     const cur = sequence[sequence.length - 1];
     const remaining = targetMoves - (sequence.length - 1);
-    const remainingX = Math.max(0.05, (targetEndX - cur.x) * dir);
+
+    // If we reach the far edge with moves still remaining, turn around and
+    // shift slightly vertically so the return leg stays visually distinct.
+    if (
+      (currentDir === 1 && cur.x > 0.85) ||
+      (currentDir === -1 && cur.x < 0.15)
+    ) {
+      currentDir = -currentDir;
+      bounced = true;
+      bounceOffsetY = cur.y > 0.36 ? -0.1 : 0.1;
+    }
+
+    const targetEndX = currentDir === 1 ? 0.92 : 0.08;
+    const remainingX = Math.max(0.05, (targetEndX - cur.x) * currentDir);
     const idealStepDx = Math.min(
       maxReach * 0.85,
-      Math.max(0.035, remainingX / remaining),
+      Math.max(0.035, remainingX / Math.max(1, remaining)),
     );
 
     const candidates: { item: DetectedHold; score: number }[] = [];
@@ -429,36 +442,51 @@ function buildTraverseSequence(
       const d = dist(cur, h);
       if (d < minReach || d > maxReach * 1.15) continue;
 
-      const lateral = (h.x - cur.x) * dir;
+      // Avoid finishing right on top of the start hold
+      if (remaining === 1 && dist(h, first) < 0.2) continue;
+
+      const lateral = (h.x - cur.x) * currentDir;
       const absDy = Math.abs(h.y - cur.y);
-      if (lateral < 0.02 || absDy > 0.16) continue;
+      if (lateral < 0.015 || absDy > 0.18) continue;
 
       const diffScore =
         1 - Math.abs(getEffectiveHoldDifficulty(h) - targetDiff) / 4;
       const stepFit = 1 - Math.abs(lateral - idealStepDx) / (maxReach + 0.05);
-      const verticalFit = 1 - absDy / 0.18;
+      const desiredY = bounced
+        ? clamp(cur.y + bounceOffsetY, 0.16, 0.56)
+        : cur.y;
+      const verticalFit = 1 - Math.abs(h.y - desiredY) / 0.22;
       const diversityPenalty = (usageCount.get(h.id) ?? 0) * 0.15;
 
       candidates.push({
         item: h,
         score:
           diffScore * 0.85 +
-          stepFit * 0.8 +
-          verticalFit * 0.45 -
+          stepFit * 0.7 +
+          verticalFit * 0.5 -
           diversityPenalty +
           rng() * 0.18,
       });
     }
 
     const next = pickWeightedTop(candidates, rng, 4);
-    if (!next) break;
+    if (!next) {
+      // If no forward hold exists before hitting the edge, try turning around once
+      if (!bounced && remaining > 1) {
+        currentDir = -currentDir;
+        bounced = true;
+        bounceOffsetY = cur.y > 0.36 ? -0.1 : 0.1;
+        continue;
+      }
+      break;
+    }
     sequence.push(next);
     usedIds.add(next.id);
   }
 
   if (sequence.length < 5) return null;
   const last = sequence[sequence.length - 1];
-  if (Math.abs(last.x - first.x) < 0.35) return null;
+  if (dist(first, last) < 0.18) return null;
 
   const feet = selectFootHolds(sequence, allHolds, targetDiff, rng, true);
   const points: TopoPoint[] = sequence.map((h, idx) => ({
