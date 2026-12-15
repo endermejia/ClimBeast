@@ -95,397 +95,415 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
     TuiTextfield,
   ],
   template: `
-    <div class="lw-form-sheet">
-      <tui-scrollbar class="lw-form-sheet-body">
-        <div class="flex flex-col gap-4">
-          <!-- Step header -->
+    <div
+      class="flex flex-col w-full h-dvh min-h-0 overflow-hidden bg-(--tui-background-base)"
+    >
+      <!-- Fullscreen header -->
+      <div
+        class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-(--tui-border-normal)"
+      >
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <h2 class="text-base sm:text-lg font-bold truncate">
+            {{ 'autoRoutes.dialogTitle' | translate }}
+          </h2>
+          <span
+            tuiBadge
+            size="s"
+            [appearance]="step() === 'holds' ? 'accent' : 'neutral'"
+          >
+            1. {{ 'autoRoutes.stepHolds' | translate }}
+          </span>
+          <tui-icon icon="@tui.chevron-right" class="text-xs opacity-50" />
+          <span
+            tuiBadge
+            size="s"
+            [appearance]="step() === 'routes' ? 'accent' : 'neutral'"
+          >
+            2. {{ 'autoRoutes.stepRoutes' | translate }}
+          </span>
+        </div>
+        <div class="flex items-center gap-3 shrink-0">
+          <span class="text-xs opacity-70">
+            {{ 'autoRoutes.holdsCount' | translate: { count: holds().length } }}
+          </span>
+          <button
+            tuiIconButton
+            type="button"
+            size="s"
+            appearance="flat"
+            iconStart="@tui.x"
+            [disabled]="isSaving()"
+            (click.zoneless)="cancel()"
+          >
+            {{ 'cancel' | translate }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Main content -->
+      <div class="flex-1 min-h-0 flex flex-col gap-3 p-4 overflow-hidden">
+        @if (step() === 'holds') {
+          <!-- Hold editor toolbar -->
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span
-                tuiBadge
-                size="s"
-                [appearance]="step() === 'holds' ? 'accent' : 'neutral'"
-              >
-                1. {{ 'autoRoutes.stepHolds' | translate }}
-              </span>
-              <tui-icon icon="@tui.chevron-right" class="text-xs opacity-50" />
-              <span
-                tuiBadge
-                size="s"
-                [appearance]="step() === 'routes' ? 'accent' : 'neutral'"
-              >
-                2. {{ 'autoRoutes.stepRoutes' | translate }}
-              </span>
-            </div>
-            <span class="text-xs opacity-70">
-              {{
-                'autoRoutes.holdsCount' | translate: { count: holds().length }
-              }}
-            </span>
-          </div>
+            <p class="text-xs opacity-75">
+              {{ 'autoRoutes.holdsHint' | translate }}
+            </p>
 
-          @if (step() === 'holds') {
-            <!-- Hold editor toolbar -->
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <p class="text-xs opacity-75">
-                {{ 'autoRoutes.holdsHint' | translate }}
-              </p>
-
-              <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                tuiButton
+                type="button"
+                size="s"
+                appearance="secondary"
+                iconStart="@tui.scan-search"
+                [disabled]="isDetecting() || isSaving()"
+                (click.zoneless)="runDetection()"
+              >
+                {{ 'autoRoutes.detectHolds' | translate }}
+              </button>
+              @if (holds().length > 0 && hasExistingRoutes()) {
                 <button
                   tuiButton
                   type="button"
                   size="s"
-                  appearance="secondary"
-                  iconStart="@tui.scan-search"
-                  [disabled]="isDetecting() || isSaving()"
-                  (click.zoneless)="runDetection()"
+                  appearance="flat"
+                  iconStart="@tui.refresh-cw"
+                  [disabled]="isDetecting() || isRecalibrating()"
+                  (click.zoneless)="recalibrateFromAscents()"
                 >
-                  {{ 'autoRoutes.detectHolds' | translate }}
+                  {{ 'autoRoutes.recalibrate' | translate }}
                 </button>
-                @if (holds().length > 0 && hasExistingRoutes()) {
-                  <button
-                    tuiButton
-                    type="button"
-                    size="s"
-                    appearance="flat"
-                    iconStart="@tui.refresh-cw"
-                    [disabled]="isDetecting() || isRecalibrating()"
-                    (click.zoneless)="recalibrateFromAscents()"
-                  >
-                    {{ 'autoRoutes.recalibrate' | translate }}
-                  </button>
-                }
-              </div>
+              }
             </div>
+          </div>
 
-            <!-- Interactive zoomable wall photo with holds overlay -->
-            <div
-              #holdsViewport
-              class="relative w-full h-[54vh] rounded-2xl overflow-hidden bg-(--tui-background-neutral-1) select-none touch-none"
-              (wheel.zoneless)="zoomPan.onWheel($event)"
-              (mousedown.zoneless)="zoomPan.onMouseDown($event)"
-              (mousemove.zoneless)="zoomPan.onMouseMove($event)"
-              (mouseup.zoneless)="zoomPan.onMouseUp()"
-              (mouseleave.zoneless)="zoomPan.onMouseUp()"
-              (touchstart.zoneless)="zoomPan.onTouchStart($event)"
-              (touchmove.zoneless)="zoomPan.onTouchMove($event)"
-              (touchend.zoneless)="zoomPan.onTouchEnd()"
-            >
-              @if (isLoadingHolds() || isDetecting()) {
+          <!-- Interactive zoomable wall photo with holds overlay -->
+          <div
+            #holdsViewport
+            class="relative flex-1 min-h-0 w-full rounded-2xl overflow-hidden bg-(--tui-background-neutral-1) select-none touch-none"
+            (wheel.zoneless)="zoomPan.onWheel($event)"
+            (mousedown.zoneless)="zoomPan.onMouseDown($event)"
+            (mousemove.zoneless)="zoomPan.onMouseMove($event)"
+            (mouseup.zoneless)="zoomPan.onMouseUp()"
+            (mouseleave.zoneless)="zoomPan.onMouseUp()"
+            (touchstart.zoneless)="zoomPan.onTouchStart($event)"
+            (touchmove.zoneless)="zoomPan.onTouchMove($event)"
+            (touchend.zoneless)="zoomPan.onTouchEnd()"
+          >
+            @if (isLoadingHolds() || isDetecting()) {
+              <div
+                class="w-full h-full flex flex-col items-center justify-center gap-2 p-6 text-center"
+              >
+                <div [tuiSkeleton]="true" class="w-full h-48 rounded-xl"></div>
+                <span class="text-sm font-medium opacity-80">
+                  {{ detectionStatusKey() | translate }}
+                </span>
+              </div>
+            } @else {
+              <div class="w-full h-full flex items-center justify-center">
                 <div
-                  class="w-full h-full flex flex-col items-center justify-center gap-2 p-6 text-center"
+                  #holdsZoomContainer
+                  class="relative inline-block max-w-full max-h-full origin-top-left transition-transform duration-75 ease-out"
+                  [class.duration-0!]="zoomPan.isInteracting()"
+                  [style.transform]="zoomTransform()"
                 >
-                  <div
-                    [tuiSkeleton]="true"
-                    class="w-full h-48 rounded-xl"
-                  ></div>
-                  <span class="text-sm font-medium opacity-80">
-                    {{ detectionStatusKey() | translate }}
-                  </span>
-                </div>
-              } @else {
-                <div class="w-full h-full flex items-center justify-center">
-                  <div
-                    #holdsZoomContainer
-                    class="relative inline-block max-w-full max-h-full origin-top-left transition-transform duration-75 ease-out"
-                    [class.duration-0!]="zoomPan.isInteracting()"
-                    [style.transform]="zoomTransform()"
+                  <img
+                    #holdsImg
+                    [src]="data.imageUrl"
+                    [alt]="data.topoName"
+                    draggable="false"
+                    class="block max-h-[calc(100dvh-13rem)] max-w-full w-auto h-auto pointer-events-none"
+                    (load)="onImageLoad($event)"
+                  />
+                  <svg
+                    class="absolute inset-0 w-full h-full cursor-crosshair"
+                    [attr.viewBox]="svgViewBox()"
+                    (click.zoneless)="onOverlayClick($event)"
+                    (contextmenu)="$event.preventDefault()"
                   >
-                    <img
-                      #holdsImg
-                      [src]="data.imageUrl"
-                      [alt]="data.topoName"
-                      draggable="false"
-                      class="block max-h-[54vh] max-w-full w-auto h-auto pointer-events-none"
-                      (load)="onImageLoad($event)"
-                    />
-                    <svg
-                      class="absolute inset-0 w-full h-full cursor-crosshair"
-                      [attr.viewBox]="svgViewBox()"
-                      (click.zoneless)="onOverlayClick($event)"
-                      (contextmenu)="$event.preventDefault()"
-                    >
-                      @for (h of renderedHolds(); track h.id) {
-                        <g
-                          class="cursor-pointer"
-                          (click.zoneless)="onHoldClick(h.hold, $event)"
-                          (contextmenu)="onHoldContextMenu(h.hold, $event)"
-                          (wheel.zoneless)="onHoldWheel(h.hold, $event)"
-                        >
-                          @if (h.isSelected) {
-                            <circle
-                              [attr.cx]="h.cx"
-                              [attr.cy]="h.cy"
-                              [attr.r]="h.r + 3"
-                              stroke="#ffffff"
-                              stroke-width="2"
-                              fill="transparent"
-                            />
-                          }
+                    @for (h of renderedHolds(); track h.id) {
+                      <g
+                        class="cursor-pointer"
+                        (click.zoneless)="onHoldClick(h.hold, $event)"
+                        (contextmenu)="onHoldContextMenu(h.hold, $event)"
+                        (wheel.zoneless)="onHoldWheel(h.hold, $event)"
+                      >
+                        @if (h.isSelected) {
                           <circle
                             [attr.cx]="h.cx"
                             [attr.cy]="h.cy"
-                            [attr.r]="h.r"
-                            [attr.stroke]="h.stroke"
-                            [attr.stroke-dasharray]="h.dash"
-                            [attr.stroke-width]="h.isSelected ? 4.5 : 3"
+                            [attr.r]="h.r + 3"
+                            stroke="#ffffff"
+                            stroke-width="2"
                             fill="transparent"
                           />
-                          <circle
-                            [attr.cx]="h.cx"
-                            [attr.cy]="h.cy"
-                            r="3"
-                            [attr.fill]="h.stroke"
-                          />
-                        </g>
-                      }
-                    </svg>
-                  </div>
+                        }
+                        <circle
+                          [attr.cx]="h.cx"
+                          [attr.cy]="h.cy"
+                          [attr.r]="h.r"
+                          [attr.stroke]="h.stroke"
+                          [attr.stroke-dasharray]="h.dash"
+                          [attr.stroke-width]="h.isSelected ? 4.5 : 3"
+                          fill="transparent"
+                        />
+                        <circle
+                          [attr.cx]="h.cx"
+                          [attr.cy]="h.cy"
+                          r="3"
+                          [attr.fill]="h.stroke"
+                        />
+                      </g>
+                    }
+                  </svg>
                 </div>
+              </div>
 
-                <!-- Zoom controls -->
-                <div
-                  class="absolute right-3 top-3 z-10 flex items-center gap-1"
-                  (mousedown.zoneless)="$event.stopPropagation()"
-                  (click.zoneless)="$event.stopPropagation()"
+              <!-- Zoom controls -->
+              <div
+                class="absolute right-3 top-3 z-10 flex items-center gap-1"
+                (mousedown.zoneless)="$event.stopPropagation()"
+                (click.zoneless)="$event.stopPropagation()"
+              >
+                <button
+                  tuiIconButton
+                  type="button"
+                  size="xs"
+                  appearance="primary-grayscale"
+                  iconStart="@tui.zoom-out"
+                  [disabled]="zoomScale() <= 1"
+                  (click.zoneless)="zoomStep(-0.5)"
                 >
+                  -
+                </button>
+                <button
+                  tuiIconButton
+                  type="button"
+                  size="xs"
+                  appearance="primary-grayscale"
+                  iconStart="@tui.zoom-in"
+                  [disabled]="zoomScale() >= 6"
+                  (click.zoneless)="zoomStep(0.5)"
+                >
+                  +
+                </button>
+                @if (zoomScale() > 1) {
                   <button
                     tuiIconButton
                     type="button"
                     size="xs"
                     appearance="primary-grayscale"
-                    iconStart="@tui.zoom-out"
-                    [disabled]="zoomScale() <= 1"
-                    (click.zoneless)="zoomStep(-0.5)"
+                    iconStart="@tui.rotate-ccw"
+                    (click.zoneless)="zoomPan.resetZoom()"
+                  >
+                    1x
+                  </button>
+                }
+              </div>
+
+              <!-- Selected hold quick resize & delete pill -->
+              @if (selectedHold(); as sh) {
+                <div
+                  class="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 flex items-center gap-1 px-2 py-1 rounded-full bg-(--tui-background-elevation-1)/95 border border-(--tui-border-normal) shadow-md"
+                  (mousedown.zoneless)="$event.stopPropagation()"
+                  (click.zoneless)="$event.stopPropagation()"
+                  (wheel.zoneless)="$event.stopPropagation()"
+                >
+                  <button
+                    tuiIconButton
+                    type="button"
+                    size="xs"
+                    appearance="flat"
+                    iconStart="@tui.minus"
+                    (click.zoneless)="resizeHold(sh.id, 0.85)"
                   >
                     -
                   </button>
+                  <span class="text-xs font-medium px-1 tabular-nums">
+                    {{ selectedHoldSizeLabel() }}
+                  </span>
                   <button
                     tuiIconButton
                     type="button"
                     size="xs"
-                    appearance="primary-grayscale"
-                    iconStart="@tui.zoom-in"
-                    [disabled]="zoomScale() >= 6"
-                    (click.zoneless)="zoomStep(0.5)"
+                    appearance="flat"
+                    iconStart="@tui.plus"
+                    (click.zoneless)="resizeHold(sh.id, 1.18)"
                   >
                     +
                   </button>
-                  @if (zoomScale() > 1) {
-                    <button
-                      tuiIconButton
-                      type="button"
-                      size="xs"
-                      appearance="primary-grayscale"
-                      iconStart="@tui.rotate-ccw"
-                      (click.zoneless)="zoomPan.resetZoom()"
-                    >
-                      1x
-                    </button>
-                  }
-                </div>
-
-                <!-- Selected hold quick resize & delete pill -->
-                @if (selectedHold(); as sh) {
-                  <div
-                    class="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 flex items-center gap-1 px-2 py-1 rounded-full bg-(--tui-background-elevation-1)/95 border border-(--tui-border-normal) shadow-md"
-                    (mousedown.zoneless)="$event.stopPropagation()"
-                    (click.zoneless)="$event.stopPropagation()"
-                    (wheel.zoneless)="$event.stopPropagation()"
+                  <button
+                    tuiIconButton
+                    type="button"
+                    size="xs"
+                    appearance="flat-destructive"
+                    iconStart="@tui.trash"
+                    (click.zoneless)="deleteHold(sh.id)"
                   >
-                    <button
-                      tuiIconButton
-                      type="button"
-                      size="xs"
-                      appearance="flat"
-                      iconStart="@tui.minus"
-                      (click.zoneless)="resizeHold(sh.id, 0.85)"
-                    >
-                      -
-                    </button>
-                    <span class="text-xs font-medium px-1 tabular-nums">
-                      {{ selectedHoldSizeLabel() }}
-                    </span>
-                    <button
-                      tuiIconButton
-                      type="button"
-                      size="xs"
-                      appearance="flat"
-                      iconStart="@tui.plus"
-                      (click.zoneless)="resizeHold(sh.id, 1.18)"
-                    >
-                      +
-                    </button>
-                    <button
-                      tuiIconButton
-                      type="button"
-                      size="xs"
-                      appearance="flat-destructive"
-                      iconStart="@tui.trash"
-                      (click.zoneless)="deleteHold(sh.id)"
-                    >
-                      {{ 'delete' | translate }}
-                    </button>
-                  </div>
-                }
+                    {{ 'delete' | translate }}
+                  </button>
+                </div>
               }
-            </div>
-          } @else {
-            <!-- Step 2: Generation config + 25 proposals preview -->
-            <div
-              class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-2xl bg-(--tui-background-neutral-1)"
-            >
-              <tui-textfield tuiTextfieldSize="s">
-                <label tuiLabel for="gen-count">{{
-                  'autoRoutes.count' | translate
-                }}</label>
-                <input
-                  tuiInput
-                  id="gen-count"
-                  type="number"
-                  min="1"
-                  max="50"
-                  [ngModel]="totalCount()"
-                  (ngModelChange)="onTotalCountChange($event)"
-                />
-              </tui-textfield>
+            }
+          </div>
+        } @else {
+          <!-- Step 2: Generation config + 25 proposals preview -->
+          <div
+            class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-2xl bg-(--tui-background-neutral-1)"
+          >
+            <tui-textfield tuiTextfieldSize="s">
+              <label tuiLabel for="gen-count">{{
+                'autoRoutes.count' | translate
+              }}</label>
+              <input
+                tuiInput
+                id="gen-count"
+                type="number"
+                min="1"
+                max="50"
+                [ngModel]="totalCount()"
+                (ngModelChange)="onTotalCountChange($event)"
+              />
+            </tui-textfield>
 
-              <label class="flex flex-col gap-1 text-xs">
-                <span class="opacity-70">{{
-                  'autoRoutes.minGrade' | translate
-                }}</span>
-                <select
-                  class="rounded-lg border border-(--tui-border-normal) bg-(--tui-background-base) px-2 py-1.5 text-sm"
-                  [ngModel]="minGrade()"
-                  (ngModelChange)="minGrade.set(+$event)"
-                >
-                  @for (g of gradeOptions; track g.value) {
-                    <option [value]="g.value">{{ g.label }}</option>
-                  }
-                </select>
-              </label>
-
-              <label class="flex flex-col gap-1 text-xs">
-                <span class="opacity-70">{{
-                  'autoRoutes.maxGrade' | translate
-                }}</span>
-                <select
-                  class="rounded-lg border border-(--tui-border-normal) bg-(--tui-background-base) px-2 py-1.5 text-sm"
-                  [ngModel]="maxGrade()"
-                  (ngModelChange)="maxGrade.set(+$event)"
-                >
-                  @for (g of gradeOptions; track g.value) {
-                    <option [value]="g.value">{{ g.label }}</option>
-                  }
-                </select>
-              </label>
-
-              <div class="flex flex-col justify-between gap-1">
-                <label class="flex items-center gap-2 cursor-pointer text-xs">
-                  <input
-                    tuiCheckbox
-                    type="checkbox"
-                    [ngModel]="includeTraverses()"
-                    (ngModelChange)="includeTraverses.set($event)"
-                  />
-                  <span>{{ 'autoRoutes.includeTraverses' | translate }}</span>
-                </label>
-                <button
-                  tuiButton
-                  type="button"
-                  size="xs"
-                  appearance="secondary"
-                  iconStart="@tui.shuffle"
-                  (click.zoneless)="generateProposals()"
-                >
-                  {{ 'autoRoutes.regenerate' | translate }}
-                </button>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-              <!-- Proposal visual preview -->
-              <div
-                class="flex justify-center w-full rounded-2xl overflow-hidden bg-(--tui-background-neutral-1)"
+            <label class="flex flex-col gap-1 text-xs">
+              <span class="opacity-70">{{
+                'autoRoutes.minGrade' | translate
+              }}</span>
+              <select
+                class="rounded-lg border border-(--tui-border-normal) bg-(--tui-background-base) px-2 py-1.5 text-sm"
+                [ngModel]="minGrade()"
+                (ngModelChange)="minGrade.set(+$event)"
               >
-                <div class="relative inline-block max-w-full">
-                  <img
-                    [src]="data.imageUrl"
-                    [alt]="data.topoName"
-                    class="block max-h-[48vh] max-w-full w-auto h-auto"
-                    (load)="onImageLoad($event)"
-                  />
-                  @if (previewPoints().length > 0) {
-                    <svg
-                      class="absolute inset-0 w-full h-full pointer-events-none"
-                      [attr.viewBox]="svgViewBox()"
-                    >
-                      @for (pt of previewPoints(); track $index) {
-                        <circle
-                          [attr.cx]="pt.cx"
-                          [attr.cy]="pt.cy"
-                          r="18"
-                          [attr.stroke]="pt.color"
-                          stroke-width="5"
-                          fill="transparent"
-                        />
-                        @if (pt.label) {
-                          <text
-                            [attr.x]="pt.cx"
-                            [attr.y]="pt.cy + 5"
-                            text-anchor="middle"
-                            font-size="14"
-                            font-weight="bold"
-                            fill="#ffffff"
-                          >
-                            {{ pt.label }}
-                          </text>
-                        }
+                @for (g of gradeOptions; track g.value) {
+                  <option [value]="g.value">{{ g.label }}</option>
+                }
+              </select>
+            </label>
+
+            <label class="flex flex-col gap-1 text-xs">
+              <span class="opacity-70">{{
+                'autoRoutes.maxGrade' | translate
+              }}</span>
+              <select
+                class="rounded-lg border border-(--tui-border-normal) bg-(--tui-background-base) px-2 py-1.5 text-sm"
+                [ngModel]="maxGrade()"
+                (ngModelChange)="maxGrade.set(+$event)"
+              >
+                @for (g of gradeOptions; track g.value) {
+                  <option [value]="g.value">{{ g.label }}</option>
+                }
+              </select>
+            </label>
+
+            <div class="flex flex-col justify-between gap-1">
+              <label class="flex items-center gap-2 cursor-pointer text-xs">
+                <input
+                  tuiCheckbox
+                  type="checkbox"
+                  [ngModel]="includeTraverses()"
+                  (ngModelChange)="includeTraverses.set($event)"
+                />
+                <span>{{ 'autoRoutes.includeTraverses' | translate }}</span>
+              </label>
+              <button
+                tuiButton
+                type="button"
+                size="xs"
+                appearance="secondary"
+                iconStart="@tui.shuffle"
+                (click.zoneless)="generateProposals()"
+              >
+                {{ 'autoRoutes.regenerate' | translate }}
+              </button>
+            </div>
+          </div>
+
+          <div
+            class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 overflow-hidden"
+          >
+            <!-- Proposal visual preview -->
+            <div
+              class="lg:col-span-2 flex items-center justify-center w-full h-full min-h-0 rounded-2xl overflow-hidden bg-(--tui-background-neutral-1)"
+            >
+              <div class="relative inline-block max-w-full max-h-full">
+                <img
+                  [src]="data.imageUrl"
+                  [alt]="data.topoName"
+                  class="block max-h-[calc(100dvh-18rem)] max-w-full w-auto h-auto"
+                  (load)="onImageLoad($event)"
+                />
+                @if (previewPoints().length > 0) {
+                  <svg
+                    class="absolute inset-0 w-full h-full pointer-events-none"
+                    [attr.viewBox]="svgViewBox()"
+                  >
+                    @for (pt of previewPoints(); track $index) {
+                      <circle
+                        [attr.cx]="pt.cx"
+                        [attr.cy]="pt.cy"
+                        r="18"
+                        [attr.stroke]="pt.color"
+                        stroke-width="5"
+                        fill="transparent"
+                      />
+                      @if (pt.label) {
+                        <text
+                          [attr.x]="pt.cx"
+                          [attr.y]="pt.cy + 5"
+                          text-anchor="middle"
+                          font-size="14"
+                          font-weight="bold"
+                          fill="#ffffff"
+                        >
+                          {{ pt.label }}
+                        </text>
                       }
-                    </svg>
-                  }
+                    }
+                  </svg>
+                }
+              </div>
+            </div>
+
+            <!-- Proposals checklist -->
+            <div class="flex flex-col gap-2 min-h-0 h-full overflow-hidden">
+              <div
+                class="shrink-0 flex items-center justify-between text-xs px-1"
+              >
+                <span class="font-semibold">
+                  {{
+                    'autoRoutes.selectedSummary'
+                      | translate
+                        : {
+                            selected: selectedCount(),
+                            total: proposals().length,
+                          }
+                  }}
+                </span>
+                <div class="flex gap-2">
+                  <button
+                    tuiButton
+                    type="button"
+                    size="xs"
+                    appearance="flat"
+                    (click.zoneless)="setAllSelected(true)"
+                  >
+                    {{ 'autoRoutes.selectAll' | translate }}
+                  </button>
+                  <button
+                    tuiButton
+                    type="button"
+                    size="xs"
+                    appearance="flat"
+                    (click.zoneless)="setAllSelected(false)"
+                  >
+                    {{ 'autoRoutes.selectNone' | translate }}
+                  </button>
                 </div>
               </div>
 
-              <!-- Proposals checklist -->
-              <div class="flex flex-col gap-2">
-                <div class="flex items-center justify-between text-xs px-1">
-                  <span class="font-semibold">
-                    {{
-                      'autoRoutes.selectedSummary'
-                        | translate
-                          : {
-                              selected: selectedCount(),
-                              total: proposals().length,
-                            }
-                    }}
-                  </span>
-                  <div class="flex gap-2">
-                    <button
-                      tuiButton
-                      type="button"
-                      size="xs"
-                      appearance="flat"
-                      (click.zoneless)="setAllSelected(true)"
-                    >
-                      {{ 'autoRoutes.selectAll' | translate }}
-                    </button>
-                    <button
-                      tuiButton
-                      type="button"
-                      size="xs"
-                      appearance="flat"
-                      (click.zoneless)="setAllSelected(false)"
-                    >
-                      {{ 'autoRoutes.selectNone' | translate }}
-                    </button>
-                  </div>
-                </div>
-
-                <div
-                  class="flex flex-col gap-1.5 max-h-[44vh] overflow-y-auto pr-1"
-                >
+              <tui-scrollbar class="flex-1 min-h-0">
+                <div class="flex flex-col gap-1.5 pr-2">
                   @for (p of proposals(); track p.id) {
                     <div
                       class="flex items-center gap-2 p-2 rounded-xl border transition-colors cursor-pointer"
@@ -531,13 +549,15 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
                     </p>
                   }
                 </div>
-              </div>
+              </tui-scrollbar>
             </div>
-          }
-        </div>
-      </tui-scrollbar>
+          </div>
+        }
+      </div>
 
-      <div class="lw-form-sheet-footer">
+      <div
+        class="shrink-0 flex items-center gap-2 px-4 py-3 border-t border-(--tui-border-normal)"
+      >
         @if (step() === 'routes') {
           <button
             tuiButton
@@ -591,7 +611,7 @@ const GRADE_OPTIONS: { value: number; label: string }[] = [
       </div>
     </div>
   `,
-  host: { class: 'flex grow min-h-0' },
+  host: { class: 'block w-full h-full overflow-hidden' },
 })
 export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   private readonly ctx =

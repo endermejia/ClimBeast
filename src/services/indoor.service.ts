@@ -903,10 +903,10 @@ export class IndoorService {
       this.dialogs.open<number>(
         new PolymorpheusComponent(AutoGenerateRoutesDialogComponent),
         {
-          label: this.translate.instant('autoRoutes.dialogTitle'),
-          size: 'l',
-          data,
+          appearance: 'fullscreen',
+          closable: false,
           dismissible: false,
+          data,
         },
       ),
       { defaultValue: 0 },
