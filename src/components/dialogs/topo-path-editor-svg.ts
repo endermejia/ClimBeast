@@ -90,7 +90,7 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                 stroke-linecap="round"
                 [class.selected-circle-pulse]="isSelected"
               />
-              @if (isTraverse) {
+              @if (isTraverse && item.traverseNumbers[$index]; as moveNum) {
                 <text
                   [attr.x]="pt.x * width()"
                   [attr.y]="pt.y * height() + circleR * 0.35"
@@ -100,7 +100,7 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                   [attr.font-size]="circleR * 0.85"
                   style="pointer-events: none; user-select: none; text-shadow: 0 0 3px rgba(0,0,0,0.9)"
                 >
-                  {{ $index + 1 }}
+                  {{ moveNum }}
                 </text>
               }
               @if (badge) {
@@ -169,17 +169,19 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                     stroke="white"
                     [attr.stroke-width]="metrics.markerBorderW"
                   />
-                  <text
-                    [attr.x]="pt.x * width()"
-                    [attr.y]="pt.y * height() + ptR * 0.35"
-                    text-anchor="middle"
-                    fill="white"
-                    font-weight="bold"
-                    [attr.font-size]="ptR * 0.85"
-                    style="pointer-events: none; user-select: none; text-shadow: 0 0 3px rgba(0,0,0,0.9)"
-                  >
-                    {{ $index + 1 }}
-                  </text>
+                  @if (item.traverseNumbers[$index]; as moveNum) {
+                    <text
+                      [attr.x]="pt.x * width()"
+                      [attr.y]="pt.y * height() + ptR * 0.35"
+                      text-anchor="middle"
+                      fill="white"
+                      font-weight="bold"
+                      [attr.font-size]="ptR * 0.85"
+                      style="pointer-events: none; user-select: none; text-shadow: 0 0 3px rgba(0,0,0,0.9)"
+                    >
+                      {{ moveNum }}
+                    </text>
+                  }
                   @if (badge) {
                     <ng-container
                       *ngTemplateOutlet="
@@ -370,7 +372,7 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                   stroke="white"
                   [attr.stroke-width]="metrics.markerBorderW"
                 />
-                @if (isTraverse) {
+                @if (isTraverse && item.traverseNumbers[$index]; as moveNum) {
                   <text
                     [attr.x]="pt.x * width()"
                     [attr.y]="pt.y * height() + ptR * 0.35"
@@ -380,7 +382,7 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                     [attr.font-size]="ptR * 0.85"
                     style="pointer-events: none; user-select: none; text-shadow: 0 0 3px rgba(0,0,0,0.9)"
                   >
-                    {{ $index + 1 }}
+                    {{ moveNum }}
                   </text>
                 }
                 @if (badge) {
@@ -534,6 +536,10 @@ export class TopoPathEditorSvgComponent {
         style.isDashed,
         viewBoxW,
       );
+      let moveIdx = 1;
+      const traverseNumbers = pathData.points.map((pt) =>
+        pt.state === 'foot' ? null : moveIdx++,
+      );
       return {
         routeId,
         pathData,
@@ -541,6 +547,7 @@ export class TopoPathEditorSvgComponent {
         style,
         strokeWidthFactor,
         metrics,
+        traverseNumbers,
         pointsString: pointsMap[key] ?? '',
       };
     });

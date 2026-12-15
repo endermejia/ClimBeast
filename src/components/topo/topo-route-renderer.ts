@@ -138,7 +138,7 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                     class="transition-opacity duration-200"
                     [class.selected-circle-pulse]="isSel"
                   />
-                  @if (isTraverse) {
+                  @if (isTraverse && tr.traverseNumbers[$index]; as moveNum) {
                     <text
                       [attr.x]="pt.x * 1000"
                       [attr.y]="pt.y * hScale + circleR * 0.35"
@@ -148,7 +148,7 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                       [attr.font-size]="circleR * 0.85"
                       style="pointer-events: none; user-select: none; text-shadow: 0 0 3px rgba(0,0,0,0.9)"
                     >
-                      {{ $index + 1 }}
+                      {{ moveNum }}
                     </text>
                   }
                   @if (badge) {
@@ -220,17 +220,19 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                       stroke="white"
                       stroke-width="1"
                     />
-                    <text
-                      [attr.x]="pt.x * 1000"
-                      [attr.y]="pt.y * hScale + ptR * 0.35"
-                      text-anchor="middle"
-                      fill="white"
-                      font-weight="bold"
-                      [attr.font-size]="ptR * 0.85"
-                      style="pointer-events: none; user-select: none; text-shadow: 0 0 3px rgba(0,0,0,0.9)"
-                    >
-                      {{ $index + 1 }}
-                    </text>
+                    @if (tr.traverseNumbers[$index]; as moveNum) {
+                      <text
+                        [attr.x]="pt.x * 1000"
+                        [attr.y]="pt.y * hScale + ptR * 0.35"
+                        text-anchor="middle"
+                        fill="white"
+                        font-weight="bold"
+                        [attr.font-size]="ptR * 0.85"
+                        style="pointer-events: none; user-select: none; text-shadow: 0 0 3px rgba(0,0,0,0.9)"
+                      >
+                        {{ moveNum }}
+                      </text>
+                    }
                     @if (badge) {
                       <ng-container
                         *ngTemplateOutlet="
@@ -530,10 +532,16 @@ export class TopoRouteRendererComponent {
         };
       }
 
+      let moveIdx = 1;
+      const traverseNumbers = (tr.path?.points ?? []).map((pt) =>
+        pt.state === 'foot' ? null : moveIdx++,
+      );
+
       return {
         ...tr,
         climbed,
         climbedBadge,
+        traverseNumbers,
         ...computeRouteRenderMetrics(tr.width, tr.style.isDashed, 1000),
       };
     });
