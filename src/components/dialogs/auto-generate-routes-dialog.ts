@@ -154,10 +154,26 @@ const GRADE_VALUES: number[] = [
           <!-- Hold editor toolbar -->
           <div class="flex flex-wrap items-center justify-between gap-2">
             <p class="text-xs opacity-75">
-              {{ 'autoRoutes.holdsHint' | translate }}
+              {{
+                (isPolygonMode()
+                  ? 'autoRoutes.polygonHint'
+                  : 'autoRoutes.holdsHint'
+                ) | translate
+              }}
             </p>
 
             <div class="flex items-center gap-2 shrink-0">
+              <button
+                tuiButton
+                type="button"
+                size="s"
+                [appearance]="isPolygonMode() ? 'accent' : 'secondary'"
+                iconStart="@tui.lasso"
+                [disabled]="isDetecting() || isSaving() || holds().length === 0"
+                (click.zoneless)="togglePolygonMode()"
+              >
+                {{ 'autoRoutes.deleteArea' | translate }}
+              </button>
               <button
                 tuiButton
                 type="button"
@@ -237,13 +253,13 @@ const GRADE_VALUES: number[] = [
                         (contextmenu)="onHoldContextMenu(h.hold, $event)"
                         (wheel.zoneless)="onHoldWheel(h.hold, $event)"
                       >
-                        @if (h.isSelected) {
+                        @if (h.isSelected || h.inPolygon) {
                           <circle
                             [attr.cx]="h.cx"
                             [attr.cy]="h.cy"
                             [attr.r]="h.r + 3"
-                            stroke="#ffffff"
-                            stroke-width="2"
+                            [attr.stroke]="h.inPolygon ? '#ef4444' : '#ffffff'"
+                            stroke-width="2.5"
                             fill="transparent"
                           />
                         }
@@ -251,7 +267,7 @@ const GRADE_VALUES: number[] = [
                           [attr.cx]="h.cx"
                           [attr.cy]="h.cy"
                           [attr.r]="h.r"
-                          [attr.stroke]="h.stroke"
+                          [attr.stroke]="h.inPolygon ? '#ef4444' : h.stroke"
                           [attr.stroke-dasharray]="h.dash"
                           [attr.stroke-width]="h.isSelected ? 4.5 : 3"
                           fill="transparent"
@@ -260,9 +276,40 @@ const GRADE_VALUES: number[] = [
                           [attr.cx]="h.cx"
                           [attr.cy]="h.cy"
                           r="3"
-                          [attr.fill]="h.stroke"
+                          [attr.fill]="h.inPolygon ? '#ef4444' : h.stroke"
                         />
                       </g>
+                    }
+                    @if (
+                      isPolygonMode() && renderedPolygonPoints().length > 0
+                    ) {
+                      @if (renderedPolygonPoints().length >= 3) {
+                        <polygon
+                          [attr.points]="polygonPointsAttr()"
+                          fill="rgba(239, 68, 68, 0.2)"
+                          stroke="#ef4444"
+                          stroke-width="3"
+                          stroke-dasharray="8 5"
+                        />
+                      } @else if (renderedPolygonPoints().length === 2) {
+                        <polyline
+                          [attr.points]="polygonPointsAttr()"
+                          fill="none"
+                          stroke="#ef4444"
+                          stroke-width="3"
+                          stroke-dasharray="8 5"
+                        />
+                      }
+                      @for (vp of renderedPolygonPoints(); track $index) {
+                        <circle
+                          [attr.cx]="vp.cx"
+                          [attr.cy]="vp.cy"
+                          r="7"
+                          fill="#ef4444"
+                          stroke="#ffffff"
+                          stroke-width="2"
+                        />
+                      }
                     }
                   </svg>
                 </div>
@@ -310,8 +357,54 @@ const GRADE_VALUES: number[] = [
                 }
               </div>
 
-              <!-- Selected hold quick resize & delete pill -->
-              @if (selectedHold(); as sh) {
+              <!-- Polygon delete confirmation pill -->
+              @if (isPolygonMode()) {
+                <div
+                  class="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-(--tui-background-elevation-1)/95 border border-(--tui-border-normal) shadow-md"
+                  (mousedown.zoneless)="$event.stopPropagation()"
+                  (click.zoneless)="$event.stopPropagation()"
+                  (wheel.zoneless)="$event.stopPropagation()"
+                >
+                  <button
+                    tuiButton
+                    type="button"
+                    size="xs"
+                    appearance="primary-destructive"
+                    iconStart="@tui.trash"
+                    [disabled]="
+                      polygonPoints().length < 3 ||
+                      holdsInsidePolygonIds().size === 0
+                    "
+                    (click.zoneless)="deleteHoldsInsidePolygon()"
+                  >
+                    {{
+                      'autoRoutes.deleteInArea'
+                        | translate: { count: holdsInsidePolygonIds().size }
+                    }}
+                  </button>
+                  @if (polygonPoints().length > 0) {
+                    <button
+                      tuiIconButton
+                      type="button"
+                      size="xs"
+                      appearance="flat"
+                      iconStart="@tui.undo-2"
+                      (click.zoneless)="undoPolygonPoint()"
+                    >
+                      {{ 'autoRoutes.undoPoint' | translate }}
+                    </button>
+                  }
+                  <button
+                    tuiButton
+                    type="button"
+                    size="xs"
+                    appearance="flat"
+                    (click.zoneless)="cancelPolygonMode()"
+                  >
+                    {{ 'cancel' | translate }}
+                  </button>
+                </div>
+              } @else if (selectedHold(); as sh) {
                 <div
                   class="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 flex items-center gap-1 px-2 py-1 rounded-full bg-(--tui-background-elevation-1)/95 border border-(--tui-border-normal) shadow-md"
                   (mousedown.zoneless)="$event.stopPropagation()"
@@ -740,6 +833,8 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   protected readonly step = signal<WizardStep>('holds');
   protected readonly holds = signal<DetectedHold[]>([]);
   protected readonly selectedHoldId = signal<string | null>(null);
+  protected readonly isPolygonMode = signal(false);
+  protected readonly polygonPoints = signal<{ x: number; y: number }[]>([]);
   protected readonly proposals = signal<GeneratedRouteProposal[]>([]);
   protected readonly activeProposalId = signal<string | null>(null);
 
@@ -832,10 +927,39 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     () => this.proposals().filter((p) => p.selected).length,
   );
 
+  protected readonly renderedPolygonPoints = computed(() => {
+    const vw = this.svgViewBoxWidth;
+    const vh = this.svgViewBoxHeight();
+    return this.polygonPoints().map((pt) => ({
+      cx: Math.round(pt.x * vw),
+      cy: Math.round(pt.y * vh),
+    }));
+  });
+
+  protected readonly polygonPointsAttr = computed(() =>
+    this.renderedPolygonPoints()
+      .map((p) => `${p.cx},${p.cy}`)
+      .join(' '),
+  );
+
+  protected readonly holdsInsidePolygonIds = computed<Set<string>>(() => {
+    const poly = this.polygonPoints();
+    const inside = new Set<string>();
+    if (!this.isPolygonMode() || poly.length < 3) return inside;
+    for (const h of this.holds()) {
+      if (this.isPointInPolygon(h.x, h.y, poly)) {
+        inside.add(h.id);
+      }
+    }
+    return inside;
+  });
+
   protected readonly renderedHolds = computed(() => {
     const vw = this.svgViewBoxWidth;
     const vh = this.svgViewBoxHeight();
     const selectedId = this.selectedHoldId();
+    const insideIds = this.holdsInsidePolygonIds();
+    const inPolyMode = this.isPolygonMode();
     return this.holds().map((hold) => {
       const effDiff = Math.round(getEffectiveHoldDifficulty(hold));
       const stroke =
@@ -846,6 +970,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         5,
         Math.min(90, Math.round((hold.w * vw + hold.h * vh) / 4)),
       );
+      const inPolygon = insideIds.has(hold.id);
       return {
         id: hold.id,
         hold,
@@ -854,8 +979,15 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         r,
         stroke,
         dash: hold.role === 'foot' ? '6 4' : null,
-        isSelected: hold.id === selectedId,
-        opacity: selectedId && hold.id !== selectedId ? 0.35 : 1,
+        isSelected: !inPolyMode && hold.id === selectedId,
+        inPolygon,
+        opacity: inPolyMode
+          ? inPolygon
+            ? 1
+            : 0.4
+          : selectedId && hold.id !== selectedId
+            ? 0.35
+            : 1,
       };
     });
   });
@@ -1024,6 +1156,51 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     }
   }
 
+  togglePolygonMode(): void {
+    if (this.isPolygonMode()) {
+      this.cancelPolygonMode();
+    } else {
+      this.selectedHoldId.set(null);
+      this.polygonPoints.set([]);
+      this.isPolygonMode.set(true);
+    }
+  }
+
+  cancelPolygonMode(): void {
+    this.isPolygonMode.set(false);
+    this.polygonPoints.set([]);
+  }
+
+  undoPolygonPoint(): void {
+    this.polygonPoints.update((pts) => pts.slice(0, -1));
+  }
+
+  deleteHoldsInsidePolygon(): void {
+    const idsToDelete = this.holdsInsidePolygonIds();
+    if (idsToDelete.size === 0) return;
+    this.holds.update((list) => list.filter((h) => !idsToDelete.has(h.id)));
+    this.holdsDirty = true;
+    this.cancelPolygonMode();
+  }
+
+  private isPointInPolygon(
+    x: number,
+    y: number,
+    polygon: { x: number; y: number }[],
+  ): boolean {
+    let inside = false;
+    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+      const xi = polygon[i].x;
+      const yi = polygon[i].y;
+      const xj = polygon[j].x;
+      const yj = polygon[j].y;
+      const intersects =
+        yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
+      if (intersects) inside = !inside;
+    }
+    return inside;
+  }
+
   onOverlayClick(event: Event): void {
     if (this.zoomPan.wasRecentlyDragging() || !(event instanceof MouseEvent)) {
       return;
@@ -1040,6 +1217,11 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
       1,
       Math.max(0, (event.clientY - rect.top) / rect.height),
     );
+
+    if (this.isPolygonMode()) {
+      this.polygonPoints.update((pts) => [...pts, { x, y }]);
+      return;
+    }
 
     const newHold: DetectedHold = {
       id: `manual-${this.manualCounter++}`,
@@ -1061,6 +1243,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   }
 
   onHoldClick(hold: DetectedHold, event: Event): void {
+    if (this.isPolygonMode()) return;
     event.stopPropagation();
     if (this.zoomPan.wasRecentlyDragging()) return;
 
