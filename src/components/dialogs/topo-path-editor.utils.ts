@@ -400,7 +400,7 @@ export function buildPathsToUpdate(
             points: path.points.map(cloneTopoPoint),
             color: isIndoor
               ? (path._ref?.route?.color ?? path.color)
-              : path.color,
+              : undefined,
             width: lineWidth,
             type: path.type || 'line',
             isTraverse: path.isTraverse || false,

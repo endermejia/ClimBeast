@@ -7,9 +7,12 @@ import { TranslateService, TranslateStore } from '@ngx-translate/core';
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { CACHE_KEYS } from '../constants/cache-keys';
+
 import { IS_BROWSER } from '../app/is-browser';
 import { MockSupabaseService } from '../testing/mock-supabase.service';
 import { CacheService } from './cache.service';
+import { OutdoorDataService } from './outdoor-data.service';
 import { RoutesService } from './routes.service';
 import { SupabaseService } from './supabase.service';
 import { ToastService } from './toast.service';
@@ -38,6 +41,7 @@ describe('RoutesService', () => {
   let service: RoutesService;
   let mockSupabase: MockSupabaseService;
   let mockToast: ReturnType<typeof createMockToast>;
+  let cacheStore: Map<string, unknown>;
 
   beforeEach(() => {
     mockSupabase = new MockSupabaseService();
@@ -50,6 +54,7 @@ describe('RoutesService', () => {
       user: { id: 'user-1', email: 'test@test.com' } as never,
     });
     mockToast = createMockToast();
+    cacheStore = new Map<string, unknown>();
 
     TestBed.configureTestingModule({
       providers: [
@@ -63,6 +68,12 @@ describe('RoutesService', () => {
             fetchOrCache: vi.fn((_k: string, fn: () => Promise<unknown>) =>
               fn(),
             ),
+            get: vi.fn((key: string, fallback: unknown) =>
+              cacheStore.has(key) ? cacheStore.get(key) : fallback,
+            ),
+            set: vi.fn((key: string, value: unknown) => {
+              cacheStore.set(key, value);
+            }),
           },
         },
         { provide: ToastService, useValue: mockToast },
@@ -635,6 +646,65 @@ describe('RoutesService', () => {
 
       expect(ok).toBe(true);
       expect(updateCalls).toEqual([]);
+    });
+  });
+
+  describe('update', () => {
+    it('syncs updated grade into cached TopoDetail entries referencing the route', async () => {
+      const outdoorData = TestBed.inject(OutdoorDataService);
+      outdoorData.routeDetailResource.set({
+        id: 42,
+        name: 'Mi Proyecto',
+        slug: 'mi-proyecto',
+        grade: 0,
+        topos: [{ id: 90, name: 'Muro', slug: 'muro' }],
+      } as never);
+
+      const topoKey = CACHE_KEYS.topoDetail(90);
+      cacheStore.set(topoKey, {
+        id: 90,
+        name: 'Muro',
+        topo_routes: [
+          {
+            topo_id: 90,
+            route_id: 42,
+            number: 1,
+            path: { points: [{ x: 0.2, y: 0.8 }], color: '#cda4de' },
+            route: {
+              id: 42,
+              name: 'Mi Proyecto',
+              slug: 'mi-proyecto',
+              grade: 0,
+            },
+          },
+        ],
+      });
+
+      mockSupabase.client.from = vi.fn(() => ({
+        update: () => ({
+          eq: () => ({
+            select: () => ({
+              single: () =>
+                Promise.resolve({
+                  data: {
+                    id: 42,
+                    name: 'Mi Proyecto',
+                    slug: 'mi-proyecto',
+                    grade: 27,
+                  },
+                  error: null,
+                }),
+            }),
+          }),
+        }),
+      })) as unknown as typeof mockSupabase.client.from;
+
+      await service.update(42, { grade: 27 }, true);
+
+      const updatedCached = cacheStore.get(topoKey) as {
+        topo_routes: { route: { grade: number } }[];
+      };
+      expect(updatedCached.topo_routes[0].route.grade).toBe(27);
     });
   });
 });

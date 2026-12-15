@@ -98,9 +98,7 @@ export class RouteTopoPreviewComponent {
 
     const ratio = this.imageRatio();
     const hScale = 1000 / ratio;
-    const routeColor = this.isIndoor()
-      ? (route.color ?? null)
-      : route.color || path.color;
+    const routeColor = this.isIndoor() ? (route.color ?? null) : null;
 
     const style = getRouteStyleProperties(
       true,

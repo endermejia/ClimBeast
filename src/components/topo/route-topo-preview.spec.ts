@@ -115,6 +115,41 @@ describe('RouteTopoPreviewComponent', () => {
     expect(glow).not.toBeNull();
   });
 
+  it('ignores stale project purple path.color for outdoor routes with an updated grade', async () => {
+    await TestBed.configureTestingModule({
+      imports: [RouteTopoPreviewComponent],
+      providers: [provideRouter([])],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(RouteTopoPreviewComponent);
+    fixture.componentRef.setInput('imageUrl', 'https://example.com/topo.webp');
+    fixture.componentRef.setInput('topoName', 'Paredes del Pantano');
+    fixture.componentRef.setInput('topoId', 90);
+    fixture.componentRef.setInput('link', ['/area', 'a', 'c', 'topo', 90]);
+    fixture.componentRef.setInput('route', {
+      ...mockRoute,
+      grade: 27, // 7a -> orange
+    });
+    fixture.componentRef.setInput('path', {
+      ...mockPath,
+      color: '#cda4de',
+    });
+    fixture.detectChanges();
+
+    const img = (fixture.nativeElement as HTMLElement).querySelector(
+      'img',
+    ) as HTMLImageElement | null;
+    img?.dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+
+    const polylines = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('svg polyline'),
+    );
+    const strokes = polylines.map((el) => el.getAttribute('stroke'));
+    expect(strokes).toContain('var(--tui-status-warning)');
+    expect(strokes).not.toContain('#cda4de');
+  });
+
   it('renders nothing when imageUrl is null (e.g. no access)', async () => {
     await TestBed.configureTestingModule({
       imports: [RouteTopoPreviewComponent],

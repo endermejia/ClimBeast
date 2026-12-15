@@ -349,7 +349,7 @@ describe('topo-path-editor.utils', () => {
       expect(indoorPayload[1]).toEqual({ routeId: 'r-2', path: null });
 
       const outdoorPayload = buildPathsToUpdate([tr1], map, 2, false);
-      expect(outdoorPayload[0].path?.color).toBe('#111111');
+      expect(outdoorPayload[0].path?.color).toBeUndefined();
     });
 
     it('filterModifiedIndoorRoutes only keeps dirty, new, linked, or reordered routes', () => {

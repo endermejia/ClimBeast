@@ -800,7 +800,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       const isSelected = String(selected?.route_id) === String(key);
       const routeColor = this.context.data.isIndoor
         ? (entry._ref?.route?.color ?? null)
-        : entry._ref?.route?.color || entry.color || entry._ref?.path?.color;
+        : null;
       map[String(key)] = getRouteStyleProperties(
         isSelected,
         false,
@@ -877,7 +877,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
         }
         this.pathsMap.set(tr.route_id, {
           points: tr.path.points.map(cloneTopoPoint),
-          color: tr.path.color,
+          color: this.context.data.isIndoor ? tr.path.color : undefined,
           width: tr.path.width,
           type: tr.path.type || 'line',
           isTraverse: tr.path.isTraverse || false,

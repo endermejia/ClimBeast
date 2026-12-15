@@ -33,6 +33,7 @@ import type {
   RouteSimpleRow,
   RouteUpdateDto,
   RouteWithExtras,
+  TopoDetail,
 } from '../models';
 
 import { CACHE_KEYS } from '../constants/cache-keys';
@@ -1043,11 +1044,50 @@ export class RoutesService {
       return {
         ...current,
         topo_routes: current.topo_routes.map((tr) =>
-          tr.route_id === routeId
+          String(tr.route_id) === String(routeId)
             ? { ...tr, route: { ...tr.route, ...changes } }
             : tr,
         ),
       };
     });
+
+    // 6. Keep cached TopoDetail entries in sync for topos containing this route
+    const topoIds = new Set<string | number>();
+    const selectedTopoId = this.outdoorData.selectedTopoId();
+    if (selectedTopoId) topoIds.add(selectedTopoId);
+    const routeDetail = this.outdoorData.routeDetail();
+    if (routeDetail?.id === routeId && routeDetail.topos) {
+      for (const t of routeDetail.topos) topoIds.add(t.id);
+    }
+    const matchingCragRoute = this.cragRoutesData
+      .cragRoutes()
+      .find((r) => r.id === routeId);
+    if (matchingCragRoute?.topos) {
+      for (const t of matchingCragRoute.topos) topoIds.add(t.id);
+    }
+
+    if (
+      typeof this.cache.get === 'function' &&
+      typeof this.cache.set === 'function'
+    ) {
+      for (const topoId of topoIds) {
+        const key = CACHE_KEYS.topoDetail(topoId);
+        const cached = this.cache.get<TopoDetail | null>(key, null);
+        if (
+          cached?.topo_routes?.some(
+            (tr) => String(tr.route_id) === String(routeId),
+          )
+        ) {
+          this.cache.set(key, {
+            ...cached,
+            topo_routes: cached.topo_routes.map((tr) =>
+              String(tr.route_id) === String(routeId)
+                ? { ...tr, route: { ...tr.route, ...changes } }
+                : tr,
+            ),
+          });
+        }
+      }
+    }
   }
 }

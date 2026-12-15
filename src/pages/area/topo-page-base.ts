@@ -148,9 +148,7 @@ export abstract class TopoPageBase {
         String(tr.route_id) === String(selectedId);
       const isHovered =
         tr.route_id === hoveredId || String(tr.route_id) === String(hoveredId);
-      const routeColor = this.isIndoor()
-        ? (tr.route.color ?? null)
-        : tr.route.color || tr.path?.color;
+      const routeColor = this.isIndoor() ? (tr.route.color ?? null) : null;
       const style = getRouteStyleProperties(
         isSelected,
         isHovered,
