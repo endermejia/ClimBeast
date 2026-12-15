@@ -284,7 +284,9 @@ export class OutdoorDataService {
     await this.supabase.whenReady();
     const userId = this.supabase.authUser()?.id;
     const detail = await this.fetchOutdoorTopo(topoId, userId);
-    this.cache.set(key, detail);
+    if (detail) {
+      this.cache.set(key, detail);
+    }
     return detail;
   }
 
@@ -339,10 +341,14 @@ export class OutdoorDataService {
         query = query.eq('liked.user_id', userId);
       }
 
-      const { data, error } = await query.single();
+      const { data, error } = await query.maybeSingle();
 
       if (error) {
         throw error;
+      }
+
+      if (!data) {
+        return null;
       }
 
       const detail = mapCragToDetail(data as CragWithJoins);
@@ -426,10 +432,14 @@ export class OutdoorDataService {
           .eq('liked.user_id', userId);
       }
 
-      const { data, error } = await query.single();
+      const { data, error } = await query.maybeSingle();
 
       if (error) {
         throw error;
+      }
+
+      if (!data) {
+        return null;
       }
 
       return {
@@ -511,7 +521,7 @@ export class OutdoorDataService {
   private async fetchOutdoorTopo(
     id: number,
     userId: string | undefined,
-  ): Promise<TopoDetail> {
+  ): Promise<TopoDetail | null> {
     const client = await this.supabase.getClient();
     const { data, error } = await client
       .from('topos')
@@ -549,10 +559,14 @@ export class OutdoorDataService {
         referencedTable: 'topo_routes',
         ascending: true,
       })
-      .single();
+      .maybeSingle();
 
     if (error) {
       throw error;
+    }
+
+    if (!data) {
+      return null;
     }
 
     const topo_routes: TopoRouteWithRoute[] = [];

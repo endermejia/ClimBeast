@@ -185,5 +185,81 @@ describe('ToposService', () => {
       const svc = TestBed.inject(ToposService);
       await expect(svc.deletePhoto(1)).resolves.toBeUndefined();
     });
+
+    it('reloads topoDetailResource and cragDetailResource only when reload=true', async () => {
+      const invokeSpy = vi.fn().mockResolvedValue({ data: null, error: null });
+      Object.assign(mockSupabase.client, {
+        functions: { invoke: invokeSpy },
+      });
+
+      const svc = TestBed.inject(ToposService);
+      const outdoorData = (
+        svc as unknown as {
+          outdoorData: {
+            topoPhotoVersion: ReturnType<typeof Object>;
+            topoDetailResource: { reload: ReturnType<typeof vi.fn> };
+            cragDetailResource: { reload: ReturnType<typeof vi.fn> };
+          };
+        }
+      ).outdoorData;
+
+      const topoReloadSpy = vi.spyOn(outdoorData.topoDetailResource, 'reload');
+      const cragReloadSpy = vi.spyOn(outdoorData.cragDetailResource, 'reload');
+
+      await svc.deletePhoto(704, false);
+      expect(topoReloadSpy).not.toHaveBeenCalled();
+      expect(cragReloadSpy).not.toHaveBeenCalled();
+
+      await svc.deletePhoto(704, true);
+      expect(topoReloadSpy).toHaveBeenCalledTimes(1);
+      expect(cragReloadSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('delete (browser)', () => {
+    it('clears matching selectedTopoId and does not reload topoDetailResource during deletion', async () => {
+      const invokeSpy = vi.fn().mockResolvedValue({ data: null, error: null });
+      const deleteEqSpy = vi.fn().mockResolvedValue({ error: null });
+      Object.assign(mockSupabase.client, {
+        functions: { invoke: invokeSpy },
+      });
+      mockSupabase.client.from = ((table: string) => {
+        expect(table).toBe('topos');
+        return {
+          delete: () => ({
+            eq: deleteEqSpy,
+          }),
+        };
+      }) as unknown as typeof mockSupabase.client.from;
+
+      const svc = TestBed.inject(ToposService);
+      const outdoorData = (
+        svc as unknown as {
+          outdoorData: {
+            selectedTopoId: {
+              (): string | null;
+              set(v: string | null): void;
+            };
+            topoDetailResource: { reload: ReturnType<typeof vi.fn> };
+            cragDetailResource: { reload: ReturnType<typeof vi.fn> };
+          };
+        }
+      ).outdoorData;
+
+      outdoorData.selectedTopoId.set('704');
+      const topoReloadSpy = vi.spyOn(outdoorData.topoDetailResource, 'reload');
+      const cragReloadSpy = vi.spyOn(outdoorData.cragDetailResource, 'reload');
+
+      const ok = await svc.delete(704);
+
+      expect(ok).toBe(true);
+      expect(deleteEqSpy).toHaveBeenCalledWith('id', 704);
+      expect(outdoorData.selectedTopoId()).toBeNull();
+      expect(topoReloadSpy).not.toHaveBeenCalled();
+      expect(cragReloadSpy).toHaveBeenCalledTimes(1);
+      expect(mockToast.success).toHaveBeenCalledWith(
+        'messages.toasts.topoDeleted',
+      );
+    });
   });
 });

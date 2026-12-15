@@ -257,11 +257,35 @@ export class PushService {
     const userId = this.supabase.authUserId();
     if (!userId) return;
 
+    const endpoint = subscription.endpoint;
+    if (!endpoint) return;
+
+    const { data: rows, error: fetchError } = await this.supabase.client
+      .from('push_subscriptions')
+      .select('id, subscription')
+      .eq('user_id', userId);
+
+    if (fetchError) {
+      console.error(
+        '[PushService] Error fetching subscriptions to delete from Supabase',
+        fetchError,
+      );
+      return;
+    }
+
+    const matchingIds = (rows ?? [])
+      .filter((row) => {
+        const sub = row.subscription as { endpoint?: unknown } | null;
+        return sub?.endpoint === endpoint;
+      })
+      .map((row) => row.id);
+
+    if (matchingIds.length === 0) return;
+
     const { error } = await this.supabase.client
       .from('push_subscriptions')
       .delete()
-      .eq('user_id', userId)
-      .eq('subscription', subscription.toJSON() as NonNullable<Json>);
+      .in('id', matchingIds);
 
     if (error) {
       console.error(

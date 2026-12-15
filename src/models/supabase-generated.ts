@@ -4361,6 +4361,16 @@ export type Database = {
         }[];
       };
       get_area_public_timeline: { Args: { p_area_id: number }; Returns: Json };
+      get_area_route_ascent_ids: {
+        Args: { p_area_id: number; p_limit?: number; p_offset?: number };
+        Returns: {
+          id: number;
+        }[];
+      };
+      get_area_route_ascents_count: {
+        Args: { p_area_id: number };
+        Returns: number;
+      };
       get_area_topos_preview: {
         Args: { p_area_slug: string; p_crag_slug?: string };
         Returns: {
@@ -4394,6 +4404,16 @@ export type Database = {
           topos_count: number;
           user_creator_id: string;
         }[];
+      };
+      get_crag_route_ascent_ids: {
+        Args: { p_crag_id: number; p_limit?: number; p_offset?: number };
+        Returns: {
+          id: number;
+        }[];
+      };
+      get_crag_route_ascents_count: {
+        Args: { p_crag_id: number };
+        Returns: number;
       };
       get_crags_list: {
         Args: Record<PropertyKey, never>;

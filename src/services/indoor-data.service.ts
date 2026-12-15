@@ -56,7 +56,7 @@ export class IndoorDataService {
           .from('indoor_centers')
           .select('id')
           .eq('slug', centerSlug)
-          .single();
+          .maybeSingle();
         if (!center) return [];
 
         const { data, error } = await this.supabase.client
@@ -213,7 +213,7 @@ export class IndoorDataService {
         query = query.eq('own_ascent.user_id', userId);
       }
 
-      const { data, error } = await query.single();
+      const { data, error } = await query.maybeSingle();
 
       if (error) {
         console.error('Error fetching indoor route detail', error);
