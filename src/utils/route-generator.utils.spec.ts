@@ -66,6 +66,8 @@ describe('route-generator.utils', () => {
         const hands = p.path.points.filter((pt) => pt.state !== 'foot');
         const feet = p.path.points.filter((pt) => pt.state === 'foot');
         expect(feet.length).toBeGreaterThanOrEqual(2);
+        // Traverse hands must leave enough vertical room below for a climber's body
+        expect(hands.every((h) => h.y <= 0.56)).toBe(true);
         const minX = Math.min(...hands.map((h) => h.x));
         const maxX = Math.max(...hands.map((h) => h.x));
         const span = maxX - minX;

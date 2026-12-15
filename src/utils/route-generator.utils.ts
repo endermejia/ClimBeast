@@ -142,11 +142,11 @@ function selectFootHolds(
         if (usedIds.has(hold.id)) continue;
         if (hold.x < bMinX || hold.x > bMaxX) continue;
         const dy = hold.y - refHandY;
-        if (dy < 0.08 || dy > 0.44) continue;
+        if (dy < 0.16 || dy > 0.48) continue;
         if (picked.some((p) => dist(p, hold) <= 0.06)) continue;
 
         const centerFit = 1 - Math.abs(hold.x - bCenterX) / (bucketW + 0.05);
-        const verticalFit = 1 - Math.abs(dy - 0.22) / 0.25;
+        const verticalFit = 1 - Math.abs(dy - 0.3) / 0.28;
         const roleBonus = hold.role === 'foot' ? 0.5 : 0;
         const diffScore =
           1 - Math.abs(getEffectiveHoldDifficulty(hold) - targetDifficulty) / 4;
@@ -370,8 +370,16 @@ function buildTraverseSequence(
   const maxReach = 0.16 + (targetDiff - 1) * 0.028;
   const dir = rng() < 0.5 ? 1 : -1; // +1 = left-to-right, -1 = right-to-left
 
-  const midBand = handHolds.filter((h) => h.y >= 0.18 && h.y <= 0.82);
-  const usable = midBand.length >= 5 ? midBand : handHolds;
+  // Keep traverse hands high enough on the wall so a climber's body and feet
+  // fit comfortably below them without scraping the floor.
+  const upperBand = handHolds.filter((h) => h.y >= 0.12 && h.y <= 0.56);
+  const relaxedBand = handHolds.filter((h) => h.y <= 0.68);
+  const usable =
+    upperBand.length >= 5
+      ? upperBand
+      : relaxedBand.length >= 5
+        ? relaxedBand
+        : handHolds;
 
   const sortedByX = [...usable].sort((a, b) =>
     dir === 1 ? a.x - b.x : b.x - a.x,
