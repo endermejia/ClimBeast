@@ -83,9 +83,10 @@ const DIFFICULTY_COLORS: Record<number, string> = {
   5: '#ef4444',
 };
 
-const GRADE_VALUES: number[] = [
-  10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
-];
+const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
+  .map(Number)
+  .filter((n) => Number.isFinite(n) && n >= 10 && n <= 29)
+  .sort((a, b) => a - b);
 
 @Component({
   selector: 'app-auto-generate-routes-dialog',

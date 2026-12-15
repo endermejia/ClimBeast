@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DetectedHold } from '../models';
+import {
+  GRADE_NUMBER_TO_LABEL,
+  type DetectedHold,
+  type VERTICAL_LIFE_GRADES,
+} from '../models';
 
 import { generateSprayWallRoutes } from './route-generator.utils';
 
@@ -49,6 +53,9 @@ describe('route-generator.utils', () => {
     expect(traverses.length).toBeGreaterThanOrEqual(5);
 
     for (const p of proposals) {
+      expect(
+        GRADE_NUMBER_TO_LABEL[p.grade as VERTICAL_LIFE_GRADES],
+      ).toBeDefined();
       expect(p.path.type).toBe('circle');
       expect(p.path.points.some((pt) => pt.state === 'start')).toBe(true);
       expect(p.path.points.some((pt) => pt.state === 'top')).toBe(true);

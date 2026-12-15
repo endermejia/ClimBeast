@@ -57,6 +57,11 @@ function pickWeightedTop<T>(
   return pool[0].item;
 }
 
+const VALID_GRADE_NUMBERS: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
+  .map(Number)
+  .filter((n) => Number.isFinite(n) && n > 0)
+  .sort((a, b) => a - b);
+
 function buildGradePlan(
   count: number,
   minGrade: number,
@@ -65,10 +70,14 @@ function buildGradePlan(
   if (count <= 0) return [];
   const lo = Math.min(minGrade, maxGrade);
   const hi = Math.max(minGrade, maxGrade);
+  const validInRange = VALID_GRADE_NUMBERS.filter((g) => g >= lo && g <= hi);
+  const pool =
+    validInRange.length > 0 ? validInRange : [VERTICAL_LIFE_GRADES.G6a];
   const grades: number[] = [];
   for (let i = 0; i < count; i++) {
     const t = count === 1 ? 0.5 : i / (count - 1);
-    grades.push(Math.round(lo + t * (hi - lo)));
+    const idx = Math.min(pool.length - 1, Math.round(t * (pool.length - 1)));
+    grades.push(pool[idx]);
   }
   return grades;
 }
