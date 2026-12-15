@@ -27,6 +27,7 @@ import {
   TuiIcon,
   TuiInput,
   TuiLabel,
+  TuiLoader,
   TuiOptGroup,
   TuiScrollbar,
   TuiTitle,
@@ -107,194 +108,169 @@ import { GradeComponent } from '../ui/avatar-grade';
     TuiInputFiles,
     TuiInputTime,
     TuiLabel,
+    TuiLoader,
     TuiMultiSelect,
     TuiOptGroup,
     TuiScrollbar,
     TuiTitle,
   ],
   template: `
-    <form class="lw-form-sheet" (submit.zoneless)="onSubmit($event)">
-      <tui-scrollbar class="lw-form-sheet-body">
-        <div class="flex flex-col gap-4">
-          <tui-textfield>
-            <label tuiLabel for="name">{{ 'topos.name' | translate }}</label>
-            <input
-              tuiInput
-              id="name"
-              [formField]="topoForm.name"
-              autocomplete="off"
-            />
-          </tui-textfield>
-
-          @if (isIndoor() && !isEdit() && archiveSourceTopoId()) {
-            <div class="flex items-center gap-2 px-1 text-xs opacity-75">
-              <tui-icon icon="@tui.info" class="shrink-0" />
-              <span>{{ 'topos.newVersionArchiveHint' | translate }}</span>
-            </div>
-          }
-
-          <!-- Visibility indicator -->
-          @let crag = outdoorDataService.cragDetail();
-          @if (!isIndoor() && crag) {
-            @let isSecret =
-              !crag.is_public && (crag.price === null || crag.price === 0);
-            <div class="flex items-center gap-2 px-1 text-xs opacity-75">
-              <tui-icon
-                [icon]="
-                  isSecret
-                    ? '@tui.lock'
-                    : crag.is_public
-                      ? '@tui.globe'
-                      : '@tui.credit-card'
-                "
+    <tui-loader
+      class="flex grow min-h-0"
+      [overlay]="true"
+      [loading]="isSubmitting()"
+    >
+      <form class="lw-form-sheet" (submit.zoneless)="onSubmit($event)">
+        <tui-scrollbar class="lw-form-sheet-body">
+          <div class="flex flex-col gap-4">
+            <tui-textfield>
+              <label tuiLabel for="name">{{ 'topos.name' | translate }}</label>
+              <input
+                tuiInput
+                id="name"
+                [formField]="topoForm.name"
+                autocomplete="off"
               />
-              <span>
-                {{
-                  (isSecret
-                    ? 'topos.visibility.secret'
-                    : crag.is_public
-                      ? 'topos.visibility.public'
-                      : 'topos.visibility.paywalled'
-                  ) | translate
-                }}
-              </span>
-            </div>
-          }
+            </tui-textfield>
 
-          @if (!isIndoor()) {
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-center">
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <label class="flex items-center gap-2 cursor-pointer">
-                  <input
-                    tuiCheckbox
-                    type="checkbox"
-                    [formField]="topoForm.shade_morning"
-                    autocomplete="off"
-                  />
-                  <tui-icon
-                    [icon]="
-                      (
-                        { shade_morning: true, shade_afternoon: false }
-                        | shadeInfo
-                      )?.icon
-                    "
-                  />
-                  {{ 'filters.shade.morning' | translate }}
-                </label>
+            @if (isIndoor() && !isEdit() && archiveSourceTopoId()) {
+              <div class="flex items-center gap-2 px-1 text-xs opacity-75">
+                <tui-icon icon="@tui.info" class="shrink-0" />
+                <span>{{ 'topos.newVersionArchiveHint' | translate }}</span>
+              </div>
+            }
 
-                <label class="flex items-center gap-2 cursor-pointer">
+            <!-- Visibility indicator -->
+            @let crag = outdoorDataService.cragDetail();
+            @if (!isIndoor() && crag) {
+              @let isSecret =
+                !crag.is_public && (crag.price === null || crag.price === 0);
+              <div class="flex items-center gap-2 px-1 text-xs opacity-75">
+                <tui-icon
+                  [icon]="
+                    isSecret
+                      ? '@tui.lock'
+                      : crag.is_public
+                        ? '@tui.globe'
+                        : '@tui.credit-card'
+                  "
+                />
+                <span>
+                  {{
+                    (isSecret
+                      ? 'topos.visibility.secret'
+                      : crag.is_public
+                        ? 'topos.visibility.public'
+                        : 'topos.visibility.paywalled'
+                    ) | translate
+                  }}
+                </span>
+              </div>
+            }
+
+            @if (!isIndoor()) {
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-center">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input
+                      tuiCheckbox
+                      type="checkbox"
+                      [formField]="topoForm.shade_morning"
+                      autocomplete="off"
+                    />
+                    <tui-icon
+                      [icon]="
+                        (
+                          { shade_morning: true, shade_afternoon: false }
+                          | shadeInfo
+                        )?.icon
+                      "
+                    />
+                    {{ 'filters.shade.morning' | translate }}
+                  </label>
+
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input
+                      tuiCheckbox
+                      type="checkbox"
+                      [formField]="topoForm.shade_afternoon"
+                      autocomplete="off"
+                    />
+                    <tui-icon
+                      [icon]="
+                        (
+                          { shade_morning: false, shade_afternoon: true }
+                          | shadeInfo
+                        )?.icon
+                      "
+                    />
+                    {{ 'filters.shade.afternoon' | translate }}
+                  </label>
+                </div>
+
+                <tui-textfield
+                  [style.opacity]="showShadeChangeHour() ? '1' : '0.5'"
+                >
+                  <label tuiLabel for="shade_change_hour">{{
+                    'topos.shadeChangeHour' | translate
+                  }}</label>
                   <input
-                    tuiCheckbox
-                    type="checkbox"
-                    [formField]="topoForm.shade_afternoon"
+                    tuiInputTime
+                    id="shade_change_hour"
                     autocomplete="off"
+                    [ngModel]="shadeChangeHourTime()"
+                    (ngModelChange)="onShadeChangeHourChange($event)"
+                    name="shade_change_hour"
+                    [disabled]="!showShadeChangeHour()"
                   />
-                  <tui-icon
-                    [icon]="
-                      (
-                        { shade_morning: false, shade_afternoon: true }
-                        | shadeInfo
-                      )?.icon
-                    "
-                  />
-                  {{ 'filters.shade.afternoon' | translate }}
-                </label>
+                </tui-textfield>
+              </div>
+            }
+
+            <section class="grid gap-3">
+              <!-- Header -->
+              <div class="flex items-center justify-between px-1">
+                <p
+                  class="text-sm font-bold uppercase tracking-wider opacity-60"
+                >
+                  {{ 'photo' | translate }}
+                </p>
               </div>
 
-              <tui-textfield
-                [style.opacity]="showShadeChangeHour() ? '1' : '0.5'"
-              >
-                <label tuiLabel for="shade_change_hour">{{
-                  'topos.shadeChangeHour' | translate
-                }}</label>
-                <input
-                  tuiInputTime
-                  id="shade_change_hour"
-                  autocomplete="off"
-                  [ngModel]="shadeChangeHourTime()"
-                  (ngModelChange)="onShadeChangeHourChange($event)"
-                  name="shade_change_hour"
-                  [disabled]="!showShadeChangeHour()"
-                />
-              </tui-textfield>
-            </div>
-          }
-
-          <section class="grid gap-3">
-            <!-- Header -->
-            <div class="flex items-center justify-between px-1">
-              <p class="text-sm font-bold uppercase tracking-wider opacity-60">
-                {{ 'photo' | translate }}
-              </p>
-            </div>
-
-            <div class="grid gap-2">
-              @if (
-                !photoValue() &&
-                (!effectiveTopoData()?.photo || isExistingPhotoDeleted())
-              ) {
-                <label tuiInputFiles>
-                  <input
-                    accept="image/*"
-                    tuiInputFiles
-                    [ngModel]="model().photoControl"
-                    (ngModelChange)="onPhotoControlChange($event)"
-                    name="photoControl"
-                    autocomplete="off"
-                  />
-                </label>
-              }
-
-              <tui-files class="mt-2">
-                @if (photoValue(); as file) {
-                  <div class="relative group">
-                    <tui-file
-                      [file]="file"
-                      (remove)="removePhotoFile()"
-                      (click.zoneless)="editPhoto(file, undefined, $event)"
+              <div class="grid gap-2">
+                @if (
+                  !photoValue() &&
+                  (!effectiveTopoData()?.photo || isExistingPhotoDeleted())
+                ) {
+                  <label tuiInputFiles>
+                    <input
+                      accept="image/*"
+                      tuiInputFiles
+                      [ngModel]="model().photoControl"
+                      (ngModelChange)="onPhotoControlChange($event)"
+                      name="photoControl"
+                      autocomplete="off"
                     />
-                    @if (previewUrl()) {
-                      <div
-                        class="mt-2 rounded-xl overflow-hidden relative group cursor-pointer"
-                        (click.zoneless)="editPhoto(file)"
-                      >
-                        <img
-                          [src]="previewUrl()"
-                          class="w-full h-auto max-h-48 object-cover"
-                          alt="Preview"
-                        />
-                        <div
-                          class="absolute inset-0 bg-(--tui-background-neutral-1)/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                        >
-                          <tui-icon
-                            icon="@tui.pencil"
-                            class="text-(--tui-text-primary-on-accent-1) text-3xl"
-                          />
-                        </div>
-                      </div>
-                    }
-                  </div>
-                } @else if (effectiveTopoData()?.photo; as photoPath) {
-                  @if (!isExistingPhotoDeleted()) {
+                  </label>
+                }
+
+                <tui-files class="mt-2">
+                  @if (photoValue(); as file) {
                     <div class="relative group">
                       <tui-file
-                        [file]="{ name: photoPath }"
-                        (remove)="onDeleteExistingPhoto()"
-                        (click.zoneless)="
-                          existingPhotoUrl()
-                            ? editPhoto(null, existingPhotoUrl()!, $event)
-                            : null
-                        "
+                        [file]="file"
+                        (remove)="removePhotoFile()"
+                        (click.zoneless)="editPhoto(file, undefined, $event)"
                       />
-                      @if (existingPhotoUrl(); as url) {
+                      @if (previewUrl()) {
                         <div
                           class="mt-2 rounded-xl overflow-hidden relative group cursor-pointer"
-                          (click.zoneless)="editPhoto(null, url)"
+                          (click.zoneless)="editPhoto(file)"
                         >
                           <img
-                            [src]="url"
+                            [src]="previewUrl()"
                             class="w-full h-auto max-h-48 object-cover"
-                            alt="Existing photo"
+                            alt="Preview"
                           />
                           <div
                             class="absolute inset-0 bg-(--tui-background-neutral-1)/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
@@ -307,203 +283,245 @@ import { GradeComponent } from '../ui/avatar-grade';
                         </div>
                       }
                     </div>
+                  } @else if (effectiveTopoData()?.photo; as photoPath) {
+                    @if (!isExistingPhotoDeleted()) {
+                      <div class="relative group">
+                        <tui-file
+                          [file]="{ name: photoPath }"
+                          (remove)="onDeleteExistingPhoto()"
+                          (click.zoneless)="
+                            existingPhotoUrl()
+                              ? editPhoto(null, existingPhotoUrl()!, $event)
+                              : null
+                          "
+                        />
+                        @if (existingPhotoUrl(); as url) {
+                          <div
+                            class="mt-2 rounded-xl overflow-hidden relative group cursor-pointer"
+                            (click.zoneless)="editPhoto(null, url)"
+                          >
+                            <img
+                              [src]="url"
+                              class="w-full h-auto max-h-48 object-cover"
+                              alt="Existing photo"
+                            />
+                            <div
+                              class="absolute inset-0 bg-(--tui-background-neutral-1)/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                            >
+                              <tui-icon
+                                icon="@tui.pencil"
+                                class="text-(--tui-text-primary-on-accent-1) text-3xl"
+                              />
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    }
                   }
-                }
-              </tui-files>
+                </tui-files>
 
-              <!-- Draw paths Button (Large and underneath) -->
-              @if (
-                (previewUrl() || existingPhotoUrl()) &&
-                (model().selectedRoutes.length > 0 || isIndoor())
-              ) {
-                <div class="mt-2">
+                <!-- Draw paths Button (Large and underneath) -->
+                @if (
+                  (previewUrl() || existingPhotoUrl()) &&
+                  (model().selectedRoutes.length > 0 || isIndoor())
+                ) {
+                  <div class="mt-2">
+                    <button
+                      tuiButton
+                      type="button"
+                      appearance="accent"
+                      size="m"
+                      class="w-full"
+                      [iconStart]="'/image/topo.svg'"
+                      [disabled]="isSubmitting() || isUpdatingLegacy()"
+                      (click.zoneless)="openPathEditor()"
+                    >
+                      {{ 'editLines' | translate }}
+                    </button>
+                  </div>
+                }
+              </div>
+            </section>
+
+            @if (!isIndoor() && availableCrags().length > 0) {
+              <div class="mt-2">
+                <tui-textfield
+                  multi
+                  tuiChevron
+                  [stringify]="stringifyCrag"
+                  [disabledItemHandler]="strings"
+                  [identityMatcher]="cragIdentityMatcher"
+                >
+                  <label tuiLabel for="crags-select">{{
+                    'crags' | translate
+                  }}</label>
+                  <input
+                    tuiInputChip
+                    id="crags-select"
+                    autocomplete="off"
+                    [ngModel]="model().selectedCrags"
+                    (ngModelChange)="onSelectedCragsChange($event)"
+                    name="selectedCrags"
+                    [placeholder]="'select' | translate"
+                  />
+                  <tui-input-chip *tuiItem />
+                  <tui-data-list *tuiDropdown>
+                    <tui-opt-group
+                      [label]="'crags' | translate"
+                      tuiMultiSelectGroup
+                    >
+                      @for (
+                        cragOption of availableCrags() | tuiFilterByInput;
+                        track cragOption.id
+                      ) {
+                        <button
+                          type="button"
+                          new
+                          tuiOption
+                          [value]="cragOption"
+                        >
+                          {{ cragOption.name }}
+                        </button>
+                      }
+                    </tui-opt-group>
+                  </tui-data-list>
+                </tui-textfield>
+              </div>
+            }
+
+            @if (!isIndoor()) {
+              <div class="mt-4">
+                <div class="flex items-center justify-between mb-2">
+                  <h3 class="text-lg font-semibold">
+                    {{ 'topos.manageRoutes' | translate }}
+                  </h3>
+                </div>
+                <tui-textfield
+                  multi
+                  tuiChevron
+                  [stringify]="stringifyRoute"
+                  [disabledItemHandler]="strings"
+                  [identityMatcher]="routeIdentityMatcher"
+                >
+                  <label tuiLabel for="routes-select">{{
+                    'routes' | translate
+                  }}</label>
+                  <input
+                    tuiInputChip
+                    id="routes-select"
+                    autocomplete="off"
+                    [ngModel]="model().selectedRoutes"
+                    (ngModelChange)="onSelectedRoutesChange($event)"
+                    name="selectedRoutes"
+                    [placeholder]="'select' | translate"
+                  />
+                  <tui-input-chip *tuiItem />
+                  <tui-data-list *tuiDropdown>
+                    <tui-opt-group
+                      [label]="'routes' | translate"
+                      tuiMultiSelectGroup
+                    >
+                      @for (
+                        route of availableRoutes() | tuiFilterByInput;
+                        track route.id
+                      ) {
+                        <button type="button" new tuiOption [value]="route">
+                          <div tuiCell size="s">
+                            <app-grade
+                              [grade]="route.grade ?? 0"
+                              [kind]="route.climbing_kind"
+                            />
+                            <div tuiTitle>
+                              {{ route.name }}
+                              @if (routeIdsInOtherTopos().has(route.id)) {
+                                <tui-icon
+                                  icon="@tui.image"
+                                  class="text-xs opacity-50"
+                                  style="font-size: 0.85rem"
+                                />
+                              }
+                            </div>
+                          </div>
+                        </button>
+                      }
+                    </tui-opt-group>
+                  </tui-data-list>
+                </tui-textfield>
+              </div>
+            }
+
+            @if (isIndoor() && isEdit()) {
+              <div
+                class="pt-3 border-t border-(--tui-border-normal) flex flex-col gap-2"
+              >
+                @if (canCreateTopo()) {
                   <button
                     tuiButton
                     type="button"
-                    appearance="accent"
                     size="m"
+                    appearance="secondary"
+                    iconStart="@tui.image-plus"
                     class="w-full"
-                    [iconStart]="'/image/topo.svg'"
-                    (click)="openPathEditor()"
+                    [disabled]="isSubmitting() || isUpdatingLegacy()"
+                    (click.zoneless)="createNewTopoVersion()"
                   >
-                    {{ 'editLines' | translate }}
+                    {{ 'topos.createNewVersionAction' | translate }}
                   </button>
-                </div>
-              }
-            </div>
-          </section>
-
-          @if (!isIndoor() && availableCrags().length > 0) {
-            <div class="mt-2">
-              <tui-textfield
-                multi
-                tuiChevron
-                [stringify]="stringifyCrag"
-                [disabledItemHandler]="strings"
-                [identityMatcher]="cragIdentityMatcher"
-              >
-                <label tuiLabel for="crags-select">{{
-                  'crags' | translate
-                }}</label>
-                <input
-                  tuiInputChip
-                  id="crags-select"
-                  autocomplete="off"
-                  [ngModel]="model().selectedCrags"
-                  (ngModelChange)="onSelectedCragsChange($event)"
-                  name="selectedCrags"
-                  [placeholder]="'select' | translate"
-                />
-                <tui-input-chip *tuiItem />
-                <tui-data-list *tuiDropdown>
-                  <tui-opt-group
-                    [label]="'crags' | translate"
-                    tuiMultiSelectGroup
-                  >
-                    @for (
-                      cragOption of availableCrags() | tuiFilterByInput;
-                      track cragOption.id
-                    ) {
-                      <button type="button" new tuiOption [value]="cragOption">
-                        {{ cragOption.name }}
-                      </button>
-                    }
-                  </tui-opt-group>
-                </tui-data-list>
-              </tui-textfield>
-            </div>
-          }
-
-          @if (!isIndoor()) {
-            <div class="mt-4">
-              <div class="flex items-center justify-between mb-2">
-                <h3 class="text-lg font-semibold">
-                  {{ 'topos.manageRoutes' | translate }}
-                </h3>
-              </div>
-              <tui-textfield
-                multi
-                tuiChevron
-                [stringify]="stringifyRoute"
-                [disabledItemHandler]="strings"
-                [identityMatcher]="routeIdentityMatcher"
-              >
-                <label tuiLabel for="routes-select">{{
-                  'routes' | translate
-                }}</label>
-                <input
-                  tuiInputChip
-                  id="routes-select"
-                  autocomplete="off"
-                  [ngModel]="model().selectedRoutes"
-                  (ngModelChange)="onSelectedRoutesChange($event)"
-                  name="selectedRoutes"
-                  [placeholder]="'select' | translate"
-                />
-                <tui-input-chip *tuiItem />
-                <tui-data-list *tuiDropdown>
-                  <tui-opt-group
-                    [label]="'routes' | translate"
-                    tuiMultiSelectGroup
-                  >
-                    @for (
-                      route of availableRoutes() | tuiFilterByInput;
-                      track route.id
-                    ) {
-                      <button type="button" new tuiOption [value]="route">
-                        <div tuiCell size="s">
-                          <app-grade
-                            [grade]="route.grade ?? 0"
-                            [kind]="route.climbing_kind"
-                          />
-                          <div tuiTitle>
-                            {{ route.name }}
-                            @if (routeIdsInOtherTopos().has(route.id)) {
-                              <tui-icon
-                                icon="@tui.image"
-                                class="text-xs opacity-50"
-                                style="font-size: 0.85rem"
-                              />
-                            }
-                          </div>
-                        </div>
-                      </button>
-                    }
-                  </tui-opt-group>
-                </tui-data-list>
-              </tui-textfield>
-            </div>
-          }
-
-          @if (isIndoor() && isEdit()) {
-            <div
-              class="pt-3 border-t border-(--tui-border-normal) flex flex-col gap-2"
-            >
-              @if (canCreateTopo()) {
+                }
                 <button
                   tuiButton
                   type="button"
                   size="m"
-                  appearance="secondary"
-                  iconStart="@tui.image-plus"
                   class="w-full"
-                  [disabled]="isUpdatingLegacy()"
-                  (click.zoneless)="createNewTopoVersion()"
+                  [appearance]="
+                    model().legacy ? 'secondary' : 'secondary-destructive'
+                  "
+                  [iconStart]="
+                    model().legacy ? '@tui.archive-restore' : '@tui.archive'
+                  "
+                  [disabled]="isSubmitting() || isUpdatingLegacy()"
+                  (click.zoneless)="toggleIndoorTopoLegacy()"
                 >
-                  {{ 'topos.createNewVersionAction' | translate }}
+                  {{
+                    (model().legacy
+                      ? 'topos.unmarkAsLegacyAction'
+                      : 'topos.markAsLegacyAction'
+                    ) | translate
+                  }}
                 </button>
-              }
-              <button
-                tuiButton
-                type="button"
-                size="m"
-                class="w-full"
-                [appearance]="
-                  model().legacy ? 'secondary' : 'secondary-destructive'
-                "
-                [iconStart]="
-                  model().legacy ? '@tui.archive-restore' : '@tui.archive'
-                "
-                [disabled]="isUpdatingLegacy()"
-                (click.zoneless)="toggleIndoorTopoLegacy()"
-              >
-                {{
-                  (model().legacy
-                    ? 'topos.unmarkAsLegacyAction'
-                    : 'topos.markAsLegacyAction'
-                  ) | translate
-                }}
-              </button>
-            </div>
-          }
-        </div>
-      </tui-scrollbar>
+              </div>
+            }
+          </div>
+        </tui-scrollbar>
 
-      <div class="lw-form-sheet-footer">
-        <button
-          tuiButton
-          size="m"
-          appearance="flat"
-          type="button"
-          (click.zoneless)="goBack()"
-        >
-          {{ 'cancel' | translate }}
-        </button>
-        <button
-          [disabled]="
-            topoForm.name().invalid() ||
-            topoForm.shade_change_hour().invalid() ||
-            topoForm().submitting()
-          "
-          tuiButton
-          size="m"
-          appearance="primary"
-          type="submit"
-        >
-          {{ (isEdit() ? 'save' : 'create') | translate }}
-        </button>
-      </div>
-    </form>
+        <div class="lw-form-sheet-footer">
+          <button
+            tuiButton
+            size="m"
+            appearance="flat"
+            type="button"
+            [disabled]="isSubmitting()"
+            (click.zoneless)="goBack()"
+          >
+            {{ 'cancel' | translate }}
+          </button>
+          <button
+            [disabled]="
+              topoForm.name().invalid() ||
+              topoForm.shade_change_hour().invalid() ||
+              topoForm().submitting() ||
+              isSubmitting()
+            "
+            tuiButton
+            size="m"
+            appearance="primary"
+            type="submit"
+          >
+            {{ (isEdit() ? 'save' : 'create') | translate }}
+          </button>
+        </div>
+      </form>
+    </tui-loader>
   `,
   host: { class: 'flex grow min-h-0' },
 })
@@ -698,6 +716,7 @@ export class TopoFormComponent {
   protected readonly photoValue = computed(() => this.model().photoControl);
   protected readonly previewUrl = signal<string | null>(null);
   protected readonly isProcessingPhoto = signal(false);
+  protected readonly isSubmitting = signal(false);
   protected readonly isUpdatingLegacy = signal(false);
   protected readonly isExistingPhotoDeleted = signal(false);
   protected pendingPaths = signal<
@@ -1064,247 +1083,266 @@ export class TopoFormComponent {
 
   async onSubmit(event: Event): Promise<void> {
     event.preventDefault();
+    if (this.isSubmitting()) return;
     await submit(this.topoForm, async () => {
-      if (this.isIndoor()) {
-        const centerId = this._dialogCtx?.data?.centerId;
-        if (!centerId) return;
+      this.isSubmitting.set(true);
+      try {
+        if (this.isIndoor()) {
+          const centerId = this._dialogCtx?.data?.centerId;
+          if (!centerId) return;
 
-        try {
-          const { name, photo, selectedRoutes, legacy } = this.model();
-          const indoorTopoData = this._dialogCtx?.data?.indoorTopoData;
+          try {
+            const { name, photo, selectedRoutes, legacy } = this.model();
+            const indoorTopoData = this._dialogCtx?.data?.indoorTopoData;
 
-          let finalImageUrl = photo || '';
-          const photoFile = this.model().photoControl;
-          if (photoFile) {
-            let thumbFile: File | undefined;
-            try {
-              const thumbResult = await generateThumbnail(photoFile);
-              thumbFile = thumbResult.file;
-            } catch (thumbErr) {
-              console.warn(
-                '[TopoFormComponent] Could not generate thumbnail:',
-                thumbErr,
+            let finalImageUrl = photo || '';
+            const photoFile = this.model().photoControl;
+            if (photoFile) {
+              let thumbFile: File | undefined;
+              try {
+                const thumbResult = await generateThumbnail(photoFile);
+                thumbFile = thumbResult.file;
+              } catch (thumbErr) {
+                console.warn(
+                  '[TopoFormComponent] Could not generate thumbnail:',
+                  thumbErr,
+                );
+              }
+              const uploadedPath = await this.indoor.uploadAsset(
+                centerId,
+                photoFile,
+                thumbFile,
+              );
+              if (uploadedPath) {
+                finalImageUrl = uploadedPath;
+              }
+            }
+
+            const payload = {
+              center_id: centerId,
+              name,
+              image_url: finalImageUrl,
+              climbing_kind: null,
+              legacy: legacy || false,
+              start_date: null,
+              end_date: null,
+              user_creator_id:
+                indoorTopoData?.user_creator_id ??
+                this.supabase.authUserId() ??
+                null,
+            };
+
+            let topoId: string | undefined;
+            if (indoorTopoData) {
+              await this.indoor.updateTopo(indoorTopoData.id, payload);
+              topoId = indoorTopoData.id;
+              this.toast.success('messages.toasts.topoUpdated');
+            } else {
+              const topo = await this.indoor.createTopo(payload);
+              topoId = topo?.id;
+              const archiveSourceTopoId = this.archiveSourceTopoId();
+              if (topoId && archiveSourceTopoId) {
+                await this.indoor.setTopoLegacy(archiveSourceTopoId, true);
+              }
+              this.toast.success('messages.toasts.topoCreated');
+            }
+
+            if (topoId) {
+              this.pendingNewIndoorRouteIds.set([]);
+              const initialIds = this.initialRouteIds as string[];
+              const currentIds = selectedRoutes.map((r) => r.id as string);
+
+              // 1. Remove route associations that are no longer selected
+              const removedIds = initialIds.filter(
+                (id) => !currentIds.includes(id),
+              );
+              if (removedIds.length > 0) {
+                await this.supabase.client
+                  .from('indoor_topo_routes')
+                  .delete()
+                  .eq('topo_id', topoId)
+                  .in('route_id', removedIds);
+                const { error: unassignErr } = await this.supabase.client
+                  .from('indoor_routes')
+                  .update({ topo_id: null })
+                  .in('id', removedIds)
+                  .eq('topo_id', topoId);
+                if (unassignErr) {
+                  console.warn(
+                    '[TopoFormComponent] Could not unassign indoor_routes.topo_id:',
+                    unassignErr,
+                  );
+                }
+              }
+
+              // 2. Add or update route associations
+              const upsertPromises = selectedRoutes.map((r, idx) => {
+                const pendingEntry = this.pendingPaths().find(
+                  (p) => String(p.routeId) === String(r.id),
+                );
+                const existingPath =
+                  'path' in r
+                    ? (r as { path?: TopoPath | null }).path || null
+                    : null;
+                const finalPath =
+                  pendingEntry !== undefined ? pendingEntry.path : existingPath;
+                return this.supabase.client.from('indoor_topo_routes').upsert({
+                  topo_id: String(topoId),
+                  route_id: String(r.id),
+                  number: idx,
+                  path: finalPath ? topoPathToJson(finalPath) : null,
+                  user_creator_id: this.supabase.authUserId(),
+                });
+              });
+              await Promise.all(upsertPromises);
+
+              // 3. Associate all selected routes to this topo in indoor_routes table
+              const routesToAssociate = selectedRoutes
+                .filter((r) => ('topo_id' in r ? r.topo_id !== topoId : true))
+                .map((r) => r.id as string);
+              if (routesToAssociate.length > 0) {
+                const { error: updateErr } = await this.supabase.client
+                  .from('indoor_routes')
+                  .update({ topo_id: topoId })
+                  .in('id', routesToAssociate);
+                if (updateErr) {
+                  console.warn(
+                    '[TopoFormComponent] Could not update indoor_routes.topo_id:',
+                    updateErr,
+                  );
+                }
+              }
+
+              this.indoor.reloadCenterRoutes();
+            }
+
+            if (!indoorTopoData && topoId && finalImageUrl) {
+              this.isSubmitting.set(false);
+              const shouldGenerate = await this.appDialogs.confirm({
+                labelKey: 'autoRoutes.suggestTitle',
+                contentKey: 'autoRoutes.suggestConfirm',
+                yesKey: 'autoRoutes.suggestAccept',
+                noKey: 'autoRoutes.suggestLater',
+                appearance: 'primary',
+              });
+              if (shouldGenerate) {
+                const imageUrl = this.supabase.getPublicUrl(
+                  'indoor-assets',
+                  finalImageUrl,
+                );
+                await this.indoor.openAutoGenerateRoutesDialog({
+                  centerId,
+                  topoId,
+                  topoName: name,
+                  imageUrl,
+                  defaultCount: 25,
+                });
+              }
+            }
+
+            this.unsavedGuard.markClean();
+            if (this._dialogCtx) {
+              this._dialogCtx.completeWith(
+                !indoorTopoData && topoId ? topoId : true,
               );
             }
-            const uploadedPath = await this.indoor.uploadAsset(
-              centerId,
-              photoFile,
-              thumbFile,
+          } catch (e) {
+            console.error(
+              '[TopoFormComponent] Error submitting indoor topo:',
+              e,
             );
-            if (uploadedPath) {
-              finalImageUrl = uploadedPath;
-            }
+            this.handleSubmitError(e);
           }
+          return;
+        }
 
-          const payload = {
-            center_id: centerId,
+        const crag_id = this.effectiveCragId();
+        const selectedCragIds = this.model().selectedCrags.map((c) => c.id);
+        const effectiveCragIds =
+          selectedCragIds.length > 0
+            ? selectedCragIds
+            : crag_id
+              ? [crag_id]
+              : [];
+        const primaryCragId =
+          crag_id && effectiveCragIds.includes(crag_id)
+            ? crag_id
+            : effectiveCragIds[0];
+
+        if (!primaryCragId && !this.isEdit()) return;
+
+        const {
+          name,
+          photo,
+          shade_morning,
+          shade_afternoon,
+          shade_change_hour,
+        } = this.model();
+
+        if (this.isEdit()) {
+          const payload: TopoUpdateDto = {
             name,
-            image_url: finalImageUrl,
-            climbing_kind: null,
-            legacy: legacy || false,
-            start_date: null,
-            end_date: null,
-            user_creator_id:
-              indoorTopoData?.user_creator_id ??
-              this.supabase.authUserId() ??
-              null,
+            photo,
+            shade_morning,
+            shade_afternoon,
+            shade_change_hour,
+            crag_id: primaryCragId!,
           };
 
-          let topoId: string | undefined;
-          if (indoorTopoData) {
-            await this.indoor.updateTopo(indoorTopoData.id, payload);
-            topoId = indoorTopoData.id;
-            this.toast.success('messages.toasts.topoUpdated');
-          } else {
-            const topo = await this.indoor.createTopo(payload);
-            topoId = topo?.id;
-            const archiveSourceTopoId = this.archiveSourceTopoId();
-            if (topoId && archiveSourceTopoId) {
-              await this.indoor.setTopoLegacy(archiveSourceTopoId, true);
-            }
-            this.toast.success('messages.toasts.topoCreated');
-          }
-
-          if (topoId) {
-            this.pendingNewIndoorRouteIds.set([]);
-            const initialIds = this.initialRouteIds as string[];
-            const currentIds = selectedRoutes.map((r) => r.id as string);
-
-            // 1. Remove route associations that are no longer selected
-            const removedIds = initialIds.filter(
-              (id) => !currentIds.includes(id),
+          try {
+            const topo = await this.topos.update(
+              this.effectiveTopoData()!.id,
+              payload,
             );
-            if (removedIds.length > 0) {
-              await this.supabase.client
-                .from('indoor_topo_routes')
-                .delete()
-                .eq('topo_id', topoId)
-                .in('route_id', removedIds);
-              const { error: unassignErr } = await this.supabase.client
-                .from('indoor_routes')
-                .update({ topo_id: null })
-                .in('id', removedIds)
-                .eq('topo_id', topoId);
-              if (unassignErr) {
-                console.warn(
-                  '[TopoFormComponent] Could not unassign indoor_routes.topo_id:',
-                  unassignErr,
-                );
-              }
+            if (topo && effectiveCragIds.length > 0) {
+              await this.topos.syncTopoCrags(topo.id, effectiveCragIds);
             }
-
-            // 2. Add or update route associations
-            const upsertPromises = selectedRoutes.map((r, idx) => {
-              const pendingEntry = this.pendingPaths().find(
-                (p) => String(p.routeId) === String(r.id),
-              );
-              const existingPath =
-                'path' in r
-                  ? (r as { path?: TopoPath | null }).path || null
-                  : null;
-              const finalPath =
-                pendingEntry !== undefined ? pendingEntry.path : existingPath;
-              return this.supabase.client.from('indoor_topo_routes').upsert({
-                topo_id: String(topoId),
-                route_id: String(r.id),
-                number: idx,
-                path: finalPath ? topoPathToJson(finalPath) : null,
-                user_creator_id: this.supabase.authUserId(),
-              });
-            });
-            await Promise.all(upsertPromises);
-
-            // 3. Associate all selected routes to this topo in indoor_routes table
-            const routesToAssociate = selectedRoutes
-              .filter((r) => ('topo_id' in r ? r.topo_id !== topoId : true))
-              .map((r) => r.id as string);
-            if (routesToAssociate.length > 0) {
-              const { error: updateErr } = await this.supabase.client
-                .from('indoor_routes')
-                .update({ topo_id: topoId })
-                .in('id', routesToAssociate);
-              if (updateErr) {
-                console.warn(
-                  '[TopoFormComponent] Could not update indoor_routes.topo_id:',
-                  updateErr,
-                );
-              }
+            await this.handlePhotoUpload(topo);
+            await this.handleTopoRoutes(topo);
+            await this.handleTopoPaths(topo);
+            this.outdoorDataService.cragsListResource.reload();
+            this.outdoorDataService.cragDetailResource.reload();
+            this.unsavedGuard.markClean();
+            if (this._dialogCtx) {
+              this._dialogCtx.completeWith(topo?.slug || true);
             }
-
-            this.indoor.reloadCenterRoutes();
+          } catch (e) {
+            this.handleSubmitError(e);
           }
+        } else {
+          const payload: TopoInsertDto = {
+            name,
+            photo,
+            shade_morning,
+            shade_afternoon,
+            shade_change_hour,
+            crag_id: primaryCragId!,
+            slug:
+              (this.outdoorDataService.selectedCragSlug() || '') +
+              '-' +
+              slugify(name),
+          };
 
-          if (!indoorTopoData && topoId && finalImageUrl) {
-            const shouldGenerate = await this.appDialogs.confirm({
-              labelKey: 'autoRoutes.suggestTitle',
-              contentKey: 'autoRoutes.suggestConfirm',
-              yesKey: 'autoRoutes.suggestAccept',
-              noKey: 'autoRoutes.suggestLater',
-              appearance: 'primary',
-            });
-            if (shouldGenerate) {
-              const imageUrl = this.supabase.getPublicUrl(
-                'indoor-assets',
-                finalImageUrl,
-              );
-              await this.indoor.openAutoGenerateRoutesDialog({
-                centerId,
-                topoId,
-                topoName: name,
-                imageUrl,
-                defaultCount: 25,
-              });
+          try {
+            const topo = await this.topos.create(payload);
+            if (topo && effectiveCragIds.length > 0) {
+              await this.topos.syncTopoCrags(topo.id, effectiveCragIds);
             }
+            await this.handlePhotoUpload(topo);
+            await this.handleTopoRoutes(topo);
+            await this.handleTopoPaths(topo);
+            this.outdoorDataService.cragsListResource.reload();
+            this.outdoorDataService.cragDetailResource.reload();
+            this.unsavedGuard.markClean();
+            if (this._dialogCtx) {
+              this._dialogCtx.completeWith(topo?.slug || true);
+            }
+          } catch (e) {
+            this.handleSubmitError(e);
           }
-
-          this.unsavedGuard.markClean();
-          if (this._dialogCtx) {
-            this._dialogCtx.completeWith(
-              !indoorTopoData && topoId ? topoId : true,
-            );
-          }
-        } catch (e) {
-          console.error('[TopoFormComponent] Error submitting indoor topo:', e);
-          this.handleSubmitError(e);
         }
-        return;
-      }
-
-      const crag_id = this.effectiveCragId();
-      const selectedCragIds = this.model().selectedCrags.map((c) => c.id);
-      const effectiveCragIds =
-        selectedCragIds.length > 0 ? selectedCragIds : crag_id ? [crag_id] : [];
-      const primaryCragId =
-        crag_id && effectiveCragIds.includes(crag_id)
-          ? crag_id
-          : effectiveCragIds[0];
-
-      if (!primaryCragId && !this.isEdit()) return;
-
-      const { name, photo, shade_morning, shade_afternoon, shade_change_hour } =
-        this.model();
-
-      if (this.isEdit()) {
-        const payload: TopoUpdateDto = {
-          name,
-          photo,
-          shade_morning,
-          shade_afternoon,
-          shade_change_hour,
-          crag_id: primaryCragId!,
-        };
-
-        try {
-          const topo = await this.topos.update(
-            this.effectiveTopoData()!.id,
-            payload,
-          );
-          if (topo && effectiveCragIds.length > 0) {
-            await this.topos.syncTopoCrags(topo.id, effectiveCragIds);
-          }
-          await this.handlePhotoUpload(topo);
-          await this.handleTopoRoutes(topo);
-          await this.handleTopoPaths(topo);
-          this.outdoorDataService.cragsListResource.reload();
-          this.outdoorDataService.cragDetailResource.reload();
-          this.unsavedGuard.markClean();
-          if (this._dialogCtx) {
-            this._dialogCtx.completeWith(topo?.slug || true);
-          }
-        } catch (e) {
-          this.handleSubmitError(e);
-        }
-      } else {
-        const payload: TopoInsertDto = {
-          name,
-          photo,
-          shade_morning,
-          shade_afternoon,
-          shade_change_hour,
-          crag_id: primaryCragId!,
-          slug:
-            (this.outdoorDataService.selectedCragSlug() || '') +
-            '-' +
-            slugify(name),
-        };
-
-        try {
-          const topo = await this.topos.create(payload);
-          if (topo && effectiveCragIds.length > 0) {
-            await this.topos.syncTopoCrags(topo.id, effectiveCragIds);
-          }
-          await this.handlePhotoUpload(topo);
-          await this.handleTopoRoutes(topo);
-          await this.handleTopoPaths(topo);
-          this.outdoorDataService.cragsListResource.reload();
-          this.outdoorDataService.cragDetailResource.reload();
-          this.unsavedGuard.markClean();
-          if (this._dialogCtx) {
-            this._dialogCtx.completeWith(topo?.slug || true);
-          }
-        } catch (e) {
-          this.handleSubmitError(e);
-        }
+      } finally {
+        this.isSubmitting.set(false);
       }
     });
   }
@@ -1386,6 +1424,7 @@ export class TopoFormComponent {
   }
 
   protected removePhotoFile(): void {
+    if (this.isSubmitting()) return;
     this.model.update((m) => ({ ...m, photoControl: null }));
   }
 
@@ -1394,6 +1433,7 @@ export class TopoFormComponent {
     imageUrl?: string,
     event?: Event,
   ): Promise<void> {
+    if (this.isSubmitting()) return;
     if (event) {
       const target = event.target as HTMLElement;
       if (target.closest('button')) {
@@ -1441,6 +1481,7 @@ export class TopoFormComponent {
   }
 
   protected async onDeleteExistingPhoto(): Promise<void> {
+    if (this.isSubmitting()) return;
     if (this.isIndoor()) {
       const indoorTopo = this._dialogCtx?.data?.indoorTopoData;
       if (!indoorTopo) return;
@@ -1515,6 +1556,7 @@ export class TopoFormComponent {
   }
 
   protected async openPathEditor(overrideUrl?: string): Promise<void> {
+    if (this.isSubmitting()) return;
     const topo = this.effectiveTopoData();
     const activeUrl =
       overrideUrl || this.previewUrl() || this.existingPhotoUrl();
@@ -1613,7 +1655,13 @@ export class TopoFormComponent {
   }
 
   async createNewTopoVersion(): Promise<void> {
-    if (!this.isIndoor() || !this.isEdit() || this.isUpdatingLegacy()) return;
+    if (
+      !this.isIndoor() ||
+      !this.isEdit() ||
+      this.isSubmitting() ||
+      this.isUpdatingLegacy()
+    )
+      return;
     const centerId = this.centerId();
     const sourceTopo = this._dialogCtx?.data?.indoorTopoData;
     if (!centerId || !sourceTopo) return;
@@ -1639,7 +1687,13 @@ export class TopoFormComponent {
   }
 
   async toggleIndoorTopoLegacy(): Promise<void> {
-    if (!this.isIndoor() || !this.isEdit() || this.isUpdatingLegacy()) return;
+    if (
+      !this.isIndoor() ||
+      !this.isEdit() ||
+      this.isSubmitting() ||
+      this.isUpdatingLegacy()
+    )
+      return;
     const topoId = this._dialogCtx?.data?.indoorTopoData?.id;
     if (!topoId) return;
 
@@ -1677,6 +1731,7 @@ export class TopoFormComponent {
   }
 
   async goBack(): Promise<void> {
+    if (this.isSubmitting()) return;
     if (!(await this.unsavedGuard.confirmIfDirty())) return;
     const idsToDelete = this.pendingNewIndoorRouteIds();
     if (idsToDelete.length > 0) {

@@ -453,6 +453,17 @@ describe('TopoFormComponent - Indoor Permissions & Route Creation', () => {
     expect(drawBtn?.getAttribute('data-size')).toBe('m');
     expect(drawBtn?.classList.contains('rounded-xl!')).toBe(false);
     expect(drawBtn?.classList.contains('w-full')).toBe(true);
+
+    (
+      component as unknown as { isSubmitting: { set: (val: boolean) => void } }
+    ).isSubmitting.set(true);
+    fixture.detectChanges();
+
+    expect(drawBtn?.disabled).toBe(true);
+    const cancelBtn = fixture.nativeElement.querySelector(
+      '.lw-form-sheet-footer button[type="button"]',
+    ) as HTMLButtonElement | null;
+    expect(cancelBtn?.disabled).toBe(true);
   });
 
   it('does not render legacy checkbox or legacy button when creating an indoor topo', () => {
