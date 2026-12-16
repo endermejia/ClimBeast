@@ -74,6 +74,7 @@ describe('IndoorTopoComponent - quick single-route draw button', () => {
   let invalidateTopoCacheSpy: ReturnType<typeof vi.fn>;
   let reloadCenterRoutesSpy: ReturnType<typeof vi.fn>;
   let reloadTopoDetailSpy: ReturnType<typeof vi.fn>;
+  let openAutoGenerateRoutesDialogSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     topoDetailSignal = signal<TopoDetail | null>(makeIndoorTopo());
@@ -88,6 +89,7 @@ describe('IndoorTopoComponent - quick single-route draw button', () => {
     invalidateTopoCacheSpy = vi.fn();
     reloadCenterRoutesSpy = vi.fn();
     reloadTopoDetailSpy = vi.fn();
+    openAutoGenerateRoutesDialogSpy = vi.fn().mockResolvedValue(0);
 
     await TestBed.configureTestingModule({
       imports: [IndoorTopoComponent, TranslateModule.forRoot()],
@@ -126,6 +128,7 @@ describe('IndoorTopoComponent - quick single-route draw button', () => {
             invalidateTopoCache: invalidateTopoCacheSpy,
             reloadCenterRoutes: reloadCenterRoutesSpy,
             openIndoorTopoForm: vi.fn().mockResolvedValue(false),
+            openAutoGenerateRoutesDialog: openAutoGenerateRoutesDialogSpy,
             getTopoHolds: vi.fn().mockResolvedValue([]),
             deleteTopo: vi.fn().mockResolvedValue(true),
           },
@@ -350,5 +353,47 @@ describe('IndoorTopoComponent - quick single-route draw button', () => {
       }
     ).headerActions();
     expect(actions.map((a) => a.label)).not.toContain('editLines');
+  });
+
+  it('shows Enable AI overlay button on the topo photo for admins/editors when no holds are saved and hides it without permissions', async () => {
+    canEditIndoorTopoSpy.mockReturnValue(true);
+
+    const fixture = TestBed.createComponent(IndoorTopoComponent);
+    fixture.componentRef.setInput('centerSlug', 'boulder-gym');
+    fixture.componentRef.setInput('id', 'topo-1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const enableBtn = (fixture.nativeElement as HTMLElement).querySelector(
+      'button[iconStart="@tui.sparkles"]',
+    ) as HTMLButtonElement | null;
+    expect(enableBtn).not.toBeNull();
+    expect(enableBtn?.textContent).toContain('autoRoutes.enableAiShort');
+
+    enableBtn?.click();
+    await Promise.resolve();
+
+    expect(openAutoGenerateRoutesDialogSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        centerId: 'c1',
+        topoId: 'topo-1',
+        mode: 'holds-only',
+      }),
+    );
+
+    canEditIndoorTopoSpy.mockReturnValue(false);
+    const fixtureNoPerm = TestBed.createComponent(IndoorTopoComponent);
+    fixtureNoPerm.componentRef.setInput('centerSlug', 'boulder-gym');
+    fixtureNoPerm.componentRef.setInput('id', 'topo-1');
+    fixtureNoPerm.detectChanges();
+    await fixtureNoPerm.whenStable();
+    fixtureNoPerm.detectChanges();
+
+    expect(
+      (fixtureNoPerm.nativeElement as HTMLElement).querySelector(
+        'button[iconStart="@tui.sparkles"]',
+      ),
+    ).toBeNull();
   });
 });

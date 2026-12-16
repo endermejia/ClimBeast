@@ -152,6 +152,20 @@ import { TopoPageBase } from '../area/topo-page-base';
                     {{ 'autoRoutes.quickAction' | translate }}
                   </button>
                 </div>
+              } @else if (canEnableAi()) {
+                <div class="absolute left-4 top-4 z-10 pointer-events-none">
+                  <button
+                    tuiButton
+                    type="button"
+                    size="s"
+                    appearance="primary-grayscale"
+                    iconStart="@tui.sparkles"
+                    class="pointer-events-auto"
+                    (click.zoneless)="openEnableAiHolds(t)"
+                  >
+                    {{ 'autoRoutes.enableAiShort' | translate }}
+                  </button>
+                </div>
               }
               <div
                 class="absolute right-4 top-4 z-10 flex items-center gap-2 pointer-events-none"
@@ -299,6 +313,14 @@ export class IndoorTopoComponent extends TopoPageBase {
 
   protected readonly hasAiHolds = computed(
     () => (this.topoHoldsResource.value()?.length ?? 0) >= 4,
+  );
+
+  protected readonly canEnableAi = computed(
+    () =>
+      !this.hasAiHolds() &&
+      !this.topoHoldsResource.isLoading() &&
+      this.canEdit() &&
+      Boolean(this.topo()?.photo),
   );
 
   protected readonly canEdit = computed(() => {
@@ -581,6 +603,37 @@ export class IndoorTopoComponent extends TopoPageBase {
 
   protected async openQuickAiRoute(topo: TopoDetail): Promise<void> {
     await this.openSingleRouteEditor(topo, true);
+  }
+
+  protected async openEnableAiHolds(topo: TopoDetail): Promise<void> {
+    if (!this.isBrowser || !this.canEdit()) return;
+    const centerId = topo.center_id ? String(topo.center_id) : '';
+    const photoPath = topo.photo;
+    if (!centerId || !photoPath || !topo.id) return;
+
+    const imageUrl =
+      this.topoImageResource.value() ||
+      this.supabase.getPublicUrl('indoor-assets', photoPath);
+    if (!imageUrl) return;
+
+    const existingPaths = (topo.topo_routes ?? [])
+      .map((tr) => tr.path)
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
+    const savedHoldsCount =
+      await this.indoorService.openAutoGenerateRoutesDialog({
+        centerId,
+        topoId: String(topo.id),
+        topoName: topo.name,
+        imageUrl,
+        existingPaths,
+        nextRouteNumber: topo.topo_routes?.length ?? 0,
+        mode: 'holds-only',
+      });
+
+    if (savedHoldsCount > 0) {
+      this.topoHoldsResource.reload();
+    }
   }
 
   private async openSingleRouteEditor(

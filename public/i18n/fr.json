@@ -397,6 +397,7 @@
   "autoRoutes.dialogTitle": "Générer des voies",
   "autoRoutes.editHoldsAiAction": "Modifier les prises",
   "autoRoutes.enableAiAction": "Détecter les prises avec l'IA",
+  "autoRoutes.enableAiShort": "Activer l’IA",
   "autoRoutes.eraserAction": "Gomme",
   "autoRoutes.eraserDone": "Terminé",
   "autoRoutes.eraserHint": "Glissez sur les prises pour les effacer · Shift + molette pour la taille · Ctrl+Z annule le trait",

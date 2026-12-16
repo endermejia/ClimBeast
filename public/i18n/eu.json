@@ -397,6 +397,7 @@
   "autoRoutes.dialogTitle": "Bideak sortu",
   "autoRoutes.editHoldsAiAction": "Editatu presak",
   "autoRoutes.enableAiAction": "Detektatu presak IArekin",
+  "autoRoutes.enableAiShort": "Gaitu IA",
   "autoRoutes.eraserAction": "Ezabagailua",
   "autoRoutes.eraserDone": "Eginda",
   "autoRoutes.eraserHint": "Arrastatu presen gainetik ezabatzeko · Shift + gurpila tamaina aldatzeko · Ctrl+Z desegiten du",

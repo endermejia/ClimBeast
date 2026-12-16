@@ -397,6 +397,7 @@
   "autoRoutes.dialogTitle": "Routen generieren",
   "autoRoutes.editHoldsAiAction": "Griffe bearbeiten",
   "autoRoutes.enableAiAction": "Griffe mit KI erkennen",
+  "autoRoutes.enableAiShort": "KI aktivieren",
   "autoRoutes.eraserAction": "Radierer",
   "autoRoutes.eraserDone": "Fertig",
   "autoRoutes.eraserHint": "Über Griffe ziehen zum Löschen · Shift + Mausrad für Größe · Strg+Z macht rückgängig",

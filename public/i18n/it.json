@@ -397,6 +397,7 @@
   "autoRoutes.dialogTitle": "Genera vie",
   "autoRoutes.editHoldsAiAction": "Modifica prese",
   "autoRoutes.enableAiAction": "Rileva prese con IA",
+  "autoRoutes.enableAiShort": "Abilita IA",
   "autoRoutes.eraserAction": "Gomma",
   "autoRoutes.eraserDone": "Fatto",
   "autoRoutes.eraserHint": "Trascina sulle prese per cancellarle · Shift + rotella per la dimensione · Ctrl+Z annulla",

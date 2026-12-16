@@ -397,6 +397,7 @@
   "autoRoutes.dialogTitle": "Generar vías",
   "autoRoutes.editHoldsAiAction": "Editar presas",
   "autoRoutes.enableAiAction": "Detectar presas con IA",
+  "autoRoutes.enableAiShort": "Habilitar IA",
   "autoRoutes.eraserAction": "Borrador",
   "autoRoutes.eraserDone": "Listo",
   "autoRoutes.eraserHint": "Arrastra sobre las presas para borrarlas · Shift + rueda para cambiar el tamaño · Ctrl+Z deshace el trazo",

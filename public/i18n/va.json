@@ -397,6 +397,7 @@
   "autoRoutes.dialogTitle": "Generar vies",
   "autoRoutes.editHoldsAiAction": "Editar preses",
   "autoRoutes.enableAiAction": "Detectar preses amb IA",
+  "autoRoutes.enableAiShort": "Habilitar IA",
   "autoRoutes.eraserAction": "Goma",
   "autoRoutes.eraserDone": "Fet",
   "autoRoutes.eraserHint": "Arrossega sobre les preses per esborrar-les · Shift + roda per canviar la mida · Ctrl+Z desfà el traç",

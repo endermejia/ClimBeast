@@ -397,6 +397,7 @@
   "autoRoutes.dialogTitle": "Generate routes",
   "autoRoutes.editHoldsAiAction": "Edit holds",
   "autoRoutes.enableAiAction": "Detect holds with AI",
+  "autoRoutes.enableAiShort": "Enable AI",
   "autoRoutes.eraserAction": "Eraser",
   "autoRoutes.eraserDone": "Done",
   "autoRoutes.eraserHint": "Drag across holds to erase them · Shift + wheel to resize brush · Ctrl+Z undoes stroke",
