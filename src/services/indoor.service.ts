@@ -10,6 +10,11 @@ import {
   AutoGenerateRoutesDialogComponent,
   type AutoGenerateRoutesDialogData,
 } from '../components/dialogs/auto-generate-routes-dialog';
+import {
+  QuickAiRouteDialogComponent,
+  type QuickAiRouteDialogData,
+  type QuickAiRouteDialogResult,
+} from '../components/dialogs/quick-ai-route-dialog';
 import { IndoorCenterFormComponent } from '../components/forms/indoor-center-form';
 import IndoorRouteFormComponent from '../components/forms/indoor-route-form';
 import TopoFormComponent from '../components/forms/topo-form';
@@ -910,6 +915,23 @@ export class IndoorService {
         },
       ),
       { defaultValue: 0 },
+    );
+  }
+
+  openQuickAiRouteDialog(
+    data: QuickAiRouteDialogData,
+  ): Promise<QuickAiRouteDialogResult | null> {
+    return firstValueFrom(
+      this.dialogs.open<QuickAiRouteDialogResult | null>(
+        new PolymorpheusComponent(QuickAiRouteDialogComponent),
+        {
+          appearance: 'fullscreen',
+          closable: false,
+          dismissible: false,
+          data,
+        },
+      ),
+      { defaultValue: null },
     );
   }
 

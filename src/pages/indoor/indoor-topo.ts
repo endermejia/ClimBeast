@@ -72,6 +72,19 @@ import { TopoPageBase } from '../area/topo-page-base';
               [itemCount]="sortedAreaTopos().length"
               [actions]="headerActions()"
             >
+              @if (hasAiHolds()) {
+                <button
+                  actionButtons
+                  tuiButton
+                  type="button"
+                  size="s"
+                  appearance="textfield"
+                  iconStart="@tui.sparkles"
+                  (click.zoneless)="openQuickAiRoute(t)"
+                >
+                  {{ 'autoRoutes.quickAction' | translate }}
+                </button>
+              }
               @if (showStandaloneAddRoute()) {
                 <button
                   actionButtons
@@ -265,6 +278,26 @@ export class IndoorTopoComponent extends TopoPageBase {
       return this.topoImageCache.resolve(url);
     },
   });
+
+  protected readonly topoHoldsResource = resource({
+    params: () => {
+      const t = this.topo();
+      if (!t?.id || !t.photo || !this.isBrowser) return null;
+      return String(t.id);
+    },
+    loader: async ({ params: topoId }) => {
+      if (!topoId) return [];
+      try {
+        return await this.indoorService.getTopoHolds(topoId);
+      } catch {
+        return [];
+      }
+    },
+  });
+
+  protected readonly hasAiHolds = computed(
+    () => (this.topoHoldsResource.value()?.length ?? 0) >= 4,
+  );
 
   protected readonly canEdit = computed(() => {
     const t = this.topo();
@@ -576,6 +609,41 @@ export class IndoorTopoComponent extends TopoPageBase {
     }
   }
 
+  protected async openQuickAiRoute(topo: TopoDetail): Promise<void> {
+    if (!this.isBrowser) return;
+    const centerId = topo.center_id ? String(topo.center_id) : '';
+    const photoPath = topo.photo;
+    const holds = this.topoHoldsResource.value() ?? [];
+    if (!centerId || !photoPath || !topo.id || holds.length < 4) return;
+
+    const imageUrl =
+      this.topoImageResource.value() ||
+      this.supabase.getPublicUrl('indoor-assets', photoPath);
+    if (!imageUrl) return;
+
+    const existingPaths = (topo.topo_routes ?? [])
+      .map((tr) => tr.path)
+      .filter((p): p is NonNullable<typeof p> => Boolean(p));
+
+    const result = await this.indoorService.openQuickAiRouteDialog({
+      centerId,
+      topoId: String(topo.id),
+      topoName: topo.name,
+      imageUrl,
+      holds,
+      existingPaths,
+      nextRouteNumber: topo.topo_routes?.length ?? 0,
+      canCreateRoute: this.canAddRoute(),
+    });
+
+    if (result?.routeId) {
+      this.indoorService.invalidateTopoCache(topo.id);
+      this.indoorData.topoDetailResource.reload();
+      this.indoorService.reloadCenterRoutes();
+      this.selectedRouteId.set(result.routeId);
+    }
+  }
+
   protected openEditTopo(topo: TopoDetail): void {
     if (!this.isBrowser) return;
     const centerId = topo.center_id as string;
@@ -599,6 +667,7 @@ export class IndoorTopoComponent extends TopoPageBase {
         topo.indoor_center ?? undefined,
       )
       .then((result: string | boolean) => {
+        this.topoHoldsResource.reload();
         if (!result) return;
         if (typeof result === 'string' && result !== topoId) {
           this.indoorData.centerToposResource.reload();
