@@ -1065,7 +1065,7 @@ export class IndoorService {
     const { data, error } = await this.supabase.client
       .from('indoor_routes')
       .select(
-        '*, center:indoor_centers!inner(name, slug), topo_routes:indoor_topo_routes(path, topo:indoor_topos(id, name, legacy, image_url))',
+        '*, center:indoor_centers!inner(name, slug), creator:user_profiles!indoor_routes_user_creator_id_fkey(id, name, avatar), topo_routes:indoor_topo_routes(path, topo:indoor_topos(id, name, legacy, image_url))',
       )
       .eq('slug', routeSlug)
       .eq('center.slug', centerSlug)
@@ -1076,6 +1076,7 @@ export class IndoorService {
 
     const route = data as IndoorRouteDto & {
       center?: { name: string; slug: string } | null;
+      creator?: { id: string; name: string; avatar?: string | null } | null;
       topo_routes?: {
         path?: unknown;
         topo: Pick<
@@ -1088,6 +1089,7 @@ export class IndoorService {
     const topos = mapRouteTopos(route.topo_routes);
     return {
       ...route,
+      creator: route.creator ?? null,
       center_name: route.center?.name,
       center_slug: route.center?.slug,
       equippers,

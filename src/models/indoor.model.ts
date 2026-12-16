@@ -198,6 +198,11 @@ export interface IndoorVoucherPurchaseWithDetails extends IndoorVoucherPurchaseD
 
 export interface IndoorRouteWithExtras extends IndoorRouteDto {
   equippers?: EquipperWithAvatar[];
+  creator?: {
+    id: string;
+    name: string;
+    avatar?: string | null;
+  } | null;
   center_name?: string;
   center_slug?: string;
   own_ascent?: { id: string; type: AscentType | null } | null;

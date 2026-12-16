@@ -1327,6 +1327,7 @@
   "rotate": "Rotar",
   "route": "Vía",
   "routes": "Vías",
+  "routes.creator": "Creador",
   "routes.deleteConfirm": "¿Seguro que quieres eliminar la vía \"{{name}}\"? Esta acción no se puede deshacer.",
   "routes.deleteTitle": "Eliminar vía",
   "routes.duplicateGroups": "grupos de duplicados",

@@ -65,7 +65,11 @@ import {
   type TopoPath,
 } from '../../models';
 
-import { inputValueOrUndefined, safeResourceValue } from '../../utils';
+import {
+  calculateRouteMoves,
+  inputValueOrUndefined,
+  safeResourceValue,
+} from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
 import { AscentCountDirective } from '../../directives/ascent-count.directive';
@@ -161,6 +165,27 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                   <!-- Right: Stats & Actions -->
                   <div class="flex flex-col gap-6 justify-center">
                     <div class="flex flex-wrap justify-around gap-6">
+                      <!-- Moves -->
+                      @if (routeMoves(); as moves) {
+                        <div class="flex flex-col items-center">
+                          <span
+                            class="text-xs uppercase opacity-60 font-semibold tracking-wider mb-2"
+                          >
+                            {{ 'moves' | translate }}
+                          </span>
+                          <div class="flex items-center gap-2">
+                            <span
+                              [tuiAvatar]="'@tui.footprints'"
+                              size="s"
+                              appearance="secondary"
+                            ></span>
+                            <span class="text-xl font-semibold">{{
+                              moves
+                            }}</span>
+                          </div>
+                        </div>
+                      }
+
                       <!-- Climbing Kind -->
                       <div class="flex flex-col items-center">
                         <span
@@ -268,7 +293,10 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                       }
                     </div>
 
-                    <app-route-meta-links [equippers]="metaEquippers()" />
+                    <app-route-meta-links
+                      [equippers]="metaEquippers()"
+                      [creator]="r.creator ?? null"
+                    />
 
                     @if (
                       topoPreviews().length > 0 && previewRoute();
@@ -383,6 +411,16 @@ export class IndoorRouteComponent {
   protected readonly metaEquippers = computed(
     () => this.route()?.equippers ?? [],
   );
+
+  protected readonly routeMoves = computed(() => {
+    const topos = this.route()?.topos;
+    if (!topos?.length) return 0;
+    for (const t of topos) {
+      const m = calculateRouteMoves(t.path as TopoPath | null | undefined);
+      if (m > 0) return m;
+    }
+    return 0;
+  });
 
   protected readonly photoTopos = computed(() => {
     const topos = this.route()?.topos;
@@ -576,14 +614,17 @@ export class IndoorRouteComponent {
     const isCenterAdmin = r.center_id
       ? this.authState.isIndoorAdminOf(r.center_id)
       : false;
-    const canEdit = isAdmin || isCenterAdmin;
     const center = this.centerResource.value();
+    const canEditRoute = center
+      ? this.authState.canEditIndoorRoute(center, r)
+      : isAdmin || isCenterAdmin;
+    const canDelete = isAdmin || isCenterAdmin;
     const canEditDrawing = center
       ? this.authState.canEditIndoorLine(center, {
           user_creator_id: r.user_creator_id,
           route: { user_creator_id: r.user_creator_id },
         })
-      : canEdit ||
+      : canEditRoute ||
         (r.center_id
           ? this.authState.canEditIndoorInCenter(r.center_id)
           : false);
@@ -597,13 +638,16 @@ export class IndoorRouteComponent {
       });
     }
 
-    if (canEdit) {
+    if (canEditRoute) {
       actions.push({
         label: 'edit',
         icon: '@tui.square-pen',
         appearance: 'neutral',
         action: () => this.openEditRoute(),
       });
+    }
+
+    if (canDelete) {
       actions.push({
         label: 'delete',
         icon: '@tui.trash',

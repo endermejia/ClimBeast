@@ -1327,6 +1327,7 @@
   "rotate": "Faire pivoter",
   "route": "Voie",
   "routes": "Voies",
+  "routes.creator": "Créateur",
   "routes.deleteConfirm": "Êtes-vous sûr de vouloir supprimer la voie \"{{name}}\" ? Cette action est irréversible.",
   "routes.deleteTitle": "Supprimer la voie",
   "routes.duplicateGroups": "groupes de doublons",

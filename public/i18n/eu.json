@@ -1327,6 +1327,7 @@
   "rotate": "Biratu",
   "route": "Bidea",
   "routes": "Bideak",
+  "routes.creator": "Sortzailea",
   "routes.deleteConfirm": "Ziur al zaude \"{{name}}\" bidea ezabatu nahi duzula? Ekintza hau ezin da desegin.",
   "routes.deleteTitle": "Ezabatu bidea",
   "routes.duplicateGroups": "bikoiztuen taldeak",
