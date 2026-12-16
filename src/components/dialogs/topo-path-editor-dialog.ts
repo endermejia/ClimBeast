@@ -449,6 +449,23 @@ function formatTodayDate(): string {
             </div>
           }
 
+          <!-- Roll another AI route: over the image, bottom centered -->
+          @if (isQuickAiMode() && !loading()) {
+            <button
+              tuiButton
+              type="button"
+              size="l"
+              appearance="accent"
+              iconStart="@tui.shuffle"
+              class="absolute bottom-4 left-1/2 -translate-x-1/2 z-30"
+              (mousedown.zoneless)="$event.stopPropagation()"
+              (touchstart.zoneless)="$event.stopPropagation()"
+              (click)="generateAiRoute()"
+            >
+              {{ 'autoRoutes.rollAnother' | translate }}
+            </button>
+          }
+
           <!-- Floating AI trigger in standard editor mode when an indoor route is selected -->
           @if (!isSingleRouteMode() && canUseAiRouteGenerator() && !loading()) {
             <button
@@ -753,12 +770,9 @@ function formatTodayDate(): string {
       </div>
 
       <!-- ═══════════════════════ FOOTER ═══════════════════════ -->
-      <footer
-        class="editor-footer"
-        [class.editor-footer--quick]="isQuickAiMode()"
-      >
+      <footer class="editor-footer">
         @if (isQuickAiMode()) {
-          <div class="justify-self-start">
+          <div class="footer-actions-right">
             <button
               tuiButton
               type="button"
@@ -769,23 +783,6 @@ function formatTodayDate(): string {
             >
               {{ 'cancel' | translate }}
             </button>
-          </div>
-
-          <div class="justify-self-center">
-            <button
-              tuiButton
-              type="button"
-              size="l"
-              appearance="accent"
-              iconStart="@tui.shuffle"
-              [disabled]="loading()"
-              (click)="generateAiRoute()"
-            >
-              {{ 'autoRoutes.rollAnother' | translate }}
-            </button>
-          </div>
-
-          <div class="justify-self-end">
             @if (canCreateQuickRoute()) {
               <button
                 tuiButton
@@ -893,22 +890,6 @@ function formatTodayDate(): string {
       gap: 1rem;
       position: relative;
       z-index: 50;
-    }
-
-    .editor-footer--quick {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.625rem 0.75rem max(0.625rem, env(safe-area-inset-bottom));
-    }
-
-    @media (max-width: 359px) {
-      .editor-footer--quick {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-      }
     }
 
     .footer-actions-left {

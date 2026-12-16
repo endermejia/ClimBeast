@@ -721,15 +721,16 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     expect(el.querySelector('#quick-ai-route-name')).toBeNull();
 
     const rollBtn = el.querySelector(
-      'footer.editor-footer button[iconStart="@tui.shuffle"]',
+      'button[iconStart="@tui.shuffle"]',
     ) as HTMLButtonElement | null;
     expect(rollBtn).not.toBeNull();
+    expect(rollBtn?.closest('footer')).toBeNull();
     expect(rollBtn?.getAttribute('data-size')).toBe('l');
 
     const footerButtons = Array.from(
       el.querySelectorAll('footer.editor-footer button[tuiButton]'),
     );
-    expect(footerButtons).toHaveLength(3);
+    expect(footerButtons).toHaveLength(2);
 
     const draft = component.selectedRoute()!;
     expect(
