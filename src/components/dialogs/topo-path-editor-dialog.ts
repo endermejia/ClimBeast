@@ -729,7 +729,9 @@ export interface TopoPathEditorConfig {
             appearance="primary"
             size="m"
             [iconEnd]="isSingleRouteMode() ? '@tui.arrow-right' : ''"
-            [disabled]="loading() || (isSingleRouteMode() && !hasDraftPoints())"
+            [disabled]="
+              loading() || (isSingleRouteMode() && draftPointCount() < 2)
+            "
             (click)="saveAll()"
           >
             {{ (isSingleRouteMode() ? 'next' : 'save') | translate }}
@@ -2454,7 +2456,10 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     if (this.loading()) return;
     const draftRoute = this.selectedRoute();
     const entry = draftRoute ? this.pathsMap.get(draftRoute.route_id) : null;
-    if (!draftRoute || !entry || entry.points.length === 0) return;
+    if (!draftRoute || !entry || entry.points.length < 2) {
+      this.toast.error('topos.editor.indoorLineRequired');
+      return;
+    }
 
     const centerId = this.context.data.centerId;
     const topoId = this.context.data.topoId;
@@ -2576,10 +2581,10 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
           },
         );
 
-        // Enforce that every saved indoor route has a drawn line (matches DB constraint)
+        // Enforce that every saved indoor route has at least 2 points (matches DB constraint)
         const routeMissingLine = routesToUpsert.find((tr) => {
           const rawPath = pathsMap.get(String(tr.route_id));
-          return !rawPath?.points || rawPath.points.length === 0;
+          return !rawPath?.points || rawPath.points.length < 2;
         });
         if (routeMissingLine) {
           this.selectedRoute.set(routeMissingLine);

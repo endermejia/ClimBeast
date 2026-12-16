@@ -522,7 +522,10 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
 
     const draft = component.selectedRoute()!;
     component.pathsMap.set(draft.route_id, {
-      points: [{ x: 0.3, y: 0.7 }],
+      points: [
+        { x: 0.3, y: 0.7, state: 'start' },
+        { x: 0.5, y: 0.25, state: 'top' },
+      ],
       type: 'circle',
       _ref: draft,
     });

@@ -1419,7 +1419,7 @@
   "topos.editor.hintDrawReady": "Ara toca la imatge per a dibuixar",
   "topos.editor.hintSelectRoute": "Selecciona una via de la llista",
   "topos.editor.hintSelectToDraw": "Selecciona una via de la llista per a dibuixar",
-  "topos.editor.indoorLineRequired": "Totes les vies indoor han de tindre una línia dibuixada al croquis.",
+  "topos.editor.indoorLineRequired": "Mínim 2 punts",
   "topos.editor.instructions": "Instruccions",
   "topos.editor.lineWidth": "Grossor de línia",
   "topos.editor.movePoint": "Arrossega per a moure",

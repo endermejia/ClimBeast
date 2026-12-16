@@ -1419,7 +1419,7 @@
   "topos.editor.hintDrawReady": "Touchez maintenant l'image pour dessiner",
   "topos.editor.hintSelectRoute": "Sélectionnez une voie dans la liste",
   "topos.editor.hintSelectToDraw": "Sélectionnez une voie dans la liste pour dessiner",
-  "topos.editor.indoorLineRequired": "Chaque voie indoor doit avoir une ligne tracée sur le topo.",
+  "topos.editor.indoorLineRequired": "Min. 2 points",
   "topos.editor.instructions": "Instructions",
   "topos.editor.lineWidth": "Épaisseur de ligne",
   "topos.editor.movePoint": "Faites glisser pour déplacer",

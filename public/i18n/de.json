@@ -1419,7 +1419,7 @@
   "topos.editor.hintDrawReady": "Tippe jetzt auf das Bild, um zu zeichnen",
   "topos.editor.hintSelectRoute": "Wähle eine Route aus der Liste",
   "topos.editor.hintSelectToDraw": "Wähle eine Route aus der Liste, um zu zeichnen",
-  "topos.editor.indoorLineRequired": "Jede Indoor-Route muss eine eingezeichnete Linie auf dem Topo haben.",
+  "topos.editor.indoorLineRequired": "Mind. 2 Punkte",
   "topos.editor.instructions": "Anleitung",
   "topos.editor.lineWidth": "Linienstärke",
   "topos.editor.movePoint": "Zum Bewegen ziehen",

@@ -1419,7 +1419,7 @@
   "topos.editor.hintDrawReady": "Now tap the image to draw",
   "topos.editor.hintSelectRoute": "Select a route from the list",
   "topos.editor.hintSelectToDraw": "Select a route from the list to draw",
-  "topos.editor.indoorLineRequired": "Every indoor route must have a drawn line on the topo.",
+  "topos.editor.indoorLineRequired": "Min. 2 points",
   "topos.editor.instructions": "Instructions",
   "topos.editor.lineWidth": "Line width",
   "topos.editor.movePoint": "Drag to move",
