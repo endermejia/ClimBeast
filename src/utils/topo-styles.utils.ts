@@ -236,11 +236,14 @@ export function getRouteStrokeWidth(
  * with optional scale factors.
  */
 export function getPointsString(
-  points: { x: number; y: number }[],
+  points: readonly { x: number; y: number; state?: string }[],
   scaleX = 1,
   scaleY = 1,
 ): string {
-  return points.map((p) => `${p.x * scaleX},${p.y * scaleY}`).join(' ');
+  return points
+    .filter((p) => p.state !== 'foot')
+    .map((p) => `${p.x * scaleX},${p.y * scaleY}`)
+    .join(' ');
 }
 
 /**

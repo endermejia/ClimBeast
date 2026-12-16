@@ -70,10 +70,11 @@ describe('topo-styles.utils', () => {
   });
 
   describe('getPointsString', () => {
-    it('converts normalized points to SVG coordinate string', () => {
+    it('converts normalized points to SVG coordinate string and excludes foot holds', () => {
       const points = [
-        { x: 0.1, y: 0.2 },
-        { x: 0.5, y: 0.8 },
+        { x: 0.1, y: 0.2, state: 'start' },
+        { x: 0.3, y: 0.9, state: 'foot' },
+        { x: 0.5, y: 0.8, state: 'top' },
       ];
       expect(getPointsString(points, 1000, 500)).toBe('100,100 500,400');
     });

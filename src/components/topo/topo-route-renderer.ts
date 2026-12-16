@@ -251,13 +251,14 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                     }
                   }
                 } @else {
-                  <!-- Intermediate state points for polylines -->
+                  <!-- Foot points and intermediate state points for polylines -->
                   @for (pt of tr.path.points; track $index) {
                     @if (
-                      $index > 0 &&
-                      $index < tr.path.points.length - 1 &&
-                      pt.state &&
-                      pt.state !== 'neutral'
+                      pt.state === 'foot' ||
+                      ($index > 0 &&
+                        $index !== tr.lastLinePointIndex &&
+                        pt.state &&
+                        pt.state !== 'neutral')
                     ) {
                       @let ptColor =
                         pt.state | topoPointStateColor: tr.style.stroke;
@@ -266,8 +267,10 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                         [attr.cx]="pt.x * 1000"
                         [attr.cy]="pt.y * hScale"
                         [attr.r]="ptR"
-                        fill="white"
-                        [attr.stroke]="tr.style.stroke"
+                        [attr.fill]="pt.state === 'foot' ? ptColor : 'white'"
+                        [attr.stroke]="
+                          pt.state === 'foot' ? 'white' : tr.style.stroke
+                        "
                         stroke-width="1.5"
                       />
                       <ng-container
@@ -286,8 +289,8 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                       />
                     }
                   }
-                  <!-- Last point / end dot -->
-                  @if (tr.path.points[tr.path.points.length - 1]; as last) {
+                  <!-- Last non-foot point / end dot -->
+                  @if (tr.lastLinePoint; as last) {
                     @let isTop = last.state === 'top';
                     @let endR = tr.width * 1200;
                     <circle
@@ -533,15 +536,27 @@ export class TopoRouteRendererComponent {
       }
 
       let moveIdx = 1;
-      const traverseNumbers = (tr.path?.points ?? []).map((pt) =>
+      const points = tr.path?.points ?? [];
+      const traverseNumbers = points.map((pt) =>
         pt.state === 'foot' ? null : moveIdx++,
       );
+      let lastLinePointIndex = -1;
+      for (let i = points.length - 1; i >= 0; i--) {
+        if (points[i].state !== 'foot') {
+          lastLinePointIndex = i;
+          break;
+        }
+      }
+      const lastLinePoint =
+        lastLinePointIndex >= 0 ? points[lastLinePointIndex] : null;
 
       return {
         ...tr,
         climbed,
         climbedBadge,
         traverseNumbers,
+        lastLinePointIndex,
+        lastLinePoint,
         ...computeRouteRenderMetrics(tr.width, tr.style.isDashed, 1000),
       };
     });

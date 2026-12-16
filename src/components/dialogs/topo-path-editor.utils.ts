@@ -354,14 +354,18 @@ export function insertPointAtSegment(
 }
 
 /**
- * Formats normalized points into an SVG `polyline` points attribute string.
+ * Formats normalized non-foot points into an SVG `polyline` points attribute string.
+ * Foot holds (`state === 'foot'`) are excluded so lines never connect foot holds.
  */
 export function formatSvgPoints(
   points: readonly TopoPoint[],
   width = 1,
   height = 1,
 ): string {
-  return points.map((p) => `${p.x * width},${p.y * height}`).join(' ');
+  return points
+    .filter((p) => p.state !== 'foot')
+    .map((p) => `${p.x * width},${p.y * height}`)
+    .join(' ');
 }
 
 /**

@@ -200,13 +200,14 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                   }
                 }
               } @else {
-                <!-- Intermediate state points for polylines -->
+                <!-- Foot points and intermediate state points for polylines -->
                 @for (pt of pathData.points; track $index) {
                   @if (
-                    $index > 0 &&
-                    $index < pathData.points.length - 1 &&
-                    pt.state &&
-                    pt.state !== 'neutral'
+                    pt.state === 'foot' ||
+                    ($index > 0 &&
+                      $index !== item.lastLinePointIndex &&
+                      pt.state &&
+                      pt.state !== 'neutral')
                   ) {
                     @let ptColor = pt.state | topoPointStateColor: style.stroke;
                     @let ptR = strokeW * 1.4;
@@ -214,8 +215,10 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                       [attr.cx]="pt.x * width()"
                       [attr.cy]="pt.y * height()"
                       [attr.r]="ptR"
-                      fill="white"
-                      [attr.stroke]="style.stroke"
+                      [attr.fill]="pt.state === 'foot' ? ptColor : 'white'"
+                      [attr.stroke]="
+                        pt.state === 'foot' ? 'white' : style.stroke
+                      "
                       [attr.stroke-width]="metrics.markerBorderW"
                     />
                     <ng-container
@@ -235,8 +238,8 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                   }
                 }
 
-                <!-- End dot -->
-                @if (pathData.points[pathData.points.length - 1]; as last) {
+                <!-- End dot on last non-foot point -->
+                @if (item.lastLinePoint; as last) {
                   @let isTop = last.state === 'top';
                   @let endR = strokeW * (isTop ? 1.6 : 1.2);
                   <circle
@@ -540,6 +543,15 @@ export class TopoPathEditorSvgComponent {
       const traverseNumbers = pathData.points.map((pt) =>
         pt.state === 'foot' ? null : moveIdx++,
       );
+      let lastLinePointIndex = -1;
+      for (let i = pathData.points.length - 1; i >= 0; i--) {
+        if (pathData.points[i].state !== 'foot') {
+          lastLinePointIndex = i;
+          break;
+        }
+      }
+      const lastLinePoint =
+        lastLinePointIndex >= 0 ? pathData.points[lastLinePointIndex] : null;
       return {
         routeId,
         pathData,
@@ -548,6 +560,8 @@ export class TopoPathEditorSvgComponent {
         strokeWidthFactor,
         metrics,
         traverseNumbers,
+        lastLinePointIndex,
+        lastLinePoint,
         pointsString: pointsMap[key] ?? '',
       };
     });
@@ -561,7 +575,10 @@ export class TopoPathEditorSvgComponent {
     event.stopPropagation();
     if (pathData.type !== 'circle') {
       const candidates = this.renderedPaths().map((item) => ({
-        points: item.pathData.points,
+        points:
+          item.pathData.type === 'circle'
+            ? item.pathData.points
+            : item.pathData.points.filter((pt) => pt.state !== 'foot'),
         isCircle: item.pathData.type === 'circle',
         hitW: item.metrics.hitW,
         value:

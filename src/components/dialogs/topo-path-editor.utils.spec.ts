@@ -279,13 +279,14 @@ describe('topo-path-editor.utils', () => {
       });
     });
 
-    it('formatSvgPoints scales normalized points into SVG points string', () => {
+    it('formatSvgPoints scales normalized points into SVG points string and excludes foot holds', () => {
       expect(formatSvgPoints([], 100, 200)).toBe('');
       expect(
         formatSvgPoints(
           [
-            { x: 0.25, y: 0.5 },
-            { x: 0.75, y: 1 },
+            { x: 0.25, y: 0.5, state: 'start' },
+            { x: 0.4, y: 0.9, state: 'foot' },
+            { x: 0.75, y: 1, state: 'top' },
           ],
           100,
           200,
