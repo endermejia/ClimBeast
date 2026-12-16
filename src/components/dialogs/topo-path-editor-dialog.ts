@@ -118,6 +118,8 @@ export interface TopoPathEditorConfig {
   centerId?: string;
   center?: IndoorCenterDto;
   cragId?: number | string;
+  /** Optional area ID for outdoor permission checks per route. */
+  areaId?: number;
   /**
    * Indoor single-route creation mode: draws only one blank draft route
    * without showing existing routes, then prompts for route details on Next.
@@ -162,7 +164,7 @@ export interface TopoPathEditorConfig {
             #sidebar
             [isOpen]="sidebarOpen()"
             [isIndoor]="!!context.data.isIndoor"
-            [topoRoutes]="topoRoutesList()"
+            [topoRoutes]="editableTopoRoutesList()"
             [selectedRoute]="selectedRoute()"
             [routePathsMeta]="routePathsMeta()"
             [showRouteSelector]="showRouteSelector()"
@@ -938,6 +940,12 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
 
   protected readonly canReorderRoutes = computed<boolean>(() => {
     if (!this.context.data.isIndoor) {
+      if (this.context.data.areaId !== undefined) {
+        return (
+          this.authState.isAdmin() ||
+          this.authState.isAreaAdminOf(this.context.data.areaId)
+        );
+      }
       return true;
     }
     const center = this.effectiveCenter();
@@ -955,6 +963,53 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     }
     return false;
   });
+
+  private canUserEditRouteLine(tr: TopoRouteWithRoute): boolean {
+    if (this.isSingleRouteMode()) return true;
+    if (this.context.data.isIndoor) {
+      const center = this.effectiveCenter();
+      if (!tr.path) {
+        return center
+          ? this.authState.canCreateIndoorLine(center)
+          : this.authState.canEditIndoorInCenter(this.context.data.centerId);
+      }
+      if (center) {
+        return this.authState.canEditIndoorLine(center, tr);
+      }
+      const cId =
+        this.context.data.centerId ||
+        (tr.route as unknown as IndoorRouteDto)?.center_id;
+      if (this.authState.isAdmin()) return true;
+      return this.authState.canEditIndoorInCenter(cId);
+    }
+
+    if (this.authState.isAdmin()) return true;
+    const areaId =
+      this.context.data.areaId ??
+      (tr.route as { area_id?: number } | undefined)?.area_id;
+    if (areaId === undefined) return true;
+    if (this.authState.isAreaAdminOf(areaId)) return true;
+    const userId = this.authState.userProfile()?.id;
+    const routeMeta = tr.route as
+      | { user_creator_id?: string | null; created_at?: string | null }
+      | undefined;
+    return Boolean(
+      userId &&
+      routeMeta?.user_creator_id === userId &&
+      this.authState.isWithinOneWeek(routeMeta?.created_at),
+    );
+  }
+
+  protected readonly editableTopoRoutesList = computed(() =>
+    this.topoRoutesList().filter((tr) => this.canUserEditRouteLine(tr)),
+  );
+
+  protected readonly editableRouteIdSet = computed(
+    () =>
+      new Set<string>(
+        this.editableTopoRoutesList().map((tr) => String(tr.route_id)),
+      ),
+  );
 
   protected readonly deletePointTipKey = computed(() =>
     this.layoutService.isMobile()
@@ -1456,7 +1511,11 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   protected readonly visiblePathsEntries = computed(() => {
     this.pathsVersion();
     const visibleIds = this.visibleRouteIds();
-    const entries = Array.from(this.pathsMap.entries());
+    const editableIds = this.editableRouteIdSet();
+    const entries = Array.from(this.pathsMap.entries()).filter(
+      ([routeId]) =>
+        this.isSingleRouteMode() || editableIds.has(String(routeId)),
+    );
     if (!visibleIds) return entries;
     return entries.filter(([routeId]) => visibleIds.has(routeId));
   });
@@ -1559,7 +1618,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       const match = this.topoRoutes.find(
         (tr) => String(tr.route_id) === targetId,
       );
-      if (match) {
+      if (match && this.canUserEditRouteLine(match)) {
         this.selectedRoute.set(match);
       }
     }
@@ -2039,7 +2098,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.sidebarOpen.set(true);
       return;
     }
-    const first = this.topoRoutes[0];
+    const first = this.editableTopoRoutesList()[0];
     if (!first) return;
     this.selectedRoute.set(first);
     this.centerOnRoute(first);
@@ -2559,25 +2618,35 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
         }
 
         // 2. Add newly linked routes or update existing routes order
-        for (let i = 0; i < this.topoRoutes.length; i++) {
-          const tr = this.topoRoutes[i];
-          if (this.newlyLinkedRouteIds.has(tr.route_id)) {
-            await this.topos.addRoute(
-              {
-                topo_id: Number(topoId),
-                route_id: Number(tr.route_id),
-                number: i,
-              },
-              false,
-            );
-          } else {
-            await this.topos.updateRouteOrder(topoId, tr.route_id, i, false);
+        if (this.canReorderRoutes()) {
+          for (let i = 0; i < this.topoRoutes.length; i++) {
+            const tr = this.topoRoutes[i];
+            if (this.newlyLinkedRouteIds.has(tr.route_id)) {
+              await this.topos.addRoute(
+                {
+                  topo_id: Number(topoId),
+                  route_id: Number(tr.route_id),
+                  number: i,
+                },
+                false,
+              );
+            } else {
+              await this.topos.updateRouteOrder(topoId, tr.route_id, i, false);
+            }
           }
         }
 
-        // 3. Update route paths
-        if (pathsToUpdate.length > 0) {
-          await this.topos.bulkUpdateRoutePaths(topoId, pathsToUpdate, false);
+        // 3. Update route paths (only routes the user has permission to edit)
+        const editableIds = this.editableRouteIdSet();
+        const editablePathsToUpdate = pathsToUpdate.filter((p) =>
+          editableIds.has(String(p.routeId)),
+        );
+        if (editablePathsToUpdate.length > 0) {
+          await this.topos.bulkUpdateRoutePaths(
+            topoId,
+            editablePathsToUpdate,
+            false,
+          );
         }
 
         this.newlyLinkedRouteIds.clear();

@@ -696,6 +696,7 @@ export class OutdoorRouteComponent {
       topoName: topo.name,
       topoId: topo.id,
       cragId: r.crag_id,
+      areaId: r.area_id,
       standalone: true,
       initialRouteId: r.id,
     });
