@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeLetterbox,
   decodeYoloHoldsOutput,
+  estimateInitialHoldProperties,
   getEffectiveHoldDifficulty,
   nonMaxSuppression,
 } from './yolo-holds.utils';
@@ -82,5 +83,16 @@ describe('yolo-holds.utils', () => {
     });
     // (2*2 + 4.5*6) / (2 + 6) = 31 / 8 = 3.875
     expect(eff).toBeCloseTo(3.875, 3);
+  });
+
+  it('automatically marks very low holds as foot-only regardless of size', () => {
+    const holds = estimateInitialHoldProperties([
+      { x: 0.2, y: 0.3, w: 0.02, h: 0.02, confidence: 0.9 },
+      { x: 0.3, y: 0.4, w: 0.08, h: 0.08, confidence: 0.9 },
+      { x: 0.5, y: 0.86, w: 0.08, h: 0.08, confidence: 0.9 },
+    ]);
+
+    expect(holds[1].role).toBe('both');
+    expect(holds[2].role).toBe('foot');
   });
 });

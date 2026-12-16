@@ -1,6 +1,8 @@
 import type { DetectedHold, HoldRole } from '../models';
 
 export const YOLO_HOLDS_INPUT_SIZE = 2560;
+/** Normalized vertical threshold below which detected/new holds default to foot-only. */
+export const LOW_FOOT_HOLD_Y_THRESHOLD = 0.82;
 
 export interface LetterboxMetrics {
   scale: number;
@@ -185,7 +187,11 @@ export function estimateInitialHoldProperties(
     }
 
     const role: HoldRole =
-      p < 0.12 || (difficulty >= 4 && box.y > 0.78) ? 'foot' : 'both';
+      box.y >= LOW_FOOT_HOLD_Y_THRESHOLD ||
+      p < 0.12 ||
+      (difficulty >= 4 && box.y > 0.76)
+        ? 'foot'
+        : 'both';
 
     return {
       id: `hold-${index + 1}`,

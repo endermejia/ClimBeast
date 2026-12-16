@@ -59,6 +59,7 @@ import {
   getPointStateColor,
   getPointStateLabel,
   handleErrorToast,
+  LOW_FOOT_HOLD_Y_THRESHOLD,
   POINT_STATE_COLORS,
 } from '../../utils';
 import { ZoomPanController } from '../../utils/zoom-pan.controller';
@@ -1434,7 +1435,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
       h: this.lastHoldSize,
       confidence: 1,
       source: 'manual',
-      role: 'both',
+      role: y >= LOW_FOOT_HOLD_Y_THRESHOLD ? 'foot' : 'both',
       difficulty: 3,
       calibrated_difficulty: null,
       route_samples: 0,
