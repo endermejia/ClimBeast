@@ -644,12 +644,30 @@ export class IndoorService {
   }
 
   async deleteRoute(id: string): Promise<boolean> {
+    await this.supabase.whenReady();
+
+    const { data: linkedTopos, error: linkedError } = await this.supabase.client
+      .from('indoor_topo_routes')
+      .select('topo_id')
+      .eq('route_id', id);
+    if (linkedError) throw linkedError;
+
+    const { error: linkDeleteError } = await this.supabase.client
+      .from('indoor_topo_routes')
+      .delete()
+      .eq('route_id', id);
+    if (linkDeleteError) throw linkDeleteError;
+
     const { error } = await this.supabase.client
       .from('indoor_routes')
       .delete()
       .eq('id', id);
 
     if (error) throw error;
+
+    for (const row of linkedTopos ?? []) {
+      if (row.topo_id) this.indoorData.invalidateTopoCache(row.topo_id);
+    }
     this.syncRouteDelete(id);
     this.toast.success('messages.toasts.routeDeleted');
     return true;

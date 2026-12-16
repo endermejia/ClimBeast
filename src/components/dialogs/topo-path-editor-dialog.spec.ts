@@ -725,6 +725,13 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     ) as HTMLButtonElement | null;
     expect(rollBtn).not.toBeNull();
     expect(rollBtn?.closest('footer')).toBeNull();
+    // Roll button floats over the path image (canvas overlay), anchored at the bottom.
+    // Positioned on a wrapper because Taiga's [tuiButton] forces position: relative.
+    expect(rollBtn?.closest('.canvas-area')).not.toBeNull();
+    const rollWrapper = rollBtn?.parentElement;
+    expect(rollWrapper?.classList.contains('absolute')).toBe(true);
+    expect(rollWrapper?.classList.contains('bottom-4')).toBe(true);
+    expect(rollBtn?.classList.contains('absolute')).toBe(false);
     expect(rollBtn?.getAttribute('data-size')).toBe('l');
 
     const footerButtons = Array.from(

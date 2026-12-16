@@ -1584,6 +1584,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         minGrade: this.minGrade(),
         maxGrade: this.maxGrade(),
         includeTraverses: this.includeTraverses(),
+        aspectRatio: this.imageAspectRatio(),
       },
       this.data.existingPaths ?? [],
     );

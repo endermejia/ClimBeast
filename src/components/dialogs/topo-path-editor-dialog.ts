@@ -146,6 +146,8 @@ export interface TopoPathEditorConfig {
   quickAiHolds?: DetectedHold[];
   /** Existing topo paths to avoid repeating when rolling routes in quickAiMode. */
   quickAiExistingPaths?: TopoPath[];
+  /** Existing route names on the topo, used to avoid duplicate quick AI names. */
+  quickAiExistingNames?: string[];
   /** Whether the user has permission to save/create the route in quickAiMode. */
   canCreateRoute?: boolean;
 }
@@ -325,19 +327,23 @@ function formatTodayDate(): string {
             />
           </div>
 
-          <!-- Guidance shown while no route is selected (standard editor mode) -->
+          <!-- Guidance shown while no route is selected (standard editor mode).
+               Wrapped in a positioned div because Taiga's [tuiButton] forces position: relative. -->
           @if (!isSingleRouteMode() && !selectedRoute() && !loading()) {
-            <button
-              tuiButton
-              type="button"
-              appearance="primary"
-              size="m"
-              iconStart="@tui.route"
-              class="absolute top-4 left-1/2 z-40 max-w-[calc(100%_-_2rem)] -translate-x-1/2"
-              (click)="selectFirstRouteOrOpenList()"
+            <div
+              class="absolute bottom-4 left-1/2 z-40 max-w-[calc(100%_-_2rem)] -translate-x-1/2"
             >
-              {{ 'topos.editor.hintSelectToDraw' | translate }}
-            </button>
+              <button
+                tuiButton
+                type="button"
+                appearance="primary"
+                size="m"
+                iconStart="@tui.route"
+                (click)="selectFirstRouteOrOpenList()"
+              >
+                {{ 'topos.editor.hintSelectToDraw' | translate }}
+              </button>
+            </div>
           }
 
           <!-- Floating compact drawing bar in single-route mode -->
@@ -449,38 +455,46 @@ function formatTodayDate(): string {
             </div>
           }
 
-          <!-- Roll another AI route: over the image, bottom centered -->
+          <!-- Roll another AI route: overlaid on the image, anchored to its bottom.
+               Wrapped in a div because Taiga's [tuiButton] forces position: relative. -->
           @if (isQuickAiMode() && !loading()) {
-            <button
-              tuiButton
-              type="button"
-              size="l"
-              appearance="accent"
-              iconStart="@tui.shuffle"
+            <div
               class="absolute bottom-4 left-1/2 -translate-x-1/2 z-30"
               (mousedown.zoneless)="$event.stopPropagation()"
               (touchstart.zoneless)="$event.stopPropagation()"
-              (click)="generateAiRoute()"
             >
-              {{ 'autoRoutes.rollAnother' | translate }}
-            </button>
+              <button
+                tuiButton
+                type="button"
+                size="l"
+                appearance="accent"
+                iconStart="@tui.shuffle"
+                (click)="generateAiRoute()"
+              >
+                {{ 'autoRoutes.rollAnother' | translate }}
+              </button>
+            </div>
           }
 
-          <!-- Floating AI trigger in standard editor mode when an indoor route is selected -->
+          <!-- Floating AI trigger in standard editor mode when an indoor route is selected.
+               Wrapped in a positioned div because Taiga's [tuiButton] forces position: relative. -->
           @if (!isSingleRouteMode() && canUseAiRouteGenerator() && !loading()) {
-            <button
-              tuiButton
-              type="button"
-              size="s"
-              [appearance]="showAiPanel() ? 'primary' : 'secondary'"
-              iconStart="@tui.sparkles"
+            <div
               class="absolute top-3 right-3 z-30"
               (mousedown.zoneless)="$event.stopPropagation()"
               (touchstart.zoneless)="$event.stopPropagation()"
-              (click)="toggleAiPanel()"
             >
-              {{ 'autoRoutes.singleAiTitle' | translate }}
-            </button>
+              <button
+                tuiButton
+                type="button"
+                size="s"
+                [appearance]="showAiPanel() ? 'primary' : 'secondary'"
+                iconStart="@tui.sparkles"
+                (click)="toggleAiPanel()"
+              >
+                {{ 'autoRoutes.singleAiTitle' | translate }}
+              </button>
+            </div>
           }
 
           <!-- Floating AI single-route generator panel -->
@@ -1434,6 +1448,17 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     return `${topoName} · ${formatTodayDate()} (${gradeLabel})`;
   }
 
+  private buildUniqueQuickDefaultName(): string {
+    const base = this.buildQuickDefaultName();
+    const taken = new Set(this.context.data.quickAiExistingNames ?? []);
+    if (!taken.has(base)) return base;
+    let suffix = 1;
+    while (taken.has(`${base} ${suffix}`)) {
+      suffix++;
+    }
+    return `${base} ${suffix}`;
+  }
+
   protected onQuickAiGradeChange(grade: number): void {
     this.aiGrade.set(grade);
     const selected = this.selectedRoute();
@@ -1530,6 +1555,10 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
         movesCount: this.aiMovesCount(),
         isTraverse,
         pathType,
+        aspectRatio:
+          this.width() > 0 && this.height() > 0
+            ? this.width() / this.height()
+            : undefined,
       },
       existingPaths,
       seed,
@@ -1974,10 +2003,15 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     this.doConstrainTranslation();
 
     if (this.isQuickAiMode()) {
-      const selected = this.selectedRoute();
-      const entry = selected ? this.pathsMap.get(selected.route_id) : null;
-      if (entry && entry.points.length > 0) {
-        this.focusOnPoints(entry.points);
+      if (!this.hasManualEditsSinceRoll) {
+        // Regenerate once natural dimensions are known so reach uses the real aspect ratio.
+        this.generateAiRoute({ recordHistory: false });
+      } else {
+        const selected = this.selectedRoute();
+        const entry = selected ? this.pathsMap.get(selected.route_id) : null;
+        if (entry && entry.points.length > 0) {
+          this.focusOnPoints(entry.points);
+        }
       }
     }
 
@@ -2774,7 +2808,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     }
 
     if (this.isQuickAiMode()) {
-      const name = this.buildQuickDefaultName();
+      const name = this.buildUniqueQuickDefaultName();
       this.loading.set(true);
       try {
         const created = await this.indoor.createRoute({

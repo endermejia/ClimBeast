@@ -670,6 +670,11 @@ export class IndoorTopoComponent extends TopoPageBase {
       quickAiMode,
       quickAiHolds: quickAiMode ? holds : undefined,
       quickAiExistingPaths: existingPaths,
+      quickAiExistingNames: quickAiMode
+        ? (topo.topo_routes ?? [])
+            .map((tr) => tr.route?.name)
+            .filter((name): name is string => Boolean(name))
+        : undefined,
       canCreateRoute: quickAiMode ? this.canAddRoute() : undefined,
       nextRouteNumber: topo.topo_routes?.length ?? 0,
       centerId: topo.center_id ? String(topo.center_id) : undefined,

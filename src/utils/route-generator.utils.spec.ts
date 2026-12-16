@@ -119,6 +119,90 @@ describe('route-generator.utils', () => {
     expect(proposals.every((p) => p.grade >= 14 && p.grade <= 18)).toBe(true);
   });
 
+  it('generates boulders with real lateral zigzag moves instead of stacked holds', () => {
+    const holds = createDenseSprayWallHolds();
+    const proposals = generateSprayWallRoutes(
+      holds,
+      {
+        totalCount: 12,
+        includeTraverses: false,
+        aspectRatio: 0.8,
+      },
+      [],
+      42,
+    );
+
+    expect(proposals.length).toBe(12);
+    for (const proposal of proposals) {
+      const hands = proposal.path.points.filter((pt) => pt.state !== 'foot');
+      expect(hands.length).toBeGreaterThanOrEqual(4);
+      const lateralMoves = hands
+        .slice(1)
+        .filter((pt, idx) => Math.abs(pt.x - hands[idx].x) * 0.8 >= 0.028);
+      // Most hand moves should move meaningfully sideways, not just upward.
+      expect(lateralMoves.length).toBeGreaterThanOrEqual(
+        Math.ceil((hands.length - 1) * 0.6),
+      );
+      const xs = hands.map((pt) => pt.x * 0.8);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(0.03);
+    }
+  });
+
+  it('allows hand holds (including route hand holds) to be reused as foot holds', () => {
+    const holds: DetectedHold[] = [
+      { x: 0.4, y: 0.2 },
+      { x: 0.48, y: 0.27 },
+      { x: 0.4, y: 0.34 },
+      { x: 0.48, y: 0.41 },
+      { x: 0.4, y: 0.48 },
+      { x: 0.48, y: 0.55 },
+      { x: 0.4, y: 0.62 },
+      { x: 0.48, y: 0.69 },
+      { x: 0.4, y: 0.76 },
+      { x: 0.48, y: 0.83 },
+    ].map((pos, index) => ({
+      id: `hand-${index + 1}`,
+      ...pos,
+      w: 0.04,
+      h: 0.04,
+      confidence: 0.9,
+      source: 'manual',
+      role: 'hand',
+      difficulty: 3,
+      calibrated_difficulty: null,
+      route_samples: 0,
+      ascent_samples: 0,
+    }));
+
+    const proposals = generateSprayWallRoutes(
+      holds,
+      {
+        totalCount: 3,
+        includeTraverses: false,
+        minGrade: 18,
+        maxGrade: 18,
+        minBoulderMoves: 5,
+        maxBoulderMoves: 5,
+      },
+      [],
+      7,
+    );
+
+    expect(proposals.length).toBeGreaterThan(0);
+    for (const proposal of proposals) {
+      const hands = proposal.path.points.filter((pt) => pt.state !== 'foot');
+      const feet = proposal.path.points.filter((pt) => pt.state === 'foot');
+      expect(feet.length).toBeGreaterThanOrEqual(2);
+      // Hand-role holds are valid feet; some feet may reuse intermediate hand holds.
+      const reusedHandHolds = feet.filter((foot) =>
+        hands
+          .slice(1, -1)
+          .some((hand) => hand.x === foot.x && hand.y === foot.y),
+      );
+      expect(reusedHandHolds.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
   it('returns empty array when wall has fewer than 4 holds', () => {
     const holds = createDenseSprayWallHolds().slice(0, 3);
     expect(generateSprayWallRoutes(holds, { totalCount: 25 })).toEqual([]);

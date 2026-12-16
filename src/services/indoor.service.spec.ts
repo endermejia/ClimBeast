@@ -648,6 +648,53 @@ describe('IndoorService - Admin Requests', () => {
     });
   });
 
+  describe('deleteRoute', () => {
+    it('removes the route from its topos before deleting it and invalidates caches', async () => {
+      const indoorData = TestBed.inject(IndoorDataService);
+      const calls: string[] = [];
+      const topoRouteSelectEq = vi.fn().mockResolvedValue({
+        data: [{ topo_id: 'topo-1' }, { topo_id: 'topo-2' }],
+        error: null,
+      });
+      const topoRouteDeleteEq = vi.fn().mockImplementation((_col, _val) => {
+        calls.push('delete:indoor_topo_routes');
+        return Promise.resolve({ error: null });
+      });
+      const routeDeleteEq = vi.fn().mockImplementation((_col, _val) => {
+        calls.push('delete:indoor_routes');
+        return Promise.resolve({ error: null });
+      });
+
+      vi.spyOn(mockSupabase.client, 'from').mockImplementation((table) => {
+        if (table === 'indoor_topo_routes') {
+          return {
+            select: vi.fn().mockReturnValue({ eq: topoRouteSelectEq }),
+            delete: vi.fn().mockReturnValue({ eq: topoRouteDeleteEq }),
+          } as unknown as ReturnType<typeof mockSupabase.client.from>;
+        }
+        return {
+          delete: vi.fn().mockReturnValue({ eq: routeDeleteEq }),
+        } as unknown as ReturnType<typeof mockSupabase.client.from>;
+      });
+
+      await expect(service.deleteRoute('route-1')).resolves.toBe(true);
+
+      expect(topoRouteSelectEq).toHaveBeenCalledWith('route_id', 'route-1');
+      expect(topoRouteDeleteEq).toHaveBeenCalledWith('route_id', 'route-1');
+      expect(routeDeleteEq).toHaveBeenCalledWith('id', 'route-1');
+      expect(calls).toEqual([
+        'delete:indoor_topo_routes',
+        'delete:indoor_routes',
+      ]);
+      expect(indoorData.invalidateTopoCache).toHaveBeenCalledWith('topo-1');
+      expect(indoorData.invalidateTopoCache).toHaveBeenCalledWith('topo-2');
+      expect(indoorData.syncRouteDelete).toHaveBeenCalledWith('route-1');
+      expect(mockToast.success).toHaveBeenCalledWith(
+        'messages.toasts.routeDeleted',
+      );
+    });
+  });
+
   describe('getCenterById', () => {
     it('queries indoor_centers by id and returns the center', async () => {
       const mockCenter = {

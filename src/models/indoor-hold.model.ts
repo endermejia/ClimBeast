@@ -34,6 +34,11 @@ export interface RouteGenerationConfig {
   minTraverseMoves: number;
   maxTraverseMoves: number;
   includeTraverses: boolean;
+  /**
+   * Topo image width/height ratio. Used to measure real reach in image-height
+   * units instead of distorted normalized coordinates.
+   */
+  aspectRatio?: number;
 }
 
 export interface GeneratedRouteProposal {

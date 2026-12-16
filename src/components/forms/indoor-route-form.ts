@@ -190,7 +190,7 @@ export interface IndoorRouteFormData {
             </tui-data-list>
           </tui-textfield>
 
-          @if (!hideTopo() && topos().length > 0) {
+          @if (!hideTopo() && !isEditing() && topos().length > 0) {
             <tui-textfield
               tuiChevron
               [stringify]="stringifyTopo"
@@ -302,6 +302,7 @@ export default class IndoorRouteFormComponent {
   );
 
   protected readonly hideTopo = computed(() => !!this.context.data.hideTopo);
+  protected readonly isEditing = computed(() => !!this.context.data.routeData);
   protected readonly isSaving = signal(false);
   protected readonly gradeOptions: readonly number[] = Object.keys(
     GRADE_NUMBER_TO_LABEL,
@@ -545,8 +546,12 @@ export default class IndoorRouteFormComponent {
       this.isSaving.set(true);
       try {
         const m = this.model();
-        const assignedTopoId =
-          this.context.data.defaultTopoId || m.topo?.id || null;
+        const routeData = this.context.data.routeData;
+        // Al editar, la vía no puede moverse a otro croquis: conservamos el
+        // topo original aunque el selector no se muestre.
+        const assignedTopoId = routeData
+          ? (routeData.topo_id ?? null)
+          : this.context.data.defaultTopoId || m.topo?.id || null;
         const payload = {
           center_id: this.context.data.centerId,
           name: m.name,
