@@ -119,7 +119,7 @@ describe('route-generator.utils', () => {
     expect(proposals.every((p) => p.grade >= 14 && p.grade <= 18)).toBe(true);
   });
 
-  it('generates boulders with real lateral zigzag moves instead of stacked holds', () => {
+  it('generates boulders with real lateral progression instead of stacked holds or a vertical ladder', () => {
     const holds = createDenseSprayWallHolds();
     const proposals = generateSprayWallRoutes(
       holds,
@@ -144,7 +144,12 @@ describe('route-generator.utils', () => {
         Math.ceil((hands.length - 1) * 0.6),
       );
       const xs = hands.map((pt) => pt.x * 0.8);
-      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(0.03);
+      // The whole route should visibly travel across a meaningful part of the
+      // wall, not oscillate around a narrow column.
+      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThanOrEqual(0.16);
+      // And it should still finish in the top band of the wall.
+      const top = hands[hands.length - 1];
+      expect(top.y).toBeLessThanOrEqual(0.08 + 0.09 + 1e-6);
     }
   });
 

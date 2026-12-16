@@ -61,4 +61,23 @@ describe('RouteMetaLinksComponent', () => {
     expect(links[1].textContent).toContain('Luis');
     expect(links[1].querySelector('img')).toBeNull();
   });
+
+  it('renders the creator link together with the route creation date', () => {
+    fixture.componentRef.setInput('creator', {
+      id: 'user-1',
+      name: 'Ana',
+      avatar: null,
+    });
+    fixture.componentRef.setInput('createdAt', '2026-03-15T12:00:00Z');
+    fixture.detectChanges();
+
+    const hostEl = fixture.nativeElement as HTMLElement;
+    expect(hostEl.classList.contains('hidden')).toBe(false);
+    const creatorLink = hostEl.querySelector(
+      'a[href="/profile/user-1"]',
+    ) as HTMLAnchorElement | null;
+    expect(creatorLink).not.toBeNull();
+    expect(creatorLink?.textContent).toContain('Ana');
+    expect(hostEl.textContent).toContain('15/03/2026');
+  });
 });

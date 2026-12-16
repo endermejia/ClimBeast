@@ -1331,6 +1331,7 @@
   "rotate": "Ruota",
   "route": "Tiro",
   "routes": "Tiri",
+  "routes.createdAt": "Data di creazione",
   "routes.creator": "Creatore",
   "routes.deleteConfirm": "Sei sicuro di voler eliminare il tiro \"{{name}}\"? Questa azione non può essere annullata.",
   "routes.deleteTitle": "Elimina tiro",

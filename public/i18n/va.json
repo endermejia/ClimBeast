@@ -1331,6 +1331,7 @@
   "rotate": "Rotar",
   "route": "Via",
   "routes": "Vies",
+  "routes.createdAt": "Data de creació",
   "routes.creator": "Creador",
   "routes.deleteConfirm": "Segur que vols eliminar la via \"{{name}}\"? Aquesta acció no es pot desfer.",
   "routes.deleteTitle": "Eliminar via",

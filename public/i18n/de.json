@@ -1331,6 +1331,7 @@
   "rotate": "Rotieren",
   "route": "Route",
   "routes": "Routen",
+  "routes.createdAt": "Erstelldatum",
   "routes.creator": "Ersteller",
   "routes.deleteConfirm": "Sind Sie sicher, dass Sie die Route \"{{name}}\" löschen möchten? Diese Aktion kann nicht rückgängig gemacht werden.",
   "routes.deleteTitle": "Route löschen",

@@ -327,8 +327,10 @@ interface BoulderBeamState {
   rightHold: DetectedHold;
   startCount: number;
   lastMover: HandSide | null;
-  /** Horizontal direction (in aspect-corrected units) the next move should take. */
-  preferredDir: 1 | -1;
+  /** Horizontal direction (in aspect-corrected units) the route progresses. */
+  driftDir: 1 | -1;
+  lastDxH: number;
+  lastDyUp: number;
   depth: number;
   score: number;
   usedIds: Set<string>;
@@ -348,12 +350,39 @@ function buildBoulderSequence(
   const targetDiff = gradeToDifficultyTarget(targetGrade);
   const maxReach = maxHandReach(targetDiff);
   const minCenterDistance = 0.02;
-  const idealLateralStep = clamp(maxReach * 0.55, 0.045, 0.09);
-  const minLateralStep = Math.max(0.028, idealLateralStep * 0.5);
   const topY = Math.min(...handHolds.map((h) => h.y));
   const topBandY = topY + TOP_BAND_TOLERANCE;
   const topTargetY = topY + 0.035;
   const minCompletedDepth = Math.min(3, targetMoves);
+
+  const handXsH = handHolds.map((h) => h.x * aspect);
+  const minHoldXH = Math.min(...handXsH);
+  const maxHoldXH = Math.max(...handXsH);
+  const holdSpanH = Math.max(0.1, maxHoldXH - minHoldXH);
+  // Aim for a clearly diagonal/zigzag route across roughly a quarter of the
+  // image width instead of a narrow vertical stack.
+  const desiredSpanH = clamp(
+    Math.min(
+      aspect * 0.3,
+      holdSpanH * 0.75,
+      maxReach * Math.max(2, targetMoves - 2) * 0.65,
+    ),
+    0.12,
+    0.45,
+  );
+  const idealLateralStep = clamp(
+    desiredSpanH / Math.max(3, targetMoves),
+    0.03,
+    0.075,
+  );
+  const minLateralStep = Math.max(0.02, idealLateralStep * 0.55);
+  const targetOwnShiftH = clamp(
+    desiredSpanH / Math.max(3, targetMoves),
+    0.02,
+    0.06,
+  );
+  const idealHandSeparationH = clamp(0.055 + targetDiff * 0.004, 0.045, 0.075);
+  const minHandSeparationH = Math.min(0.028, idealHandSeparationH * 0.5);
 
   const avgVerticalRadius =
     handHolds.reduce(
@@ -391,13 +420,20 @@ function buildBoulderSequence(
     .slice(0, 6);
   if (startCandidates.length === 0) return null;
 
-  const handXsH = handHolds.map((h) => h.x * aspect);
-  const midXH = (Math.min(...handXsH) + Math.max(...handXsH)) / 2;
-
   const initialStates: BoulderBeamState[] = [];
   for (const startCandidate of startCandidates) {
     const firstStart = startCandidate.item;
-    const preferredFromStart: 1 | -1 = firstStart.x * aspect <= midXH ? 1 : -1;
+    const firstXH = firstStart.x * aspect;
+    const leftRoom = firstXH - minHoldXH;
+    const rightRoom = maxHoldXH - firstXH;
+    const driftDir: 1 | -1 =
+      leftRoom > rightRoom + 0.02
+        ? -1
+        : rightRoom > leftRoom + 0.02
+          ? 1
+          : rng() < 0.5
+            ? 1
+            : -1;
     let partner: DetectedHold | null = null;
     if (rng() < 0.65 && targetMoves >= 4) {
       const partnerPool = handHolds
@@ -405,7 +441,8 @@ function buildBoulderSequence(
           if (h.id === firstStart.id) return false;
           const reach = measureReach(firstStart, h, aspect);
           if (reach.centerDist < minCenterDistance) return false;
-          if (Math.abs(reach.dxH) < 0.02 || Math.abs(reach.dxH) > 0.085) {
+          const forwardDx = reach.dxH * driftDir;
+          if (forwardDx < 0.02 || forwardDx > 0.085) {
             return false;
           }
           if (Math.abs(reach.dyH) > 0.055) return false;
@@ -427,15 +464,18 @@ function buildBoulderSequence(
     }
 
     if (partner) {
-      const leftHold = partner.x < firstStart.x ? partner : firstStart;
-      const rightHold = partner.x < firstStart.x ? firstStart : partner;
+      const partnerIsLeft = partner.x < firstStart.x;
+      const leftHold = partnerIsLeft ? partner : firstStart;
+      const rightHold = partnerIsLeft ? firstStart : partner;
       initialStates.push({
         sequence: [firstStart, partner],
         leftHold,
         rightHold,
         startCount: 2,
-        lastMover: null,
-        preferredDir: preferredFromStart,
+        lastMover: partnerIsLeft ? 'left' : 'right',
+        driftDir,
+        lastDxH: (partner.x - firstStart.x) * aspect,
+        lastDyUp: firstStart.y - partner.y,
         depth: 0,
         score: startCandidate.score,
         usedIds: new Set([firstStart.id, partner.id]),
@@ -447,7 +487,9 @@ function buildBoulderSequence(
         rightHold: firstStart,
         startCount: 1,
         lastMover: null,
-        preferredDir: preferredFromStart,
+        driftDir,
+        lastDxH: 0,
+        lastDyUp: 0,
         depth: 0,
         score: startCandidate.score,
         usedIds: new Set([firstStart.id]),
@@ -460,13 +502,19 @@ function buildBoulderSequence(
     return Math.max(...xs) - Math.min(...xs);
   };
 
+  const spanScore = (state: BoulderBeamState): number => {
+    const span = horizontalSpan(state.sequence);
+    return Math.min(desiredSpanH, span) * 2.4 + Math.min(0.5, span) * 0.5;
+  };
+
   const stateRank = (state: BoulderBeamState): number => {
     const last = state.sequence[state.sequence.length - 1];
-    return (
-      state.score +
-      (1 - last.y) * 0.12 +
-      Math.min(0.35, horizontalSpan(state.sequence)) * 0.9
-    );
+    return state.score + spanScore(state) + (1 - last.y) * 0.1;
+  };
+
+  const completionRank = (state: BoulderBeamState): number => {
+    const depthPenalty = Math.abs(state.depth - targetMoves) * 0.1;
+    return state.score + spanScore(state) - depthPenalty;
   };
 
   const toPoints = (state: BoulderBeamState): TopoPoint[] => {
@@ -501,17 +549,21 @@ function buildBoulderSequence(
 
   const beamWidth = 12;
   const branchFactor = 4;
+  // Allow a small top-out buffer so a route that had to spend extra moves on
+  // lateral progression still finishes in the top band instead of stopping
+  // half-way up the wall.
+  const maxSteps = targetMoves + 2;
   let beam = initialStates;
   const completed: BoulderBeamState[] = [];
   let bestPartial: BoulderBeamState | null = null;
 
-  for (let step = 0; step < targetMoves && beam.length > 0; step++) {
+  for (let step = 0; step < maxSteps && beam.length > 0; step++) {
     const nextStates: BoulderBeamState[] = [];
 
     for (const state of beam) {
-      if (state.depth >= targetMoves) continue;
+      if (state.depth >= maxSteps) continue;
       const curHold = state.sequence[state.sequence.length - 1];
-      const remainingBefore = targetMoves - state.depth;
+      const remainingBefore = Math.max(1, targetMoves - state.depth);
       const idealStepDy = Math.max(
         0.015,
         (curHold.y - topTargetY) / remainingBefore,
@@ -528,11 +580,13 @@ function buildBoulderSequence(
 
       for (const side of movingSides) {
         const supportHold = side === 'left' ? state.rightHold : state.leftHold;
+        const oldSameHold = side === 'left' ? state.leftHold : state.rightHold;
+        const hasDistinctHands = state.leftHold.id !== state.rightHold.id;
+        const sideSign = side === 'right' ? 1 : -1;
         const maxAllowedY = Math.min(supportHold.y, curHold.y) + 0.015;
         const scored: {
           item: DetectedHold;
           score: number;
-          lateralDir: 0 | 1 | -1;
         }[] = [];
 
         for (const hold of handHolds) {
@@ -543,11 +597,9 @@ function buildBoulderSequence(
           if (hold.y > maxAllowedY) continue;
 
           const remainingAfter = remainingBefore - 1;
+          const stepsLeft = maxSteps - state.depth - 1;
           const needY = hold.y - topBandY;
-          if (
-            remainingAfter > 0 &&
-            needY > remainingAfter * maxCenterStepY + 1e-6
-          ) {
+          if (stepsLeft > 0 && needY > stepsLeft * maxCenterStepY + 1e-6) {
             continue;
           }
 
@@ -558,68 +610,106 @@ function buildBoulderSequence(
             1 - Math.abs(dyUpPath - idealStepDy) / (maxReach + 0.05);
           const reachEase = 1 - Math.min(1, reach.edgeDist / maxReach);
           const dxPathH = (hold.x - curHold.x) * aspect;
-          const lateralProgress = dxPathH * state.preferredDir;
-          const lateralFit = clamp(
-            lateralProgress > 0
-              ? 1 -
-                  Math.abs(lateralProgress - idealLateralStep) /
-                    (idealLateralStep + 0.04)
-              : -0.75 + lateralProgress / (idealLateralStep + 0.04),
+          const holdXH = hold.x * aspect;
+          const ownShiftH = (hold.x - oldSameHold.x) * aspect * state.driftDir;
+          const ownShiftFit = clamp(
+            ownShiftH > 0
+              ? ownShiftH >= targetOwnShiftH
+                ? 0.9
+                : 0.3 + (ownShiftH / targetOwnShiftH) * 0.6
+              : -0.65 + ownShiftH / (targetOwnShiftH + 0.06),
             -1,
             1,
           );
-          const isLateral = Math.abs(dxPathH) >= minLateralStep;
-          const lateralDir: 0 | 1 | -1 = isLateral
-            ? lateralProgress > 0
-              ? 1
-              : -1
+          // Each hand works on its own side of the other hand while the pair
+          // slowly travels sideways, creating a natural climbing weave instead
+          // of a vertical stack or a rigid ladder.
+          const separationH = (hold.x - supportHold.x) * aspect * sideSign;
+          const separationFit = hasDistinctHands
+            ? clamp(
+                separationH >= minHandSeparationH
+                  ? 0.8 -
+                      (Math.abs(separationH - idealHandSeparationH) /
+                        (idealHandSeparationH + 0.07)) *
+                        0.6
+                  : -0.7 + separationH / (idealHandSeparationH + 0.07),
+                -1,
+                1,
+              )
             : 0;
-          const nearVerticalPenalty = isLateral ? 0 : -0.45;
+          const verticalish = Math.abs(dxPathH) < minLateralStep * 0.7;
+          const nearVerticalPenalty = verticalish ? -0.42 : 0;
+          // Avoid repeatedly returning to the same narrow vertical column.
+          const columnRevisits = state.sequence.filter(
+            (prev) => Math.abs(prev.x * aspect - holdXH) < 0.018,
+          ).length;
+          const columnPenalty = Math.min(1, columnRevisits * 0.28);
+          const sameDir = state.lastDxH * dxPathH > 0;
+          const regularStepPenalty =
+            state.depth > 0 &&
+            sameDir &&
+            Math.abs(Math.abs(dxPathH) - Math.abs(state.lastDxH)) < 0.01 &&
+            Math.abs(dyUpPath - state.lastDyUp) < 0.014
+              ? -0.28
+              : 0;
           const topBonus = remainingAfter === 0 && hold.y <= topBandY ? 0.9 : 0;
           const diversityPenalty = (usageCount.get(hold.id) ?? 0) * 0.18;
+          const irregularityBonus = rng() * 0.24;
 
           scored.push({
             item: hold,
-            lateralDir,
             score:
-              diffScore * 0.85 +
+              diffScore * 0.75 +
               progressFit * 0.7 +
-              reachEase * 0.35 +
-              lateralFit * 1.15 +
+              reachEase * 0.28 +
+              ownShiftFit * 1.15 +
+              separationFit * 0.85 +
               nearVerticalPenalty +
+              regularStepPenalty +
               topBonus -
+              columnPenalty -
               diversityPenalty +
-              rng() * 0.14,
+              irregularityBonus,
           });
         }
 
-        // Prefer genuine zigzag moves in the alternating direction, then any
-        // real lateral move, and only fall back to near-vertical holds when the
-        // wall has no realizable lateral option from this state.
-        const preferredLateral = scored.filter(
-          (entry) => entry.lateralDir === 1,
-        );
-        const anyLateral = scored.filter((entry) => entry.lateralDir !== 0);
-        const pool =
-          preferredLateral.length > 0
-            ? preferredLateral
-            : anyLateral.length > 0
-              ? anyLateral
-              : scored;
-        pool.sort((a, b) => b.score - a.score);
-        const selected = pool.slice(0, branchFactor);
+        // Rank all moves together so the route can mix diagonal, lateral and
+        // short vertical moves naturally instead of repeating one rigid pattern.
+        scored.sort((a, b) => b.score - a.score);
+        const selected = scored.slice(0, branchFactor);
 
         for (const choice of selected) {
           const nextUsed = new Set(state.usedIds);
           nextUsed.add(choice.item.id);
-          const dxH = (choice.item.x - curHold.x) * aspect;
+          const startsOnSameHold = state.leftHold.id === state.rightHold.id;
+          const candidateIsRight = choice.item.x >= state.leftHold.x;
+          const nextLeft = startsOnSameHold
+            ? candidateIsRight
+              ? state.leftHold
+              : choice.item
+            : side === 'left'
+              ? choice.item
+              : state.leftHold;
+          const nextRight = startsOnSameHold
+            ? candidateIsRight
+              ? choice.item
+              : state.leftHold
+            : side === 'right'
+              ? choice.item
+              : state.rightHold;
           const nextState: BoulderBeamState = {
             sequence: [...state.sequence, choice.item],
-            leftHold: side === 'left' ? choice.item : state.leftHold,
-            rightHold: side === 'right' ? choice.item : state.rightHold,
+            leftHold: nextLeft,
+            rightHold: nextRight,
             startCount: state.startCount,
-            lastMover: side,
-            preferredDir: dxH >= 0 ? -1 : 1,
+            lastMover: startsOnSameHold
+              ? candidateIsRight
+                ? 'right'
+                : 'left'
+              : side,
+            driftDir: state.driftDir,
+            lastDxH: (choice.item.x - curHold.x) * aspect,
+            lastDyUp: curHold.y - choice.item.y,
             depth: state.depth + 1,
             score: state.score + choice.score,
             usedIds: nextUsed,
@@ -657,12 +747,7 @@ function buildBoulderSequence(
   }
 
   if (completed.length > 0) {
-    completed.sort((a, b) => {
-      const depthDiffA = Math.abs(a.depth - targetMoves);
-      const depthDiffB = Math.abs(b.depth - targetMoves);
-      if (depthDiffA !== depthDiffB) return depthDiffA - depthDiffB;
-      return b.score - a.score;
-    });
+    completed.sort((a, b) => completionRank(b) - completionRank(a));
     return finishWithFeet(completed[0]);
   }
 

@@ -299,6 +299,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                     <app-route-meta-links
                       [equippers]="metaEquippers()"
                       [creator]="r.creator ?? null"
+                      [createdAt]="r.created_at"
                     />
 
                     @if (

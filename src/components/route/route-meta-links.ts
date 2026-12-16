@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -22,7 +23,14 @@ export interface RouteMetaCreator {
 
 @Component({
   selector: 'app-route-meta-links',
-  imports: [AvatarUrlPipe, RouterLink, TranslatePipe, TuiAvatar, TuiButton],
+  imports: [
+    AvatarUrlPipe,
+    DatePipe,
+    RouterLink,
+    TranslatePipe,
+    TuiAvatar,
+    TuiButton,
+  ],
   template: `
     <div class="flex flex-wrap justify-center gap-6">
       @if (equippers().length > 0) {
@@ -76,6 +84,19 @@ export interface RouteMetaCreator {
           </a>
         </div>
       }
+
+      @if (createdAt(); as date) {
+        <div class="flex flex-col items-center">
+          <span
+            class="text-xs uppercase opacity-60 font-semibold tracking-wider mb-1"
+          >
+            {{ 'routes.createdAt' | translate }}
+          </span>
+          <span class="text-sm font-medium py-2">
+            {{ date | date: 'dd/MM/yyyy' }}
+          </span>
+        </div>
+      }
     </div>
   `,
   host: {
@@ -86,8 +107,12 @@ export interface RouteMetaCreator {
 export class RouteMetaLinksComponent {
   readonly equippers = input<readonly RouteMetaEquipper[]>([]);
   readonly creator = input<RouteMetaCreator | null>(null);
+  readonly createdAt = input<string | null>(null);
 
   protected readonly hasContent = computed(
-    () => this.equippers().length > 0 || this.creator() !== null,
+    () =>
+      this.equippers().length > 0 ||
+      this.creator() !== null ||
+      !!this.createdAt(),
   );
 }

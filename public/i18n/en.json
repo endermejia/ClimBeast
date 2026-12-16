@@ -1331,6 +1331,7 @@
   "rotate": "Rotate",
   "route": "Route",
   "routes": "Routes",
+  "routes.createdAt": "Creation date",
   "routes.creator": "Creator",
   "routes.deleteConfirm": "Are you sure you want to delete route \"{{name}}\"? This action cannot be undone.",
   "routes.deleteTitle": "Delete route",
