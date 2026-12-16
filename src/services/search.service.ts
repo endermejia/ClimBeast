@@ -160,6 +160,16 @@ export class SearchService {
     );
   }
 
+  private buildIndoorAvatarUrl(avatarUrl: string | null | undefined): string {
+    if (!avatarUrl) return '@tui.dumbbell';
+    if (avatarUrl.startsWith('http://') || avatarUrl.startsWith('https://')) {
+      return avatarUrl;
+    }
+    return (
+      this.supabase.getPublicUrl('indoor-centers', avatarUrl) || '@tui.dumbbell'
+    );
+  }
+
   private async fetchRouteAscentCounts(
     routes: readonly DbRoute[],
   ): Promise<Map<string, number>> {
@@ -342,7 +352,7 @@ export class SearchService {
         items: indoors.map((i) => ({
           title: i.title,
           href: i.href,
-          icon: this.supabase.buildAvatarUrl(i.icon) || '@tui.map-pin',
+          icon: this.buildIndoorAvatarUrl(i.icon),
           type: 'indoor',
           subtitle: i.subtitle,
         })),
@@ -620,7 +630,7 @@ export class SearchService {
         title: i.name,
         subtitle: i.city || '',
         href: `/indoor/${i.slug}`,
-        icon: this.supabase.buildAvatarUrl(i.avatar_url) || '@tui.map-pin',
+        icon: this.buildIndoorAvatarUrl(i.avatar_url),
         type: 'indoor',
       }));
     } else if (groupKey === 'equippers') {
