@@ -19,7 +19,11 @@ import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
 import { ToposService } from '../../services/topos.service';
 
-import { TopoPathEditorResult, TopoRouteWithRoute } from '../../models';
+import {
+  DetectedHold,
+  TopoPathEditorResult,
+  TopoRouteWithRoute,
+} from '../../models';
 
 import { IS_BROWSER } from '../../app/is-browser';
 
@@ -71,11 +75,15 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     invalidateTopoCache: ReturnType<typeof vi.fn>;
     reloadCenterRoutes: ReturnType<typeof vi.fn>;
     openIndoorRouteForm: ReturnType<typeof vi.fn>;
+    createRoute: ReturnType<typeof vi.fn>;
+    createRouteAscent: ReturnType<typeof vi.fn>;
+    getTopoHolds: ReturnType<typeof vi.fn>;
   };
   let mockDeleteEq: ReturnType<typeof vi.fn>;
   let mockToast: {
     success: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
     logError: ReturnType<typeof vi.fn>;
   };
 
@@ -97,8 +105,20 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
       invalidateTopoCache: vi.fn(),
       reloadCenterRoutes: vi.fn(),
       openIndoorRouteForm: vi.fn().mockResolvedValue(false),
+      createRoute: vi.fn().mockResolvedValue({
+        id: 'quick-route-1',
+        name: 'Quick AI Route',
+        color: null,
+      }),
+      createRouteAscent: vi.fn().mockResolvedValue(null),
+      getTopoHolds: vi.fn().mockResolvedValue([]),
     };
-    mockToast = { success: vi.fn(), error: vi.fn(), logError: vi.fn() };
+    mockToast = {
+      success: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      logError: vi.fn(),
+    };
     completeWith = vi.fn();
 
     await TestBed.configureTestingModule({
@@ -570,6 +590,157 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
         type: 'line',
         isTraverse: true,
       }),
+    );
+  });
+
+  it('in quickAiMode reuses the editable single-route toolbar, hides top close button, shows large centered roll button, and creates directly from footer', async () => {
+    const holds: DetectedHold[] = [
+      {
+        id: 'h1',
+        x: 0.2,
+        y: 0.88,
+        w: 0.04,
+        h: 0.04,
+        confidence: 0.9,
+        difficulty: 3,
+        role: 'foot',
+        source: 'yolo',
+      },
+      {
+        id: 'h2',
+        x: 0.35,
+        y: 0.86,
+        w: 0.04,
+        h: 0.04,
+        confidence: 0.9,
+        difficulty: 3,
+        role: 'foot',
+        source: 'yolo',
+      },
+      {
+        id: 'h3',
+        x: 0.55,
+        y: 0.85,
+        w: 0.04,
+        h: 0.04,
+        confidence: 0.9,
+        difficulty: 3,
+        role: 'foot',
+        source: 'yolo',
+      },
+      {
+        id: 'h4',
+        x: 0.3,
+        y: 0.72,
+        w: 0.05,
+        h: 0.05,
+        confidence: 0.9,
+        difficulty: 4,
+        role: 'hand',
+        source: 'yolo',
+      },
+      {
+        id: 'h5',
+        x: 0.42,
+        y: 0.62,
+        w: 0.045,
+        h: 0.045,
+        confidence: 0.9,
+        difficulty: 5,
+        role: 'hand',
+        source: 'yolo',
+      },
+      {
+        id: 'h6',
+        x: 0.35,
+        y: 0.48,
+        w: 0.045,
+        h: 0.045,
+        confidence: 0.9,
+        difficulty: 5,
+        role: 'hand',
+        source: 'yolo',
+      },
+      {
+        id: 'h7',
+        x: 0.5,
+        y: 0.35,
+        w: 0.045,
+        h: 0.045,
+        confidence: 0.9,
+        difficulty: 5,
+        role: 'hand',
+        source: 'yolo',
+      },
+      {
+        id: 'h8',
+        x: 0.45,
+        y: 0.2,
+        w: 0.05,
+        h: 0.05,
+        confidence: 0.9,
+        difficulty: 4,
+        role: 'hand',
+        source: 'yolo',
+      },
+      {
+        id: 'h9',
+        x: 0.6,
+        y: 0.14,
+        w: 0.05,
+        h: 0.05,
+        confidence: 0.9,
+        difficulty: 4,
+        role: 'hand',
+        source: 'yolo',
+      },
+    ];
+
+    const component = await setup({
+      imageUrl: 'https://example.com/topo.jpg',
+      topoRoutes: [],
+      topoName: 'Desplome 20°',
+      topoId: 'topo-10',
+      standalone: true,
+      isIndoor: true,
+      singleRouteMode: true,
+      quickAiMode: true,
+      quickAiHolds: holds,
+      canCreateRoute: true,
+      centerId: 'center-1',
+    });
+
+    const fixture = TestBed.createComponent(TopoPathEditorDialogComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-single-route-setup]')).toBeNull();
+    expect(el.querySelector('[data-single-route-toolbar]')).not.toBeNull();
+    expect(el.querySelector('button[iconStart="@tui.x"]')).toBeNull();
+
+    const rollBtn = el.querySelector(
+      'button[iconStart="@tui.shuffle"]',
+    ) as HTMLButtonElement | null;
+    expect(rollBtn).not.toBeNull();
+    expect(rollBtn?.getAttribute('data-size')).toBe('l');
+
+    const footerButtons = Array.from(
+      el.querySelectorAll('footer.editor-footer button[tuiButton]'),
+    );
+    expect(footerButtons).toHaveLength(2);
+
+    const draft = component.selectedRoute()!;
+    expect(
+      (component.pathsMap.get(draft.route_id)?.points.length ?? 0) >= 2,
+    ).toBe(true);
+
+    await component.saveAll();
+
+    expect(mockIndoorService.createRoute).toHaveBeenCalled();
+    expect(mockUpsert).toHaveBeenCalled();
+    expect(mockIndoorService.createRouteAscent).toHaveBeenCalled();
+    expect(completeWith).toHaveBeenCalledWith(
+      expect.objectContaining({ saved: true }),
     );
   });
 });

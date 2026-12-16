@@ -1425,7 +1425,7 @@
   "topos.editor.cyclePointState": "Doble clic per a canviar estat",
   "topos.editor.deletePoint": "Clic dret per a esborrar",
   "topos.editor.deletePointMobile": "Mantindre premut per a esborrar",
-  "topos.editor.drawAtLeastOnePoint": "Marca almenys un punt a la imatge",
+  "topos.editor.drawAtLeastOnePoint": "Marca mín. 2 punts",
   "topos.editor.hintDrawReady": "Ara toca la imatge per a dibuixar",
   "topos.editor.hintSelectRoute": "Selecciona una via de la llista",
   "topos.editor.hintSelectToDraw": "Selecciona una via de la llista per a dibuixar",

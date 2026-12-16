@@ -574,13 +574,35 @@ export class IndoorTopoComponent extends TopoPageBase {
   }
 
   protected async openDrawNewRoute(topo: TopoDetail): Promise<void> {
+    await this.openSingleRouteEditor(topo, false);
+  }
+
+  protected async openQuickAiRoute(topo: TopoDetail): Promise<void> {
+    await this.openSingleRouteEditor(topo, true);
+  }
+
+  private async openSingleRouteEditor(
+    topo: TopoDetail,
+    quickAiMode: boolean,
+  ): Promise<void> {
     if (!this.isBrowser) return;
     const photoPath = topo.photo;
     if (!photoPath) return;
+    const holds = quickAiMode ? (this.topoHoldsResource.value() ?? []) : [];
+    if (quickAiMode && (!topo.center_id || !topo.id || holds.length < 4)) {
+      return;
+    }
+
     const imageUrl =
       this.topoImageResource.value() ||
       this.supabase.getPublicUrl('indoor-assets', photoPath);
     if (!imageUrl) return;
+
+    const existingPaths = quickAiMode
+      ? (topo.topo_routes ?? [])
+          .map((tr) => tr.path)
+          .filter((p): p is NonNullable<typeof p> => Boolean(p))
+      : undefined;
 
     const result = await this.toposService.openTopoPathEditor({
       imageUrl,
@@ -590,6 +612,10 @@ export class IndoorTopoComponent extends TopoPageBase {
       standalone: true,
       isIndoor: true,
       singleRouteMode: true,
+      quickAiMode,
+      quickAiHolds: quickAiMode ? holds : undefined,
+      quickAiExistingPaths: existingPaths,
+      canCreateRoute: quickAiMode ? this.canAddRoute() : undefined,
       nextRouteNumber: topo.topo_routes?.length ?? 0,
       centerId: topo.center_id ? String(topo.center_id) : undefined,
       center: topo.indoor_center ?? undefined,
@@ -606,41 +632,6 @@ export class IndoorTopoComponent extends TopoPageBase {
       if (createdRoute?.id) {
         this.selectedRouteId.set(createdRoute.id);
       }
-    }
-  }
-
-  protected async openQuickAiRoute(topo: TopoDetail): Promise<void> {
-    if (!this.isBrowser) return;
-    const centerId = topo.center_id ? String(topo.center_id) : '';
-    const photoPath = topo.photo;
-    const holds = this.topoHoldsResource.value() ?? [];
-    if (!centerId || !photoPath || !topo.id || holds.length < 4) return;
-
-    const imageUrl =
-      this.topoImageResource.value() ||
-      this.supabase.getPublicUrl('indoor-assets', photoPath);
-    if (!imageUrl) return;
-
-    const existingPaths = (topo.topo_routes ?? [])
-      .map((tr) => tr.path)
-      .filter((p): p is NonNullable<typeof p> => Boolean(p));
-
-    const result = await this.indoorService.openQuickAiRouteDialog({
-      centerId,
-      topoId: String(topo.id),
-      topoName: topo.name,
-      imageUrl,
-      holds,
-      existingPaths,
-      nextRouteNumber: topo.topo_routes?.length ?? 0,
-      canCreateRoute: this.canAddRoute(),
-    });
-
-    if (result?.routeId) {
-      this.indoorService.invalidateTopoCache(topo.id);
-      this.indoorData.topoDetailResource.reload();
-      this.indoorService.reloadCenterRoutes();
-      this.selectedRouteId.set(result.routeId);
     }
   }
 

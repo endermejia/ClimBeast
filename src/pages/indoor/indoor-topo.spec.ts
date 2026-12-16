@@ -126,7 +126,6 @@ describe('IndoorTopoComponent - quick single-route draw button', () => {
             invalidateTopoCache: invalidateTopoCacheSpy,
             reloadCenterRoutes: reloadCenterRoutesSpy,
             openIndoorTopoForm: vi.fn().mockResolvedValue(false),
-            openQuickAiRouteDialog: vi.fn().mockResolvedValue(null),
             getTopoHolds: vi.fn().mockResolvedValue([]),
             deleteTopo: vi.fn().mockResolvedValue(true),
           },

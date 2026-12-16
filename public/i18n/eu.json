@@ -1425,7 +1425,7 @@
   "topos.editor.cyclePointState": "Klik bikoitza egoera aldatzeko",
   "topos.editor.deletePoint": "Eskuin-klika ezabatzeko",
   "topos.editor.deletePointMobile": "Luze sakatu ezabatzeko",
-  "topos.editor.drawAtLeastOnePoint": "Markatu gutxienez puntu bat irudian",
+  "topos.editor.drawAtLeastOnePoint": "Markatu gutx. 2 puntu",
   "topos.editor.hintDrawReady": "Orain ukatu irudia marrazteko",
   "topos.editor.hintSelectRoute": "Aukeratu bidea zerrendatik",
   "topos.editor.hintSelectToDraw": "Aukeratu bidea zerrendan marrazteko",

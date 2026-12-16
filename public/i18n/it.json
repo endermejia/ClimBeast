@@ -1425,7 +1425,7 @@
   "topos.editor.cyclePointState": "Doppio clic per cambiare stato",
   "topos.editor.deletePoint": "Clic destro per eliminare",
   "topos.editor.deletePointMobile": "Tieni premuto per eliminare",
-  "topos.editor.drawAtLeastOnePoint": "Segna almeno un punto sull’immagine",
+  "topos.editor.drawAtLeastOnePoint": "Segna min. 2 punti",
   "topos.editor.hintDrawReady": "Tocca ora l'immagine per disegnare",
   "topos.editor.hintSelectRoute": "Seleziona una via dall'elenco",
   "topos.editor.hintSelectToDraw": "Seleziona una via dall'elenco per disegnare",

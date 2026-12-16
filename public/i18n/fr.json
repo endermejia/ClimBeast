@@ -1425,7 +1425,7 @@
   "topos.editor.cyclePointState": "Double-clic pour changer d'état",
   "topos.editor.deletePoint": "Clic droit pour supprimer",
   "topos.editor.deletePointMobile": "Appui long pour supprimer",
-  "topos.editor.drawAtLeastOnePoint": "Placez au moins un point sur l’image",
+  "topos.editor.drawAtLeastOnePoint": "Marquez min. 2 pts",
   "topos.editor.hintDrawReady": "Touchez maintenant l'image pour dessiner",
   "topos.editor.hintSelectRoute": "Sélectionnez une voie dans la liste",
   "topos.editor.hintSelectToDraw": "Sélectionnez une voie dans la liste pour dessiner",

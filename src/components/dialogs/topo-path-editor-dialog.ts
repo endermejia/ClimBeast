@@ -19,11 +19,13 @@ import {
   TuiDialogContext,
   TuiDropdown,
   TuiIcon,
+  TuiInput,
   TuiLabel,
   TuiLoader,
   TuiTextfield,
 } from '@taiga-ui/core';
 import {
+  TuiBadge,
   TuiChevron,
   TuiDataListWrapper,
   TuiInputNumber,
@@ -46,9 +48,12 @@ import { ToastService } from '../../services/toast.service';
 import { ToposService } from '../../services/topos.service';
 import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
+import { GradeComponent } from '../ui/avatar-grade';
+
 import {
   ClimbingKind,
   ClimbingKinds,
+  DetectedHold,
   GRADE_NUMBER_TO_LABEL,
   IndoorCenterDto,
   IndoorRouteDto,
@@ -64,6 +69,7 @@ import {
 import {
   addPointToPath,
   attachWheelListener,
+  calculateRouteMoves,
   constrainTranslation,
   cyclePointState,
   generateSingleSprayWallRoute,
@@ -129,24 +135,55 @@ export interface TopoPathEditorConfig {
   initialRouteId?: number | string;
   /**
    * Order index assigned to the new route in `indoor_topo_routes` when
-   * `singleRouteMode` is active.
+   * `singleRouteMode` or `quickAiMode` is active.
    */
   nextRouteNumber?: number;
+  /**
+   * Quick AI route generator mode: reuses the editable single-route path
+   * editor canvas with an auto-generated AI route, top grade/moves controls,
+   * centered prominent "Roll another" button, and direct footer create flow.
+   */
+  quickAiMode?: boolean;
+  /** Preloaded holds for quickAiMode. */
+  quickAiHolds?: DetectedHold[];
+  /** Existing topo paths to avoid repeating when rolling routes in quickAiMode. */
+  quickAiExistingPaths?: TopoPath[];
+  /** Whether the user has permission to save/create the route in quickAiMode. */
+  canCreateRoute?: boolean;
+}
+
+function formatTodayDate(): string {
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yyyy = now.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function formatTodayIso(): string {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 @Component({
   selector: 'app-topo-path-editor-dialog',
   imports: [
     FormsModule,
+    GradeComponent,
     TopoPathEditorSidebarComponent,
     TopoPathEditorSvgComponent,
     TranslateModule,
+    TuiBadge,
     TuiButton,
     TuiCheckbox,
     TuiChevron,
     TuiDataListWrapper,
     TuiDropdown,
     TuiIcon,
+    TuiInput,
     TuiInputNumber,
     TuiLabel,
     TuiLoader,
@@ -156,6 +193,65 @@ export interface TopoPathEditorConfig {
   ],
   template: `
     <div class="editor-root">
+      <!-- ═════════════════════ QUICK AI HEADER BAR ═════════════════════ -->
+      @if (isQuickAiMode()) {
+        <div
+          class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-(--tui-border-normal) bg-(--tui-background-base)"
+        >
+          <div class="flex items-center gap-2 min-w-0">
+            <tui-icon icon="@tui.sparkles" class="text-base shrink-0" />
+            <h2 class="text-sm sm:text-base font-bold truncate m-0">
+              {{ 'autoRoutes.quickTitle' | translate }}
+            </h2>
+            <app-grade [grade]="aiGrade()" [kind]="boulderKind" size="xs" />
+            @if (draftPointCount() >= 2) {
+              <span tuiBadge size="s" appearance="neutral" class="shrink-0">
+                {{ draftMovesCount() }}
+                {{ 'autoRoutes.movesUnit' | translate }}
+              </span>
+            }
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="w-28 sm:w-32">
+              <tui-textfield tuiChevron [stringify]="aiGradeStringify">
+                <label tuiLabel for="quick-ai-grade">{{
+                  'autoRoutes.approxGrade' | translate
+                }}</label>
+                <input
+                  tuiSelect
+                  id="quick-ai-grade"
+                  [ngModel]="aiGrade()"
+                  (ngModelChange)="onQuickAiGradeChange($event)"
+                />
+                <tui-data-list-wrapper
+                  *tuiDropdown
+                  new
+                  [items]="aiGradeValues"
+                />
+              </tui-textfield>
+            </div>
+
+            <div class="w-28 sm:w-32">
+              <tui-textfield>
+                <label tuiLabel for="quick-ai-moves">{{
+                  'autoRoutes.movesCount' | translate
+                }}</label>
+                <input
+                  tuiInputNumber
+                  id="quick-ai-moves"
+                  [min]="selectedRouteIsTraverse() ? 5 : 3"
+                  [max]="25"
+                  [step]="1"
+                  [ngModel]="aiMovesCount()"
+                  (ngModelChange)="onQuickAiMovesChange($event)"
+                />
+              </tui-textfield>
+            </div>
+          </div>
+        </div>
+      }
+
       <!-- ═════════════════════ BODY (canvas + sidebar) ═════════════════════ -->
       <div class="editor-body">
         <!-- ── ROUTE SIDEBAR (hidden in simplified singleRouteMode) ── -->
@@ -316,7 +412,7 @@ export interface TopoPathEditorConfig {
               >
                 {{ 'topos.editor.traverse' | translate }}
               </button>
-              @if (canUseAiRouteGenerator()) {
+              @if (!isQuickAiMode() && canUseAiRouteGenerator()) {
                 <button
                   tuiIconButton
                   type="button"
@@ -373,6 +469,24 @@ export interface TopoPathEditorConfig {
                 {{ 'topos.editor.instructions' | translate }}
               </button>
             </div>
+          }
+
+          <!-- Prominent centered "Roll another" button in Quick AI mode -->
+          @if (isQuickAiMode() && singleRouteStep() === 'draw' && !loading()) {
+            <button
+              tuiButton
+              type="button"
+              size="l"
+              appearance="accent"
+              iconStart="@tui.shuffle"
+              class="absolute bottom-4 left-1/2 -translate-x-1/2 z-30"
+              [disabled]="loading()"
+              (mousedown.zoneless)="$event.stopPropagation()"
+              (touchstart.zoneless)="$event.stopPropagation()"
+              (click)="generateAiRoute()"
+            >
+              {{ 'autoRoutes.rollAnother' | translate }}
+            </button>
           }
 
           <!-- Floating AI trigger in standard editor mode when an indoor route is selected -->
@@ -674,10 +788,65 @@ export interface TopoPathEditorConfig {
       </div>
 
       <!-- ═══════════════════════ FOOTER ═══════════════════════ -->
-      <footer class="editor-footer">
-        @if (isSingleRouteMode()) {
+      <footer
+        class="editor-footer"
+        [class.editor-footer--quick]="isQuickAiMode()"
+      >
+        @if (isQuickAiMode()) {
+          @if (canCreateQuickRoute()) {
+            <div
+              class="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0 w-full sm:w-auto"
+            >
+              <div class="flex-1 min-w-0">
+                <tui-textfield>
+                  <label tuiLabel for="quick-ai-route-name">{{
+                    'routes.name' | translate
+                  }}</label>
+                  <input
+                    tuiInput
+                    id="quick-ai-route-name"
+                    autocomplete="off"
+                    [ngModel]="quickRouteName()"
+                    (ngModelChange)="onQuickRouteNameInput($event)"
+                  />
+                </tui-textfield>
+              </div>
+              <label
+                class="flex items-center gap-2 cursor-pointer text-xs shrink-0"
+              >
+                <input
+                  tuiCheckbox
+                  type="checkbox"
+                  [ngModel]="quickLogAsSent()"
+                  (ngModelChange)="quickLogAsSent.set($event)"
+                />
+                <span>{{ 'autoRoutes.logAsSent' | translate }}</span>
+              </label>
+              @if (draftPointCount() < 2) {
+                <span
+                  class="text-xs font-medium text-(--tui-text-secondary) shrink-0"
+                >
+                  {{ 'topos.editor.drawAtLeastOnePoint' | translate }}
+                </span>
+              }
+            </div>
+          } @else {
+            <div
+              class="text-xs font-medium text-(--tui-text-secondary) truncate"
+            >
+              @if (draftPointCount() >= 2) {
+                {{
+                  'topos.editor.pointsCount'
+                    | translate: { count: draftPointCount() }
+                }}
+              } @else {
+                {{ 'topos.editor.drawAtLeastOnePoint' | translate }}
+              }
+            </div>
+          }
+        } @else if (isSingleRouteMode()) {
           <div class="text-xs font-medium text-(--tui-text-secondary) truncate">
-            @if (draftPointCount() > 0) {
+            @if (draftPointCount() >= 2) {
               {{
                 'topos.editor.pointsCount'
                   | translate: { count: draftPointCount() }
@@ -711,23 +880,40 @@ export interface TopoPathEditorConfig {
             type="button"
             appearance="flat"
             size="m"
+            [disabled]="loading()"
             (click)="close()"
           >
             {{ 'cancel' | translate }}
           </button>
-          <button
-            tuiButton
-            type="button"
-            appearance="primary"
-            size="m"
-            [iconEnd]="isSingleRouteMode() ? '@tui.arrow-right' : ''"
-            [disabled]="
-              loading() || (isSingleRouteMode() && draftPointCount() < 2)
-            "
-            (click)="saveAll()"
-          >
-            {{ (isSingleRouteMode() ? 'next' : 'save') | translate }}
-          </button>
+          @if (!isQuickAiMode() || canCreateQuickRoute()) {
+            <button
+              tuiButton
+              type="button"
+              appearance="primary"
+              size="m"
+              [iconStart]="isQuickAiMode() ? '@tui.check' : ''"
+              [iconEnd]="
+                isSingleRouteMode() && !isQuickAiMode()
+                  ? '@tui.arrow-right'
+                  : ''
+              "
+              [disabled]="
+                loading() ||
+                (isSingleRouteMode() && draftPointCount() < 2) ||
+                (isQuickAiMode() && !quickRouteName().trim())
+              "
+              (click)="saveAll()"
+            >
+              {{
+                (isQuickAiMode()
+                  ? 'create'
+                  : isSingleRouteMode()
+                    ? 'next'
+                    : 'save'
+                ) | translate
+              }}
+            </button>
+          }
         </div>
       </footer>
     </div>
@@ -764,6 +950,11 @@ export interface TopoPathEditorConfig {
       gap: 1rem;
       position: relative;
       z-index: 50;
+    }
+
+    .editor-footer--quick {
+      flex-wrap: wrap;
+      gap: 0.75rem;
     }
 
     .footer-actions-left {
@@ -870,9 +1061,16 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     injectContext<
       TuiDialogContext<TopoPathEditorResult | boolean, TopoPathEditorConfig>
     >();
-  protected readonly isSingleRouteMode = computed(
-    () => !!this.context.data.singleRouteMode,
+  protected readonly isQuickAiMode = computed(
+    () => !!this.context.data.quickAiMode,
   );
+  protected readonly isSingleRouteMode = computed(
+    () => !!this.context.data.singleRouteMode || this.isQuickAiMode(),
+  );
+  protected readonly canCreateQuickRoute = computed(
+    () => this.context.data.canCreateRoute ?? this.canCreateRoute(),
+  );
+  protected readonly boulderKind = ClimbingKinds.BOULDER;
   private readonly authState = inject(AuthStateService);
   private readonly topos = inject(ToposService);
   private readonly indoor = inject(IndoorService);
@@ -1021,13 +1219,19 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     viewChild<TopoPathEditorSidebarComponent>('sidebar');
 
   protected readonly singleRouteStep = signal<'setup' | 'draw'>(
-    this.context.data.singleRouteMode ? 'setup' : 'draw',
+    this.context.data.singleRouteMode && !this.context.data.quickAiMode
+      ? 'setup'
+      : 'draw',
   );
-  protected readonly hasStartedDrawing = signal(false);
+  protected readonly hasStartedDrawing = signal(
+    Boolean(this.context.data.quickAiMode),
+  );
 
   loading = signal(false);
   selectedRoute = signal<TopoRouteWithRoute | null>(null);
-  sidebarOpen = signal(!this.context.data.singleRouteMode);
+  sidebarOpen = signal(
+    !this.context.data.singleRouteMode && !this.context.data.quickAiMode,
+  );
   showRouteSelector = signal(false);
 
   toggleSidebar(): void {
@@ -1092,6 +1296,19 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     const selected = this.selectedRoute();
     if (!selected) return 0;
     return this.pathsMap.get(selected.route_id)?.points.length ?? 0;
+  });
+
+  protected readonly draftMovesCount = computed<number>(() => {
+    this.pathsVersion();
+    const selected = this.selectedRoute();
+    if (!selected) return 0;
+    const entry = this.pathsMap.get(selected.route_id);
+    if (!entry) return 0;
+    return calculateRouteMoves({
+      points: entry.points,
+      type: entry.type,
+      isTraverse: entry.isTraverse,
+    });
   });
 
   protected readonly hasDraftPoints = computed<boolean>(
@@ -1245,6 +1462,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
 
   protected readonly topoHoldsResource = resource({
     params: () => {
+      if (this.context.data.quickAiHolds?.length) return null;
       if (!this.context.data.isIndoor || !this.context.data.topoId) return null;
       return String(this.context.data.topoId);
     },
@@ -1258,10 +1476,16 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     },
   });
 
+  protected readonly effectiveAiHolds = computed<DetectedHold[]>(() =>
+    this.context.data.quickAiHolds?.length
+      ? this.context.data.quickAiHolds
+      : (this.topoHoldsResource.value() ?? []),
+  );
+
   protected readonly canUseAiRouteGenerator = computed(
     () =>
       Boolean(this.context.data.isIndoor) &&
-      (this.topoHoldsResource.value()?.length ?? 0) >= 4 &&
+      this.effectiveAiHolds().length >= 4 &&
       this.selectedRoute() !== null,
   );
 
@@ -1270,6 +1494,12 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   protected readonly aiMovesCount = signal<number>(7);
   protected readonly aiIsTraverse = signal<boolean>(false);
   protected readonly aiPathType = signal<'circle' | 'line'>('circle');
+  protected readonly quickRouteName = signal<string>('');
+  protected readonly quickLogAsSent = signal<boolean>(true);
+  private hasCustomQuickRouteName = false;
+  private hasManualEditsSinceRoll = false;
+  private aiRollCounter = 1;
+  private recentAiRolledPaths: TopoPath[] = [];
   protected readonly aiGradeValues: number[] = Object.keys(
     GRADE_NUMBER_TO_LABEL,
   )
@@ -1278,6 +1508,42 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     .sort((a, b) => a - b);
   protected readonly aiGradeStringify = (grade: number): string =>
     GRADE_NUMBER_TO_LABEL[grade as VERTICAL_LIFE_GRADES] ?? String(grade);
+
+  private buildQuickDefaultName(): string {
+    const topoName = this.context.data.topoName?.trim() || 'Topo';
+    const gradeLabel = this.aiGradeStringify(this.aiGrade());
+    return `${topoName} · ${formatTodayDate()} (${gradeLabel})`;
+  }
+
+  private syncQuickDefaultName(): void {
+    if (!this.hasCustomQuickRouteName) {
+      this.quickRouteName.set(this.buildQuickDefaultName());
+    }
+  }
+
+  protected onQuickRouteNameInput(val: string): void {
+    this.quickRouteName.set(val);
+    this.hasCustomQuickRouteName = val.trim().length > 0;
+  }
+
+  protected onQuickAiGradeChange(grade: number): void {
+    this.aiGrade.set(grade);
+    const selected = this.selectedRoute();
+    if (selected?.route) {
+      selected.route.grade = grade;
+    }
+    this.syncQuickDefaultName();
+    this.generateAiRoute();
+  }
+
+  protected onQuickAiMovesChange(val: number): void {
+    const parsed = Number(val);
+    if (!Number.isNaN(parsed)) {
+      const min = this.selectedRouteIsTraverse() ? 5 : 3;
+      this.aiMovesCount.set(Math.min(25, Math.max(min, Math.round(parsed))));
+      this.generateAiRoute();
+    }
+  }
 
   protected toggleAiPanel(): void {
     if (!this.showAiPanel()) {
@@ -1309,14 +1575,27 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     }
   }
 
-  protected generateAiRoute(): void {
+  protected generateAiRoute(options?: { recordHistory?: boolean }): void {
     const selected = this.selectedRoute();
-    const holds = this.topoHoldsResource.value() ?? [];
+    const holds = this.effectiveAiHolds();
     if (!selected || holds.length < 4) return;
 
-    const existingPaths: TopoPath[] = [];
+    const existingPaths: TopoPath[] = [
+      ...(this.context.data.quickAiExistingPaths ?? []),
+      ...this.recentAiRolledPaths,
+    ];
     for (const [routeId, entry] of this.pathsMap) {
-      if (String(routeId) === String(selected.route_id)) continue;
+      if (String(routeId) === String(selected.route_id)) {
+        if (this.isQuickAiMode() && entry.points.length >= 2) {
+          existingPaths.push({
+            points: entry.points,
+            type: entry.type,
+            width: entry.width,
+            isTraverse: entry.isTraverse,
+          });
+        }
+        continue;
+      }
       if (entry.points.length >= 3) {
         existingPaths.push({
           points: entry.points,
@@ -1327,20 +1606,38 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       }
     }
 
+    const isTraverse = this.isQuickAiMode()
+      ? this.selectedRouteIsTraverse()
+      : this.aiIsTraverse();
+    const pathType = this.isQuickAiMode()
+      ? this.selectedRoutePathType()
+      : this.aiPathType();
+
+    const seed =
+      Date.now() ^ (this.aiRollCounter++ * 2654435761) ^ (this.aiGrade() * 97);
+
     const generated = generateSingleSprayWallRoute(
       holds,
       {
         grade: this.aiGrade(),
         movesCount: this.aiMovesCount(),
-        isTraverse: this.aiIsTraverse(),
-        pathType: this.aiPathType(),
+        isTraverse,
+        pathType,
       },
       existingPaths,
+      seed,
     );
 
     if (!generated) {
       this.toast.info('autoRoutes.noProposals');
       return;
+    }
+
+    if (this.isQuickAiMode()) {
+      this.recentAiRolledPaths = [
+        ...this.recentAiRolledPaths.slice(-7),
+        generated,
+      ];
     }
 
     const width = this.lineWidth();
@@ -1371,7 +1668,10 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     if (this.isSingleRouteMode() && selected.route) {
       selected.route.grade = this.aiGrade();
     }
-    this.recordHistory();
+    this.hasManualEditsSinceRoll = false;
+    if (options?.recordHistory !== false) {
+      this.recordHistory();
+    }
     this.pathsVersion.update((v) => v + 1);
     this.cdr.markForCheck();
   }
@@ -1379,6 +1679,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   protected setSelectedRoutePathType(type: 'line' | 'circle'): void {
     const selected = this.selectedRoute();
     if (!selected) return;
+    this.aiPathType.set(type);
     const current = this.pathsMap.get(selected.route_id);
     if (current) {
       current.type = type;
@@ -1420,6 +1721,10 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
         _ref: selected,
       });
     }
+    this.aiIsTraverse.set(nextVal);
+    if (nextVal && this.aiMovesCount() < 5) {
+      this.aiMovesCount.set(8);
+    }
     if (selected.path) {
       selected.path.isTraverse = nextVal;
     }
@@ -1436,6 +1741,11 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       } else {
         matchingTopoRoute.path.isTraverse = nextVal;
       }
+    }
+    if (this.isQuickAiMode() && !this.hasManualEditsSinceRoll) {
+      this.pathsVersion.update((v) => v + 1);
+      this.generateAiRoute();
+      return;
     }
     this.recordHistory();
     this.pathsVersion.update((v) => v + 1);
@@ -1542,7 +1852,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   private readonly initialPathsSerialized = new Map<string, string>();
 
   constructor() {
-    if (this.context.data.singleRouteMode) {
+    if (this.isSingleRouteMode()) {
       const draftRoute: TopoRouteWithRoute = {
         topo_id: this.context.data.topoId ?? 0,
         route_id: TopoPathEditorDialogComponent.DRAFT_NEW_ROUTE_ID,
@@ -1553,9 +1863,11 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
           id: TopoPathEditorDialogComponent.DRAFT_NEW_ROUTE_ID,
           name: '',
           slug: '',
-          grade: VERTICAL_LIFE_GRADES.G7a,
+          grade: this.isQuickAiMode()
+            ? this.aiGrade()
+            : VERTICAL_LIFE_GRADES.G7a,
           climbing_kind: ClimbingKinds.BOULDER,
-          color: '#EF4444',
+          color: this.isQuickAiMode() ? null : '#EF4444',
           own_ascent: null,
           project: false,
         } as unknown as RouteBasicWithOwnData,
@@ -1569,6 +1881,10 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.initialPathsSerialized.set(String(draftRoute.route_id), '');
       this.selectedRoute.set(draftRoute);
       this.sidebarOpen.set(false);
+      if (this.isQuickAiMode()) {
+        this.syncQuickDefaultName();
+        this.generateAiRoute({ recordHistory: false });
+      }
     } else {
       this.topoRoutes = [...this.context.data.topoRoutes];
       // Initialize paths from existing data
@@ -1599,7 +1915,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       createHistoryState(createPathsSnapshot(this.pathsMap)),
     );
     if (
-      !this.context.data.singleRouteMode &&
+      !this.isSingleRouteMode() &&
       this.context.data.initialRouteId !== undefined
     ) {
       const targetId = String(this.context.data.initialRouteId);
@@ -1629,7 +1945,10 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   }
 
   private hasUnsavedChanges(): boolean {
-    if (this.context.data.singleRouteMode) {
+    if (this.isQuickAiMode()) {
+      return false;
+    }
+    if (this.isSingleRouteMode()) {
       return this.hasDraftPoints();
     }
     return (
@@ -1682,7 +2001,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     }
 
     if (event.key === 'Escape') {
-      if (this.context.data.singleRouteMode) {
+      if (this.isSingleRouteMode()) {
         if (this.singleRouteStep() === 'setup' && this.hasStartedDrawing()) {
           event.preventDefault();
           event.stopPropagation();
@@ -2167,6 +2486,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       pathData.points[index].state,
     );
     this.pathsMap.set(parsedRouteId, { ...pathData });
+    this.hasManualEditsSinceRoll = true;
     this.recordHistory();
     this.pathsVersion.update((v) => v + 1);
     this.cdr.markForCheck();
@@ -2196,6 +2516,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.pathsMap,
       { _ref: route, type: defaultType },
     );
+    this.hasManualEditsSinceRoll = true;
     this.recordHistory();
     this.pathsVersion.update((v) => v + 1);
     this.cdr.markForCheck();
@@ -2234,6 +2555,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
         },
         onEnd: () => {
           this.draggingPoint = null;
+          this.hasManualEditsSinceRoll = true;
           this.recordHistory();
           this.pathsVersion.update((v) => v + 1);
           this.cdr.markForCheck();
@@ -2283,6 +2605,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
         },
         onEnd: () => {
           this.draggingPoint = null;
+          this.hasManualEditsSinceRoll = true;
           this.recordHistory();
           this.pathsVersion.update((v) => v + 1);
         },
@@ -2330,7 +2653,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     removePoint(event, routeId, index, this.pathsMap);
     const updated = this.pathsMap.get(routeId);
     if (updated && updated.points.length === 0) {
-      if (this.context.data.singleRouteMode) {
+      if (this.isSingleRouteMode()) {
         this.pathsMap.set(routeId, { ...updated, points: [] });
         this.pathsMap = new Map(this.pathsMap);
       } else {
@@ -2341,6 +2664,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
         }
       }
     }
+    this.hasManualEditsSinceRoll = true;
     this.recordHistory();
     this.pathsVersion.update((v) => v + 1);
     this.cdr.markForCheck();
@@ -2379,7 +2703,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   }
 
   async clearAllPaths(): Promise<void> {
-    if (this.context.data.singleRouteMode) {
+    if (this.isSingleRouteMode()) {
       const selected = this.selectedRoute();
       if (!selected) return;
       const confirmed = await this.appDialogs.confirm({
@@ -2444,8 +2768,69 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     this.context.completeWith(false);
   }
 
+  private async persistNewIndoorRoutePath(
+    topoId: number | string,
+    newRoute: IndoorRouteDto,
+    entry: EditorPathEntry,
+    options?: {
+      color?: string;
+      logSentGrade?: number;
+      toastKey?: string;
+    },
+  ): Promise<void> {
+    const builtPath: TopoPath = {
+      points: entry.points.map(cloneTopoPoint),
+      color: options?.color,
+      width: this.lineWidth(),
+      type: entry.type || 'circle',
+      isTraverse: entry.isTraverse || false,
+    };
+
+    const { error } = await this.supabase.client
+      .from('indoor_topo_routes')
+      .upsert({
+        topo_id: String(topoId),
+        route_id: String(newRoute.id),
+        number: this.context.data.nextRouteNumber ?? 0,
+        path: topoPathToJson(builtPath),
+        user_creator_id: this.supabase.authUserId(),
+      });
+
+    if (error) {
+      await this.supabase.client
+        .from('indoor_routes')
+        .delete()
+        .eq('id', newRoute.id);
+      throw error;
+    }
+
+    const userId = this.supabase.authUserId();
+    if (options?.logSentGrade !== undefined && userId) {
+      await this.indoor.createRouteAscent({
+        route_id: newRoute.id,
+        user_id: userId,
+        type: 'rp',
+        grade: options.logSentGrade,
+        date: formatTodayIso(),
+      });
+    }
+
+    this.indoor.invalidateTopoCache(topoId);
+    this.indoorData.topoDetailResource.reload();
+    this.indoor.reloadCenterRoutes();
+    if (options?.toastKey) {
+      this.toast.success(options.toastKey);
+    }
+    this.unsavedGuard.markClean();
+    this.context.completeWith({
+      saved: true,
+      newIndoorRoutes: [newRoute],
+    });
+  }
+
   private async saveSingleRoute(): Promise<void> {
     if (this.loading()) return;
+    if (this.isQuickAiMode() && !this.canCreateQuickRoute()) return;
     const draftRoute = this.selectedRoute();
     const entry = draftRoute ? this.pathsMap.get(draftRoute.route_id) : null;
     if (!draftRoute || !entry || entry.points.length < 2) {
@@ -2457,6 +2842,37 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     const topoId = this.context.data.topoId;
     if (!centerId || !topoId) {
       throw new Error('Missing centerId or topoId for single route creation');
+    }
+
+    if (this.isQuickAiMode()) {
+      const name = this.quickRouteName().trim() || this.buildQuickDefaultName();
+      this.loading.set(true);
+      try {
+        const created = await this.indoor.createRoute({
+          center_id: centerId,
+          topo_id: String(topoId),
+          name,
+          slug: '',
+          grade: this.aiGrade(),
+          climbing_kind: ClimbingKinds.BOULDER,
+          color: null,
+          legacy: false,
+          user_creator_id: this.supabase.authUserId(),
+        });
+        if (!created) {
+          throw new Error('Failed to create indoor route');
+        }
+        await this.persistNewIndoorRoutePath(topoId, created, entry, {
+          logSentGrade: this.quickLogAsSent() ? this.aiGrade() : undefined,
+          toastKey: 'autoRoutes.quickCreatedToast',
+        });
+      } catch (error) {
+        console.error('Error saving quick AI route:', error);
+        handleErrorToast(error, this.toast);
+      } finally {
+        this.loading.set(false);
+      }
+      return;
     }
 
     const result = await this.indoor.openIndoorRouteForm(centerId, undefined, {
@@ -2471,39 +2887,8 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     const newRoute = result as IndoorRouteDto;
     this.loading.set(true);
     try {
-      const builtPath: TopoPath = {
-        points: entry.points.map(cloneTopoPoint),
+      await this.persistNewIndoorRoutePath(topoId, newRoute, entry, {
         color: newRoute.color ?? undefined,
-        width: this.lineWidth(),
-        type: entry.type || 'circle',
-        isTraverse: entry.isTraverse || false,
-      };
-
-      const { error } = await this.supabase.client
-        .from('indoor_topo_routes')
-        .upsert({
-          topo_id: String(topoId),
-          route_id: String(newRoute.id),
-          number: this.context.data.nextRouteNumber ?? 0,
-          path: topoPathToJson(builtPath),
-          user_creator_id: this.supabase.authUserId(),
-        });
-
-      if (error) {
-        await this.supabase.client
-          .from('indoor_routes')
-          .delete()
-          .eq('id', newRoute.id);
-        throw error;
-      }
-
-      this.indoor.invalidateTopoCache(topoId);
-      this.indoorData.topoDetailResource.reload();
-      this.indoor.reloadCenterRoutes();
-      this.unsavedGuard.markClean();
-      this.context.completeWith({
-        saved: true,
-        newIndoorRoutes: [newRoute],
       });
     } catch (error) {
       console.error('Error saving single route path:', error);
@@ -2514,7 +2899,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   }
 
   async saveAll(): Promise<void> {
-    if (this.context.data.singleRouteMode) {
+    if (this.isSingleRouteMode()) {
       await this.saveSingleRoute();
       return;
     }
