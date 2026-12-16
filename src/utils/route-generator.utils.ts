@@ -261,22 +261,24 @@ function buildBoulderSequence(
   const sequence: DetectedHold[] = [firstStart];
   const usedIds = new Set<string>([firstStart.id]);
 
-  // Optionally add a second start hold ~60% of the time if a good match exists
+  // Optionally add a second start hold ~60% of the time if a close shoulder-width match exists
   let startCount = 1;
   if (rng() < 0.6 && targetMoves >= 4) {
     const partnerPool = handHolds
       .filter(
         (h) =>
           !usedIds.has(h.id) &&
-          Math.abs(h.x - firstStart.x) >= 0.045 &&
-          Math.abs(h.x - firstStart.x) <= 0.2 &&
-          Math.abs(h.y - firstStart.y) <= 0.11,
+          Math.abs(h.x - firstStart.x) >= 0.03 &&
+          Math.abs(h.x - firstStart.x) <= 0.11 &&
+          Math.abs(h.y - firstStart.y) <= 0.07 &&
+          dist(firstStart, h) <= 0.12,
       )
       .map((h) => ({
         item: h,
         score:
           1 -
           Math.abs(getEffectiveHoldDifficulty(h) - targetDiff) / 4 -
+          dist(firstStart, h) * 3 -
           (usageCount.get(h.id) ?? 0) * 0.2,
       }));
     const secondStart = pickWeightedTop(partnerPool, rng, 3);

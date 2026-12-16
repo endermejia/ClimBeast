@@ -61,6 +61,13 @@ describe('route-generator.utils', () => {
       expect(starts.length).toBeGreaterThanOrEqual(1);
       // Start holds must be reachable, never on the ceiling
       expect(starts.every((pt) => pt.y >= 0.34)).toBe(true);
+      if (starts.length === 2) {
+        const startSpread = Math.hypot(
+          starts[1].x - starts[0].x,
+          starts[1].y - starts[0].y,
+        );
+        expect(startSpread).toBeLessThanOrEqual(0.12 + 1e-6);
+      }
       expect(p.path.points.some((pt) => pt.state === 'top')).toBe(true);
       expect(p.movesCount).toBeGreaterThanOrEqual(3);
       if (p.isTraverse) {
