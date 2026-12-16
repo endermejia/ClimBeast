@@ -190,6 +190,10 @@ export class ReportUserFormComponent {
   protected readonly details = signal<string>('');
   protected readonly isSubmitting = signal<boolean>(false);
 
+  isDirty(): boolean {
+    return this.selectedReason() !== null || this.details().trim().length > 0;
+  }
+
   protected readonly reasons: ReportReasonOption[] = [
     {
       id: 'spam',

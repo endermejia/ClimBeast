@@ -23,6 +23,7 @@ import { CartService } from '../../services/cart.service';
 import { CheckoutService } from '../../services/checkout.service';
 import { LocalStorage } from '../../services/local-storage';
 import { SupabaseService } from '../../services/supabase.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import { STORAGE_KEYS } from '../../constants';
 import { reactToObservable } from '../../utils';
@@ -323,8 +324,13 @@ export class CheckoutComponent {
   private readonly checkoutService = inject(CheckoutService);
   private readonly storage = inject(LocalStorage);
   private readonly supabase = inject(SupabaseService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
   private readonly router = inject(Router);
   private readonly isBrowser = inject(IS_BROWSER);
+
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () => this.shippingForm.dirty && !this.loading(),
+  );
 
   protected readonly items = this.cart.items;
   protected readonly subtotal = this.cart.totalPrice;
@@ -380,6 +386,7 @@ export class CheckoutComponent {
   async onSubmit(): Promise<void> {
     if (this.shippingForm.invalid || this.loading()) return;
 
+    this.unsavedGuard.markClean();
     await this.checkoutService.startStripeCheckout(
       this.shippingForm.getRawValue(),
     );

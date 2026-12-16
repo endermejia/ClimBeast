@@ -24,6 +24,12 @@ export interface UnsavedChangesOptions {
    * closing asks for confirmation when dirty.
    */
   dialogContext?: GuardableDialogContext | null;
+  /**
+   * When true, browser Back / route navigation and Refresh (`beforeunload`)
+   * always warn while this form/editor is open — even before edits are made.
+   * Defaults to `true` when `dialogContext` is provided, `false` otherwise.
+   */
+  guardNavigationWhileOpen?: boolean;
   /** Explicit DestroyRef when called outside an injection context. */
   destroyRef?: DestroyRef;
 }
@@ -42,6 +48,7 @@ export interface UnsavedChangesHandle {
 
 interface UnsavedChangesEntry {
   isDirty: () => boolean;
+  guardNavigationWhileOpen: boolean;
   bypassed: boolean;
 }
 
@@ -56,7 +63,7 @@ export class UnsavedChangesService {
   private pendingConfirm: Promise<boolean> | null = null;
 
   private readonly onBeforeUnload = (event: BeforeUnloadEvent): void => {
-    if (!this.hasUnsavedChanges()) return;
+    if (!this.hasNavigationGuard()) return;
     event.preventDefault();
     event.returnValue = '';
   };
@@ -65,6 +72,22 @@ export class UnsavedChangesService {
   hasUnsavedChanges(): boolean {
     for (const entry of this.entries) {
       if (!entry.bypassed && entry.isDirty()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Returns true if browser Refresh (`beforeunload`) or Back / route
+   * navigation (`unsavedChangesGuard`) should prompt before leaving.
+   */
+  hasNavigationGuard(): boolean {
+    for (const entry of this.entries) {
+      if (
+        !entry.bypassed &&
+        (entry.isDirty() || entry.guardNavigationWhileOpen)
+      ) {
         return true;
       }
     }
@@ -85,6 +108,8 @@ export class UnsavedChangesService {
     const destroyRef = options?.destroyRef ?? inject(DestroyRef);
     const entry: UnsavedChangesEntry = {
       isDirty,
+      guardNavigationWhileOpen:
+        options?.guardNavigationWhileOpen ?? Boolean(options?.dialogContext),
       bypassed: false,
     };
 
@@ -135,7 +160,7 @@ export class UnsavedChangesService {
    * Back/Forward while a dirty form or dialog is open).
    */
   async confirmNavigation(): Promise<boolean> {
-    if (!this.hasUnsavedChanges()) {
+    if (!this.hasNavigationGuard()) {
       return true;
     }
     const confirmed = await this.confirmDiscard();

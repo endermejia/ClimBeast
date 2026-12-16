@@ -20,6 +20,10 @@ import {
 } from 'ngx-image-cropper';
 
 import { ToastService } from '../../services/toast.service';
+import {
+  type UnsavedChangesHandle,
+  UnsavedChangesService,
+} from '../../services/unsaved-changes.service';
 
 import { IS_BROWSER } from '../../app/is-browser';
 
@@ -288,6 +292,8 @@ export interface ImageEditorConfig {
 export class ImageEditorDialogComponent {
   private readonly sanitizer = inject(DomSanitizer);
   private readonly toast = inject(ToastService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
+  private readonly unsavedGuard: UnsavedChangesHandle;
 
   imageChangedEvent: Event | null = null;
   imageFile: File | undefined;
@@ -325,6 +331,15 @@ export class ImageEditorDialogComponent {
     @Inject(IS_BROWSER) private readonly isBrowser: boolean,
     private readonly cdr: ChangeDetectorRef,
   ) {
+    this.unsavedGuard = this.unsavedChanges.register(
+      () =>
+        this.canvasRotation !== 0 ||
+        this.transform.scale !== 1 ||
+        !!this.transform.flipH ||
+        !!this.transform.flipV ||
+        Boolean(this.imageChangedEvent),
+      { dialogContext: this.context },
+    );
     const data = this.context.data;
     this.forceAspectRatio = !!data.forceAspectRatio;
     this.allowFree = data.allowFree !== undefined ? data.allowFree : true;
@@ -371,6 +386,7 @@ export class ImageEditorDialogComponent {
     } catch (e) {
       this.toast.logError(e, 'warning', 'ImageEditor.load');
       this.toast.error('imageEditor.invalidImageError');
+      this.unsavedGuard.markClean();
       this.context.completeWith(null);
     }
   }
@@ -391,13 +407,16 @@ export class ImageEditorDialogComponent {
   loadImageFailed(): void {
     if ((this.imageFile || this.imageBase64()) && !this.imageChangedEvent) {
       this.toast.error('imageEditor.invalidImageError');
+      this.unsavedGuard.markClean();
       this.context.completeWith(null);
     } else {
       this.cropperVisible.set(true);
     }
   }
 
-  close(): void {
+  async close(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
+    this.unsavedGuard.markClean();
     this.context.completeWith(null);
   }
 
@@ -498,6 +517,7 @@ export class ImageEditorDialogComponent {
         file = new File([blob], 'image.webp', { type: blob.type });
       }
 
+      this.unsavedGuard.markClean();
       this.context.completeWith(file || null);
     } catch (e) {
       this.toast.logError(e, 'error', 'ImageEditor.export');

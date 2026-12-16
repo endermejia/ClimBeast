@@ -2,6 +2,7 @@ import {
   Component,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
@@ -27,6 +28,8 @@ import {
 } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
+
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 export interface UnifyEntityItem {
   id: number;
@@ -192,6 +195,14 @@ export class EntityUnifyFormComponent {
   readonly cancelled = output<void>();
   readonly selectionChange = output<EntityUnifySelection>();
 
+  private readonly unsavedChanges = inject(UnsavedChangesService);
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () =>
+      this.unifyForm().dirty() ||
+      this.model().newName.trim().length > 0 ||
+      (this.model().target !== null && this.model().sources.length > 0),
+  );
+
   readonly model = signal<{
     target: UnifyEntityItem | null;
     sources: UnifyEntityItem[];
@@ -272,6 +283,7 @@ export class EntityUnifyFormComponent {
     const { target, sources, newName } = this.model();
     if (!target || sources.length === 0 || this.loading()) return;
 
+    this.unsavedGuard.markClean();
     this.unify.emit({
       targetId: target.id,
       sourceIds: sources.map((s) => s.id),

@@ -22,8 +22,8 @@ import { injectContext } from '@taiga-ui/polymorpheus';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { ParkingsService } from '../../services/parkings.service';
-
 import { SupabaseService } from '../../services/supabase.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import { ParkingDto } from '../../models';
 
@@ -121,6 +121,7 @@ import { IS_BROWSER } from '../../app/is-browser';
 export class LinkParkingFormComponent {
   private readonly parkingsService = inject(ParkingsService);
   private readonly supabase = inject(SupabaseService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
   private readonly isBrowser = inject(IS_BROWSER);
 
   private readonly context =
@@ -130,6 +131,11 @@ export class LinkParkingFormComponent {
         { cragId: number; existingParkingIds: number[] }
       >
     >();
+
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () => this.model().selectedParkings.length > 0,
+    { dialogContext: this.context },
+  );
 
   protected readonly model = signal({
     selectedParkings: [] as ParkingDto[],
@@ -172,6 +178,7 @@ export class LinkParkingFormComponent {
         for (const p of selected) {
           await this.parkingsService.addParkingToCrag(cragId, p.id);
         }
+        this.unsavedGuard.markClean();
         this.context.completeWith(true);
       } catch (e) {
         console.error('[LinkParkingFormComponent] Error linking parkings:', e);
@@ -179,7 +186,9 @@ export class LinkParkingFormComponent {
     });
   }
 
-  close(): void {
+  async close(): Promise<void> {
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
+    this.unsavedGuard.markClean();
     this.context.completeWith(false);
   }
 

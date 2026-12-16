@@ -19,6 +19,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import { AppDialogsService } from '../../services/app-dialogs.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import { AvatarUrlPipe } from '../../pipes';
 import { handleErrorToast } from '../../utils';
@@ -242,7 +243,7 @@ interface ProfileSearchResult {
           appearance="flat"
           size="m"
           type="button"
-          (click)="context.completeWith(false)"
+          (click)="close()"
         >
           {{ 'close' | translate }}
         </button>
@@ -258,6 +259,17 @@ export class AreaAccessManagerDialogComponent {
   private readonly supabase = inject(SupabaseService);
   private readonly toast = inject(ToastService);
   private readonly appDialogs = inject(AppDialogsService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
+
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () => this.searchQuery().trim().length > 0,
+    { dialogContext: this.context },
+  );
+
+  close(): void {
+    this.unsavedGuard.markClean();
+    this.context.completeWith(false);
+  }
 
   readonly areaId = this.context.data.areaId;
   readonly searchQuery = signal('');

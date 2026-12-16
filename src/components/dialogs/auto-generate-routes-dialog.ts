@@ -38,6 +38,7 @@ import {
 } from '../../services/hold-detector.service';
 import { IndoorService } from '../../services/indoor.service';
 import { ToastService } from '../../services/toast.service';
+import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import { GradeComponent } from '../ui/avatar-grade';
 
@@ -878,6 +879,12 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   private readonly holdDetector = inject(HoldDetectorService);
   private readonly indoor = inject(IndoorService);
   private readonly toast = inject(ToastService);
+  private readonly unsavedChanges = inject(UnsavedChangesService);
+
+  private readonly unsavedGuard = this.unsavedChanges.register(
+    () => this.holdsDirty || this.step() === 'routes',
+    { dialogContext: this.ctx },
+  );
 
   private readonly holdsViewport =
     viewChild<ElementRef<HTMLDivElement>>('holdsViewport');
@@ -1534,6 +1541,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
       );
       this.holds.set(saved);
       this.holdsDirty = false;
+      this.unsavedGuard.markClean();
       this.ctx.completeWith(saved.length);
     } catch (e) {
       console.error('[AutoGenerateRoutesDialog] Failed saving holds', e);
@@ -1606,6 +1614,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         this.data.nextRouteNumber ?? 0,
       );
       this.toast.success('autoRoutes.createdToast');
+      this.unsavedGuard.markClean();
       this.ctx.completeWith(created.length);
     } catch (e) {
       console.error('[AutoGenerateRoutesDialog] Failed saving batch routes', e);
@@ -1615,7 +1624,10 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     }
   }
 
-  cancel(): void {
+  async cancel(): Promise<void> {
+    if (this.isSaving()) return;
+    if (!(await this.unsavedGuard.confirmIfDirty())) return;
+    this.unsavedGuard.markClean();
     this.ctx.completeWith(0);
   }
 }

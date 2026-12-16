@@ -141,4 +141,40 @@ describe('UnsavedChangesService', () => {
     triggerDestroy();
     expect(service.hasUnsavedChanges()).toBe(false);
   });
+
+  it('guards Back navigation and beforeunload while a form/editor dialog is open even before edits', async () => {
+    const { service, confirmMock } = setup(false);
+    const { destroyRef, triggerDestroy } = createMockDestroyRef();
+
+    const dialogContext: GuardableDialogContext = {
+      closable: false,
+      dismissible: false,
+    };
+
+    const handle = service.register(() => false, {
+      dialogContext,
+      destroyRef,
+    });
+
+    // Explicit cancel when clean closes without prompting
+    await expect(handle.confirmIfDirty()).resolves.toBe(true);
+    expect(confirmMock).not.toHaveBeenCalled();
+
+    // Browser Back / navigation while dialog is open asks for confirmation
+    expect(service.hasNavigationGuard()).toBe(true);
+    await expect(service.confirmNavigation()).resolves.toBe(false);
+    expect(confirmMock).toHaveBeenCalledTimes(1);
+
+    // Browser Refresh (beforeunload) calls preventDefault while open
+    const unloadEvent = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unloadEvent);
+    expect(unloadEvent.defaultPrevented).toBe(true);
+
+    // After markClean (e.g. saved), navigation and refresh are allowed
+    handle.markClean();
+    expect(service.hasNavigationGuard()).toBe(false);
+    await expect(service.confirmNavigation()).resolves.toBe(true);
+
+    triggerDestroy();
+  });
 });
