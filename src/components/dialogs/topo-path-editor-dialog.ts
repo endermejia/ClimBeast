@@ -103,6 +103,7 @@ import {
   computeCenteredTranslation,
   computeFitScale,
   computePathCentroid,
+  computeRouteZoomViewport,
   type EditorPathEntry,
   filterModifiedIndoorRoutes,
   formatSvgPoints,
@@ -1598,6 +1599,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.recordHistory();
     }
     this.pathsVersion.update((v) => v + 1);
+    this.focusOnPoints(generated.points);
     this.cdr.markForCheck();
   }
 
@@ -1990,8 +1992,42 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     this.translateY.set(0);
     this.doConstrainTranslation();
 
+    if (this.isQuickAiMode()) {
+      const selected = this.selectedRoute();
+      const entry = selected ? this.pathsMap.get(selected.route_id) : null;
+      if (entry && entry.points.length > 0) {
+        this.focusOnPoints(entry.points);
+      }
+    }
+
     // Try attaching again if not attached yet
     this.doAttachWheelListener();
+  }
+
+  private focusOnPoints(points: readonly { x: number; y: number }[]): void {
+    if (points.length === 0 || this.width() <= 0 || this.height() <= 0) return;
+    const areaEl = this.editorAreaElement()?.nativeElement;
+    const containerEl = this.containerElement()?.nativeElement;
+    if (!areaEl || !containerEl) return;
+
+    const areaWidth =
+      areaEl.clientWidth || areaEl.getBoundingClientRect().width;
+    const areaHeight =
+      areaEl.clientHeight || areaEl.getBoundingClientRect().height;
+
+    const vp = computeRouteZoomViewport(points, {
+      areaWidth,
+      areaHeight,
+      contentWidth: this.width(),
+      contentHeight: this.height(),
+      restingLeft: containerEl.offsetLeft,
+      restingTop: containerEl.offsetTop,
+    });
+    if (!vp) return;
+
+    this.scale.set(vp.scale);
+    this.translateX.set(vp.x);
+    this.translateY.set(vp.y);
   }
 
   resetZoom(): void {

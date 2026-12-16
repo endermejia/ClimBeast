@@ -14,6 +14,7 @@ import {
   computeCenteredTranslation,
   computeFitScale,
   computePathCentroid,
+  computeRouteZoomViewport,
   distanceSquared,
   type EditorPathEntry,
   filterModifiedIndoorRoutes,
@@ -168,6 +169,42 @@ describe('topo-path-editor.utils', () => {
           },
         ),
       ).toEqual({ x: -600, y: -500 });
+    });
+
+    it('computeRouteZoomViewport zooms in and centers on route holds while keeping all points visible', () => {
+      expect(
+        computeRouteZoomViewport([], {
+          areaWidth: 800,
+          areaHeight: 600,
+          contentWidth: 2000,
+          contentHeight: 1000,
+        }),
+      ).toBeNull();
+
+      const pts = [
+        { x: 0.65, y: 0.8 },
+        { x: 0.72, y: 0.5 },
+        { x: 0.78, y: 0.25 },
+      ];
+      const fitScale = computeFitScale(800, 600, 2000, 1000);
+      const vp = computeRouteZoomViewport(pts, {
+        areaWidth: 800,
+        areaHeight: 600,
+        contentWidth: 2000,
+        contentHeight: 1000,
+      });
+
+      expect(vp).not.toBeNull();
+      expect(vp!.scale).toBeGreaterThan(fitScale);
+      // Every point must lie inside the visible viewport [0..areaWidth] x [0..areaHeight]
+      for (const pt of pts) {
+        const sx = vp!.x + pt.x * 2000 * vp!.scale;
+        const sy = vp!.y + pt.y * 1000 * vp!.scale;
+        expect(sx).toBeGreaterThanOrEqual(0);
+        expect(sx).toBeLessThanOrEqual(800);
+        expect(sy).toBeGreaterThanOrEqual(0);
+        expect(sy).toBeLessThanOrEqual(600);
+      }
     });
 
     it('computes point and segment distances accurately', () => {

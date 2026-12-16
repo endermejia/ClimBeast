@@ -174,6 +174,79 @@ export function computeCenteredTranslation(
   return { x: targetX || 0, y: targetY || 0 };
 }
 
+export interface RouteZoomViewportResult {
+  scale: number;
+  x: number;
+  y: number;
+}
+
+/**
+ * Computes a zoom scale and constrained translation so that all `points`
+ * (plus visual padding for hold circles, state pills, and top toolbar) fit
+ * comfortably centered inside the editor viewport.
+ */
+export function computeRouteZoomViewport(
+  points: readonly TopoPoint[],
+  bounds: Omit<ViewportBounds, 'scale'>,
+): RouteZoomViewportResult | null {
+  if (
+    points.length === 0 ||
+    bounds.areaWidth <= 0 ||
+    bounds.areaHeight <= 0 ||
+    bounds.contentWidth <= 0 ||
+    bounds.contentHeight <= 0
+  ) {
+    return null;
+  }
+
+  let minX = points[0].x;
+  let maxX = points[0].x;
+  let minY = points[0].y;
+  let maxY = points[0].y;
+
+  for (let i = 1; i < points.length; i++) {
+    const pt = points[i];
+    if (pt.x < minX) minX = pt.x;
+    if (pt.x > maxX) maxX = pt.x;
+    if (pt.y < minY) minY = pt.y;
+    if (pt.y > maxY) maxY = pt.y;
+  }
+
+  const fitScale = computeFitScale(
+    bounds.areaWidth,
+    bounds.areaHeight,
+    bounds.contentWidth,
+    bounds.contentHeight,
+  );
+
+  // Add normalized breathing room for circles and START/TOP/FOOT pills.
+  const boxW = Math.max(0.14, maxX - minX + 0.14) * bounds.contentWidth;
+  const boxH = Math.max(0.16, maxY - minY + 0.16) * bounds.contentHeight;
+
+  // Reserve a bit more vertical headroom so the floating toolbar never clips holds.
+  const targetScale = Math.min(
+    (bounds.areaWidth * 0.88) / boxW,
+    (bounds.areaHeight * 0.78) / boxH,
+  );
+  const maxAllowedScale = Math.min(10, Math.max(fitScale * 4.5, 1));
+  const scale = Math.max(fitScale, Math.min(targetScale, maxAllowedScale));
+
+  const center: EditorPoint2D = {
+    x: (minX + maxX) / 2,
+    y: (minY + maxY) / 2,
+  };
+  const translation = computeCenteredTranslation(center, {
+    ...bounds,
+    scale,
+  });
+
+  return {
+    scale,
+    x: translation.x,
+    y: translation.y,
+  };
+}
+
 /**
  * Squared Euclidean distance between two 2D points.
  */
