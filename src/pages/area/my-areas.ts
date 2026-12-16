@@ -86,6 +86,7 @@ import { filterAreas, hasActiveAreaFilters } from '../../utils';
           <tui-textfield
             class="grow block bg-(--tui-background-base)"
             tuiTextfieldSize="l"
+            [tuiTextfieldCleaner]="true"
           >
             <label tuiLabel for="areas-search">
               {{ 'searchPlaceholder' | translate }}

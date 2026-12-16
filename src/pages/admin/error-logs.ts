@@ -142,7 +142,11 @@ import { matchesQuery } from '../../utils';
           class="flex flex-wrap items-center justify-between gap-4 bg-(--tui-background-base) p-4 rounded-2xl border border-(--tui-border-normal)"
         >
           <div class="flex-1 min-w-[240px]">
-            <tui-textfield appearance="floating" tuiTextfieldSize="m">
+            <tui-textfield
+              appearance="floating"
+              tuiTextfieldSize="m"
+              [tuiTextfieldCleaner]="true"
+            >
               <label tuiLabel for="search-errors">{{
                 'search' | translate
               }}</label>

@@ -34,7 +34,11 @@ import { ProfileDataService } from '../../services/profile-data.service';
     <div
       class="flex flex-wrap items-center gap-2 w-full min-w-0 px-4 lg:px-1 pt-2 mb-4 shrink-0"
     >
-      <tui-textfield class="grow min-w-0 basis-44" tuiTextfieldSize="l">
+      <tui-textfield
+        class="grow min-w-0 basis-44"
+        tuiTextfieldSize="l"
+        [tuiTextfieldCleaner]="true"
+      >
         <label tuiLabel for="route-search">{{
           'searchPlaceholder' | translate
         }}</label>

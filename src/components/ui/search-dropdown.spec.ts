@@ -225,6 +225,32 @@ describe('SearchDropdownComponent', () => {
     expect(comp.searchOpen()).toBe(false);
   });
 
+  it('should toggle global search with Ctrl+K / Cmd+K', () => {
+    fixture.detectChanges();
+    const comp = getDropdownComponent();
+    expect(comp.searchOpen()).toBe(false);
+
+    const ctrlK = new KeyboardEvent('keydown', {
+      key: 'k',
+      code: 'KeyK',
+      ctrlKey: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(ctrlK);
+    expect(ctrlK.defaultPrevented).toBe(true);
+    expect(comp.searchOpen()).toBe(true);
+
+    const metaK = new KeyboardEvent('keydown', {
+      key: 'K',
+      code: 'KeyK',
+      metaKey: true,
+      cancelable: true,
+    });
+    window.dispatchEvent(metaK);
+    expect(metaK.defaultPrevented).toBe(true);
+    expect(comp.searchOpen()).toBe(false);
+  });
+
   it('should pass 8a.nu area and crag hint when clicking import-route', () => {
     fixture.detectChanges();
     const comp = getDropdownComponent();

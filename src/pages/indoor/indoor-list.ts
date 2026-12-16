@@ -119,6 +119,7 @@ import { matchesQuery } from '../../utils';
               appearance="floating"
               class="grow block"
               tuiTextfieldSize="l"
+              [tuiTextfieldCleaner]="true"
             >
               <label tuiLabel for="indoor-search">
                 {{ 'searchPlaceholder' | translate }}

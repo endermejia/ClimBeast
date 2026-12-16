@@ -503,6 +503,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                           <tui-textfield
                             class="grow block"
                             tuiTextfieldSize="l"
+                            [tuiTextfieldCleaner]="true"
                           >
                             <label tuiLabel for="indoor-route-search">{{
                               'searchPlaceholder' | translate

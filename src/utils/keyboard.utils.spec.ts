@@ -42,6 +42,14 @@ describe('isRogueHardwareKey', () => {
     );
   });
 
+  it('allows F12 so browser inspector / DevTools remains accessible', () => {
+    expect(
+      isRogueHardwareKey(keyEvent({ key: 'F12', code: 'F12', keyCode: 123 })),
+    ).toBe(false);
+    expect(isRogueHardwareKey(keyEvent({ key: 'f12' }))).toBe(false);
+    expect(isRogueHardwareKey(keyEvent({ keyCode: 123 }))).toBe(false);
+  });
+
   it('lets every other key through', () => {
     for (const key of ['a', 'Enter', ' ', 'ArrowLeft', '/', 'ñ']) {
       expect(isRogueHardwareKey(keyEvent({ key, keyCode: 0 }))).toBe(false);

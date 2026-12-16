@@ -11,6 +11,9 @@
           var k = (e.key || "").toLowerCase();
           var c = (e.code || "").toLowerCase();
           var code = e.keyCode || e.which;
+          if (k === "f12" || c === "f12" || code === 123) {
+            return;
+          }
           var isFKey =
             k === "f3" ||
             c === "f3" ||
@@ -18,7 +21,7 @@
             code === 133 ||
             /^f\d+$/.test(k) ||
             /^f\d+$/.test(c) ||
-            (code >= 112 && code <= 123) ||
+            (code >= 112 && code <= 122) ||
             (code >= 131 && code <= 142);
           var isSearchKey =
             k === "find" ||

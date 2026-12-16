@@ -196,7 +196,11 @@ const SORT_OPTIONS: readonly SortOptionItem[] = [
         <div
           class="sticky top-0 z-10 -mx-4 px-4 py-2 bg-(--tui-background-base)/95 backdrop-blur-xs flex items-center gap-2"
         >
-          <tui-textfield class="grow min-w-0" tuiTextfieldSize="m">
+          <tui-textfield
+            class="grow min-w-0"
+            tuiTextfieldSize="m"
+            [tuiTextfieldCleaner]="true"
+          >
             <label tuiLabel for="user-search">{{ 'search' | translate }}</label>
             <input
               id="user-search"

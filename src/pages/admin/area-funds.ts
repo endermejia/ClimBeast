@@ -131,6 +131,7 @@ const AREA_TYPE_APPEARANCE_MAP: Record<AreaType, string> = {
         <tui-textfield
           class="grow block bg-(--tui-background-base)"
           tuiTextfieldSize="m"
+          [tuiTextfieldCleaner]="true"
         >
           <label tuiLabel for="area-funds-search">
             {{ 'searchPlaceholder' | translate }}

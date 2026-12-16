@@ -90,7 +90,11 @@ export interface ChatDialogData {
         [class.max-md:hidden]="!!selectedRoom()"
       >
         <div class="p-4 border-b border-(--tui-border-normal) relative z-50">
-          <tui-textfield class="w-full" tuiTextfieldSize="m">
+          <tui-textfield
+            class="w-full"
+            tuiTextfieldSize="m"
+            [tuiTextfieldCleaner]="true"
+          >
             <label tuiLabel for="user-search">{{
               'searchUser' | translate
             }}</label>

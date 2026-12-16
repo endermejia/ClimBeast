@@ -364,6 +364,7 @@ const PAGE_SIZE = 20;
                             appearance="floating"
                             size="s"
                             tuiChevron
+                            [tuiTextfieldCleaner]="true"
                             [stringify]="stringifyUser"
                             class="rounded-full!"
                           >
@@ -457,6 +458,7 @@ const PAGE_SIZE = 20;
                           appearance="floating"
                           class="grow block min-w-0"
                           tuiTextfieldSize="l"
+                          [tuiTextfieldCleaner]="true"
                         >
                           <label tuiLabel for="routes-search">{{
                             'searchPlaceholder' | translate
@@ -646,6 +648,7 @@ const PAGE_SIZE = 20;
                           appearance="floating"
                           class="grow block min-w-0"
                           tuiTextfieldSize="l"
+                          [tuiTextfieldCleaner]="true"
                         >
                           <label tuiLabel for="crags-search">{{
                             'searchPlaceholder' | translate

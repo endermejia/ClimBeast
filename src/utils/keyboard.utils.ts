@@ -13,6 +13,11 @@ export function isRogueHardwareKey(event: KeyboardEvent): boolean {
   const code = (event.code || '').toLowerCase();
   const keyCode = event.keyCode || event.which;
 
+  // Always allow F12 so browser DevTools / inspector can be opened normally.
+  if (key === 'f12' || code === 'f12' || keyCode === 123) {
+    return false;
+  }
+
   const isFKey =
     key === 'f3' ||
     code === 'f3' ||
@@ -20,8 +25,8 @@ export function isRogueHardwareKey(event: KeyboardEvent): boolean {
     keyCode === 133 ||
     /^f\d+$/.test(key) ||
     /^f\d+$/.test(code) ||
-    (keyCode >= 112 && keyCode <= 123) ||
-    (keyCode >= 121 && keyCode <= 132);
+    (keyCode >= 112 && keyCode <= 122) ||
+    (keyCode >= 124 && keyCode <= 132);
 
   const isSearchKey =
     key === 'find' ||

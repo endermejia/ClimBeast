@@ -105,7 +105,7 @@ import { IS_BROWSER } from '../../app/is-browser';
       </p>
 
       <div class="mb-6">
-        <tui-textfield class="grow">
+        <tui-textfield class="grow" [tuiTextfieldCleaner]="true">
           <label tuiLabel for="parking-search">{{
             'search' | translate
           }}</label>

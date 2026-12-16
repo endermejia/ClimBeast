@@ -131,6 +131,9 @@ import { TourHintComponent } from './tour-hint';
       },
     },
   ],
+  host: {
+    '(window:keydown)': 'onGlobalKeyDown($event)',
+  },
   template: `
     <div class="flex flex-col gap-2 overflow-hidden flex-none relative">
       <button
@@ -162,7 +165,7 @@ import { TourHintComponent } from './tour-hint';
         </span>
       </button>
       <div class="hidden">
-        <tui-textfield>
+        <tui-textfield [tuiTextfieldCleaner]="true">
           <input
             #searchInput
             autocomplete="off"
@@ -991,6 +994,18 @@ export class SearchDropdownComponent {
       this.popularSuggestions().length > 0 ||
       this.showShopSection(),
   );
+
+  protected onGlobalKeyDown(event: KeyboardEvent): void {
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      (event.key.toLowerCase() === 'k' || event.code === 'KeyK')
+    ) {
+      event.preventDefault();
+      this.searchOpen.update((open) => !open);
+    }
+  }
 
   protected onSuggestionClick(): void {
     this.searchOpen.set(false);

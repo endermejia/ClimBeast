@@ -108,6 +108,7 @@ import { filterAreas, hasActiveAreaFilters } from '../../utils';
               appearance="floating"
               class="grow block"
               tuiTextfieldSize="l"
+              [tuiTextfieldCleaner]="true"
             >
               <label tuiLabel for="areas-search">
                 {{ 'searchPlaceholder' | translate }}

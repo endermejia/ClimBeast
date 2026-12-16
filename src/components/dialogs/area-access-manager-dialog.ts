@@ -67,6 +67,7 @@ interface ProfileSearchResult {
           >
             <tui-textfield
               tuiTextfieldSize="m"
+              [tuiTextfieldCleaner]="true"
               class="w-full bg-(--tui-background-base)"
             >
               <label tuiLabel for="user-grant-search">

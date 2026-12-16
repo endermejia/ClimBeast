@@ -55,6 +55,7 @@ import {
           appearance="floating"
           class="grow block min-w-0"
           tuiTextfieldSize="l"
+          [tuiTextfieldCleaner]="true"
         >
           <label tuiLabel for="projects-search">{{
             'searchPlaceholder' | translate
