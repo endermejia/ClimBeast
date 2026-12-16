@@ -161,9 +161,9 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
         @if (step() === 'holds') {
           <!-- Hold editor toolbar & visual legend -->
           <div class="flex flex-wrap items-center justify-between gap-2">
-            @if (isPolygonMode()) {
+            @if (isEraserMode()) {
               <p class="text-xs opacity-80">
-                {{ 'autoRoutes.polygonHint' | translate }}
+                {{ 'autoRoutes.eraserHint' | translate }}
               </p>
             } @else {
               <div class="flex flex-col gap-1 min-w-0">
@@ -221,10 +221,7 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
                 appearance="secondary"
                 iconStart="@tui.undo-2"
                 [disabled]="
-                  isDetecting() ||
-                  isSaving() ||
-                  (holdsHistory().length === 0 &&
-                    (!isPolygonMode() || polygonPoints().length === 0))
+                  isDetecting() || isSaving() || holdsHistory().length === 0
                 "
                 (click.zoneless)="undoHolds()"
               >
@@ -234,12 +231,12 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
                 tuiButton
                 type="button"
                 size="s"
-                [appearance]="isPolygonMode() ? 'accent' : 'secondary'"
-                iconStart="@tui.lasso"
+                [appearance]="isEraserMode() ? 'accent' : 'secondary'"
+                iconStart="@tui.eraser"
                 [disabled]="isDetecting() || isSaving() || holds().length === 0"
-                (click.zoneless)="togglePolygonMode()"
+                (click.zoneless)="toggleEraserMode()"
               >
-                {{ 'autoRoutes.deleteArea' | translate }}
+                {{ 'autoRoutes.eraserAction' | translate }}
               </button>
               <button
                 tuiButton
@@ -307,25 +304,37 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
                     (load)="onImageLoad($event)"
                   />
                   <svg
-                    class="absolute inset-0 w-full h-full cursor-crosshair"
+                    class="absolute inset-0 w-full h-full"
+                    [class.cursor-crosshair]="!isEraserMode()"
+                    [class.cursor-none]="isEraserMode()"
                     [attr.viewBox]="svgViewBox()"
                     (click.zoneless)="onOverlayClick($event)"
+                    (mousedown.zoneless)="onOverlayMouseDown($event)"
+                    (mousemove.zoneless)="onOverlayMouseMove($event)"
+                    (mouseup.zoneless)="onOverlayPointerEnd()"
+                    (mouseleave.zoneless)="onOverlayMouseLeave()"
+                    (touchstart.zoneless)="onOverlayTouchStart($event)"
+                    (touchmove.zoneless)="onOverlayTouchMove($event)"
+                    (touchend.zoneless)="onOverlayPointerEnd()"
+                    (touchcancel.zoneless)="onOverlayPointerEnd()"
+                    (wheel.zoneless)="onOverlayWheel($event)"
                     (contextmenu)="$event.preventDefault()"
                   >
                     @for (h of renderedHolds(); track h.id) {
                       <g
-                        class="cursor-pointer transition-opacity"
+                        class="transition-opacity"
+                        [class.cursor-pointer]="!isEraserMode()"
                         [attr.opacity]="h.opacity"
                         (click.zoneless)="onHoldClick(h.hold, $event)"
                         (contextmenu)="onHoldContextMenu(h.hold, $event)"
                         (wheel.zoneless)="onHoldWheel(h.hold, $event)"
                       >
-                        @if (h.isSelected || h.inPolygon) {
+                        @if (h.isSelected || h.inEraser) {
                           <circle
                             [attr.cx]="h.cx"
                             [attr.cy]="h.cy"
                             [attr.r]="h.r + 3"
-                            [attr.stroke]="h.inPolygon ? '#ef4444' : '#ffffff'"
+                            [attr.stroke]="h.inEraser ? '#ef4444' : '#ffffff'"
                             stroke-width="2.5"
                             fill="transparent"
                           />
@@ -334,7 +343,7 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
                           [attr.cx]="h.cx"
                           [attr.cy]="h.cy"
                           [attr.r]="h.r"
-                          [attr.stroke]="h.inPolygon ? '#ef4444' : h.stroke"
+                          [attr.stroke]="h.inEraser ? '#ef4444' : h.stroke"
                           [attr.stroke-dasharray]="h.dash"
                           [attr.stroke-width]="h.isSelected ? 4.5 : 3"
                           fill="transparent"
@@ -343,40 +352,21 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
                           [attr.cx]="h.cx"
                           [attr.cy]="h.cy"
                           r="3"
-                          [attr.fill]="h.inPolygon ? '#ef4444' : h.stroke"
+                          [attr.fill]="h.inEraser ? '#ef4444' : h.stroke"
                         />
                       </g>
                     }
-                    @if (
-                      isPolygonMode() && renderedPolygonPoints().length > 0
-                    ) {
-                      @if (renderedPolygonPoints().length >= 3) {
-                        <polygon
-                          [attr.points]="polygonPointsAttr()"
-                          fill="rgba(239, 68, 68, 0.2)"
-                          stroke="#ef4444"
-                          stroke-width="3"
-                          stroke-dasharray="8 5"
-                        />
-                      } @else if (renderedPolygonPoints().length === 2) {
-                        <polyline
-                          [attr.points]="polygonPointsAttr()"
-                          fill="none"
-                          stroke="#ef4444"
-                          stroke-width="3"
-                          stroke-dasharray="8 5"
-                        />
-                      }
-                      @for (vp of renderedPolygonPoints(); track $index) {
-                        <circle
-                          [attr.cx]="vp.cx"
-                          [attr.cy]="vp.cy"
-                          r="7"
-                          fill="#ef4444"
-                          stroke="#ffffff"
-                          stroke-width="2"
-                        />
-                      }
+                    @if (isEraserMode() && eraserCursor(); as ec) {
+                      <circle
+                        [attr.cx]="ec.cx"
+                        [attr.cy]="ec.cy"
+                        [attr.r]="eraserRadiusPx()"
+                        fill="rgba(239, 68, 68, 0.16)"
+                        stroke="#ef4444"
+                        stroke-width="2.5"
+                        stroke-dasharray="6 4"
+                        style="pointer-events: none"
+                      />
                     }
                   </svg>
                 </div>
@@ -424,8 +414,8 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
                 }
               </div>
 
-              <!-- Polygon delete confirmation pill -->
-              @if (isPolygonMode()) {
+              <!-- Eraser brush controls pill -->
+              @if (isEraserMode()) {
                 <div
                   class="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-(--tui-background-elevation-1)/95 border border-(--tui-border-normal) shadow-md"
                   (mousedown.zoneless)="$event.stopPropagation()"
@@ -433,42 +423,38 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
                   (wheel.zoneless)="$event.stopPropagation()"
                 >
                   <button
-                    tuiButton
+                    tuiIconButton
                     type="button"
                     size="xs"
-                    appearance="primary-destructive"
-                    iconStart="@tui.trash"
-                    [disabled]="
-                      polygonPoints().length < 3 ||
-                      holdsInsidePolygonIds().size === 0
-                    "
-                    (click.zoneless)="deleteHoldsInsidePolygon()"
+                    appearance="flat"
+                    iconStart="@tui.minus"
+                    [disabled]="eraserRadiusPx() <= 20"
+                    (click.zoneless)="adjustEraserRadius(-15)"
                   >
-                    {{
-                      'autoRoutes.deleteInArea'
-                        | translate: { count: holdsInsidePolygonIds().size }
-                    }}
+                    -
                   </button>
-                  @if (polygonPoints().length > 0) {
-                    <button
-                      tuiIconButton
-                      type="button"
-                      size="xs"
-                      appearance="flat"
-                      iconStart="@tui.undo-2"
-                      (click.zoneless)="undoPolygonPoint()"
-                    >
-                      {{ 'autoRoutes.undoPoint' | translate }}
-                    </button>
-                  }
+                  <span class="text-xs font-medium px-1 tabular-nums">
+                    {{ eraserRadiusPx() }}px
+                  </span>
+                  <button
+                    tuiIconButton
+                    type="button"
+                    size="xs"
+                    appearance="flat"
+                    iconStart="@tui.plus"
+                    [disabled]="eraserRadiusPx() >= 220"
+                    (click.zoneless)="adjustEraserRadius(15)"
+                  >
+                    +
+                  </button>
                   <button
                     tuiButton
                     type="button"
                     size="xs"
-                    appearance="flat"
-                    (click.zoneless)="cancelPolygonMode()"
+                    appearance="primary"
+                    (click.zoneless)="exitEraserMode()"
                   >
-                    {{ 'cancel' | translate }}
+                    {{ 'autoRoutes.eraserDone' | translate }}
                   </button>
                 </div>
               } @else if (selectedHold(); as sh) {
@@ -918,8 +904,13 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   protected readonly holds = signal<DetectedHold[]>([]);
   protected readonly holdsHistory = signal<DetectedHold[][]>([]);
   protected readonly selectedHoldId = signal<string | null>(null);
-  protected readonly isPolygonMode = signal(false);
-  protected readonly polygonPoints = signal<{ x: number; y: number }[]>([]);
+  protected readonly isEraserMode = signal(false);
+  protected readonly eraserRadiusPx = signal(65);
+  protected readonly eraserCursor = signal<{ cx: number; cy: number } | null>(
+    null,
+  );
+  private isErasingStroke = false;
+  private eraserStrokeHasSavedSnapshot = false;
   protected readonly proposals = signal<GeneratedRouteProposal[]>([]);
   protected readonly activeProposalId = signal<string | null>(null);
 
@@ -1012,39 +1003,13 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     () => this.proposals().filter((p) => p.selected).length,
   );
 
-  protected readonly renderedPolygonPoints = computed(() => {
-    const vw = this.svgViewBoxWidth;
-    const vh = this.svgViewBoxHeight();
-    return this.polygonPoints().map((pt) => ({
-      cx: Math.round(pt.x * vw),
-      cy: Math.round(pt.y * vh),
-    }));
-  });
-
-  protected readonly polygonPointsAttr = computed(() =>
-    this.renderedPolygonPoints()
-      .map((p) => `${p.cx},${p.cy}`)
-      .join(' '),
-  );
-
-  protected readonly holdsInsidePolygonIds = computed<Set<string>>(() => {
-    const poly = this.polygonPoints();
-    const inside = new Set<string>();
-    if (!this.isPolygonMode() || poly.length < 3) return inside;
-    for (const h of this.holds()) {
-      if (this.isPointInPolygon(h.x, h.y, poly)) {
-        inside.add(h.id);
-      }
-    }
-    return inside;
-  });
-
   protected readonly renderedHolds = computed(() => {
     const vw = this.svgViewBoxWidth;
     const vh = this.svgViewBoxHeight();
     const selectedId = this.selectedHoldId();
-    const insideIds = this.holdsInsidePolygonIds();
-    const inPolyMode = this.isPolygonMode();
+    const inEraserMode = this.isEraserMode();
+    const cursor = inEraserMode ? this.eraserCursor() : null;
+    const radius = this.eraserRadiusPx();
     return this.holds().map((hold) => {
       const effDiff = Math.round(getEffectiveHoldDifficulty(hold));
       const stroke =
@@ -1055,21 +1020,25 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         5,
         Math.min(90, Math.round((hold.w * vw + hold.h * vh) / 4)),
       );
-      const inPolygon = insideIds.has(hold.id);
+      const cx = Math.round(hold.x * vw);
+      const cy = Math.round(hold.y * vh);
+      const inEraser = Boolean(
+        cursor && Math.hypot(cx - cursor.cx, cy - cursor.cy) <= radius,
+      );
       return {
         id: hold.id,
         hold,
-        cx: Math.round(hold.x * vw),
-        cy: Math.round(hold.y * vh),
+        cx,
+        cy,
         r,
         stroke,
         dash: hold.role === 'foot' ? '6 4' : null,
-        isSelected: !inPolyMode && hold.id === selectedId,
-        inPolygon,
-        opacity: inPolyMode
-          ? inPolygon
+        isSelected: !inEraserMode && hold.id === selectedId,
+        inEraser,
+        opacity: inEraserMode
+          ? inEraser
             ? 1
-            : 0.4
+            : 0.75
           : selectedId && hold.id !== selectedId
             ? 0.35
             : 1,
@@ -1252,10 +1221,10 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   protected onKeyDown(event: KeyboardEvent): void {
     if (this.step() !== 'holds') return;
     if (event.key === 'Escape') {
-      if (this.isPolygonMode()) {
+      if (this.isEraserMode()) {
         event.preventDefault();
         event.stopPropagation();
-        this.cancelPolygonMode();
+        this.exitEraserMode();
         return;
       }
       if (this.selectedHoldId() !== null) {
@@ -1283,10 +1252,6 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   }
 
   undoHolds(): void {
-    if (this.isPolygonMode() && this.polygonPoints().length > 0) {
-      this.undoPolygonPoint();
-      return;
-    }
     const history = this.holdsHistory();
     if (history.length === 0) return;
     const previous = history[history.length - 1];
@@ -1299,53 +1264,152 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     this.holdsDirty = true;
   }
 
-  togglePolygonMode(): void {
-    if (this.isPolygonMode()) {
-      this.cancelPolygonMode();
+  toggleEraserMode(): void {
+    if (this.isEraserMode()) {
+      this.exitEraserMode();
     } else {
       this.selectedHoldId.set(null);
-      this.polygonPoints.set([]);
-      this.isPolygonMode.set(true);
+      this.eraserCursor.set(null);
+      this.isErasingStroke = false;
+      this.isEraserMode.set(true);
     }
   }
 
-  cancelPolygonMode(): void {
-    this.isPolygonMode.set(false);
-    this.polygonPoints.set([]);
+  exitEraserMode(): void {
+    this.isEraserMode.set(false);
+    this.eraserCursor.set(null);
+    this.isErasingStroke = false;
+    this.eraserStrokeHasSavedSnapshot = false;
   }
 
-  undoPolygonPoint(): void {
-    this.polygonPoints.update((pts) => pts.slice(0, -1));
+  adjustEraserRadius(delta: number): void {
+    this.eraserRadiusPx.update((r) => Math.min(220, Math.max(20, r + delta)));
   }
 
-  deleteHoldsInsidePolygon(): void {
-    const idsToDelete = this.holdsInsidePolygonIds();
-    if (idsToDelete.size === 0) return;
-    this.pushHoldsSnapshot();
-    this.holds.update((list) => list.filter((h) => !idsToDelete.has(h.id)));
+  private getSvgPoint(
+    svg: SVGSVGElement,
+    clientX: number,
+    clientY: number,
+  ): { cx: number; cy: number } | null {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const vw = this.svgViewBoxWidth;
+    const vh = this.svgViewBoxHeight();
+    return {
+      cx: ((clientX - rect.left) / rect.width) * vw,
+      cy: ((clientY - rect.top) / rect.height) * vh,
+    };
+  }
+
+  private eraseHoldsAt(cx: number, cy: number): void {
+    const vw = this.svgViewBoxWidth;
+    const vh = this.svgViewBoxHeight();
+    const radius = this.eraserRadiusPx();
+    const current = this.holds();
+    const remaining = current.filter(
+      (h) => Math.hypot(h.x * vw - cx, h.y * vh - cy) > radius,
+    );
+    if (remaining.length === current.length) return;
+
+    if (!this.eraserStrokeHasSavedSnapshot) {
+      this.pushHoldsSnapshot();
+      this.eraserStrokeHasSavedSnapshot = true;
+    }
+    this.holds.set(remaining);
     this.holdsDirty = true;
-    this.cancelPolygonMode();
   }
 
-  private isPointInPolygon(
-    x: number,
-    y: number,
-    polygon: { x: number; y: number }[],
-  ): boolean {
-    let inside = false;
-    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-      const xi = polygon[i].x;
-      const yi = polygon[i].y;
-      const xj = polygon[j].x;
-      const yj = polygon[j].y;
-      const intersects =
-        yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
-      if (intersects) inside = !inside;
+  onOverlayMouseDown(event: Event): void {
+    if (!this.isEraserMode() || !(event instanceof MouseEvent)) return;
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const pt = this.getSvgPoint(
+      event.currentTarget as SVGSVGElement,
+      event.clientX,
+      event.clientY,
+    );
+    if (!pt) return;
+    this.isErasingStroke = true;
+    this.eraserStrokeHasSavedSnapshot = false;
+    this.eraserCursor.set(pt);
+    this.eraseHoldsAt(pt.cx, pt.cy);
+  }
+
+  onOverlayMouseMove(event: Event): void {
+    if (!this.isEraserMode() || !(event instanceof MouseEvent)) return;
+    const pt = this.getSvgPoint(
+      event.currentTarget as SVGSVGElement,
+      event.clientX,
+      event.clientY,
+    );
+    this.eraserCursor.set(pt);
+    if (this.isErasingStroke && pt) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.eraseHoldsAt(pt.cx, pt.cy);
     }
-    return inside;
+  }
+
+  onOverlayMouseLeave(): void {
+    this.isErasingStroke = false;
+    this.eraserCursor.set(null);
+  }
+
+  onOverlayTouchStart(event: Event): void {
+    if (!this.isEraserMode() || !(event instanceof TouchEvent)) return;
+    if (event.touches.length !== 1) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const t = event.touches[0];
+    const pt = this.getSvgPoint(
+      event.currentTarget as SVGSVGElement,
+      t.clientX,
+      t.clientY,
+    );
+    if (!pt) return;
+    this.isErasingStroke = true;
+    this.eraserStrokeHasSavedSnapshot = false;
+    this.eraserCursor.set(pt);
+    this.eraseHoldsAt(pt.cx, pt.cy);
+  }
+
+  onOverlayTouchMove(event: Event): void {
+    if (!this.isEraserMode() || !(event instanceof TouchEvent)) return;
+    if (!this.isErasingStroke || event.touches.length !== 1) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const t = event.touches[0];
+    const pt = this.getSvgPoint(
+      event.currentTarget as SVGSVGElement,
+      t.clientX,
+      t.clientY,
+    );
+    if (!pt) return;
+    this.eraserCursor.set(pt);
+    this.eraseHoldsAt(pt.cx, pt.cy);
+  }
+
+  onOverlayPointerEnd(): void {
+    this.isErasingStroke = false;
+    this.eraserStrokeHasSavedSnapshot = false;
+  }
+
+  onOverlayWheel(event: Event): void {
+    if (
+      !this.isEraserMode() ||
+      !(event instanceof WheelEvent) ||
+      !event.shiftKey
+    ) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.adjustEraserRadius(event.deltaY < 0 ? 12 : -12);
   }
 
   onOverlayClick(event: Event): void {
+    if (this.isEraserMode()) return;
     if (this.zoomPan.wasRecentlyDragging() || !(event instanceof MouseEvent)) {
       return;
     }
@@ -1361,11 +1425,6 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
       1,
       Math.max(0, (event.clientY - rect.top) / rect.height),
     );
-
-    if (this.isPolygonMode()) {
-      this.polygonPoints.update((pts) => [...pts, { x, y }]);
-      return;
-    }
 
     const newHold: DetectedHold = {
       id: `manual-${this.manualCounter++}`,
@@ -1388,7 +1447,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   }
 
   onHoldClick(hold: DetectedHold, event: Event): void {
-    if (this.isPolygonMode()) return;
+    if (this.isEraserMode()) return;
     event.stopPropagation();
     if (this.zoomPan.wasRecentlyDragging()) return;
 
