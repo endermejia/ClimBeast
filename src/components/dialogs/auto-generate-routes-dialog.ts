@@ -350,12 +350,6 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
                           [attr.stroke-width]="h.isSelected ? 4.5 : 3"
                           fill="transparent"
                         />
-                        <circle
-                          [attr.cx]="h.cx"
-                          [attr.cy]="h.cy"
-                          r="3"
-                          [attr.fill]="h.inEraser ? '#ef4444' : h.stroke"
-                        />
                       </g>
                     }
                     @if (isEraserMode() && eraserCursor(); as ec) {

@@ -6,7 +6,15 @@ import {
   type VERTICAL_LIFE_GRADES,
 } from '../models';
 
-import { generateSprayWallRoutes } from './route-generator.utils';
+import {
+  edgeReachBetween,
+  generateSingleSprayWallRoute,
+  generateSprayWallRoutes,
+  gradeToDifficultyTarget,
+  idealHandReach,
+  maxHandReach,
+  minHandReach,
+} from './route-generator.utils';
 
 function createDenseSprayWallHolds(): DetectedHold[] {
   const holds: DetectedHold[] = [];
@@ -153,63 +161,175 @@ describe('route-generator.utils', () => {
     }
   });
 
-  it('allows hand holds (including route hand holds) to be reused as foot holds', () => {
-    const holds: DetectedHold[] = [
-      { x: 0.4, y: 0.2 },
-      { x: 0.48, y: 0.27 },
-      { x: 0.4, y: 0.34 },
-      { x: 0.48, y: 0.41 },
-      { x: 0.4, y: 0.48 },
-      { x: 0.48, y: 0.55 },
-      { x: 0.4, y: 0.62 },
-      { x: 0.48, y: 0.69 },
-      { x: 0.4, y: 0.76 },
-      { x: 0.48, y: 0.83 },
-    ].map((pos, index) => ({
-      id: `hand-${index + 1}`,
-      ...pos,
-      w: 0.04,
-      h: 0.04,
-      confidence: 0.9,
-      source: 'manual',
-      role: 'hand',
-      difficulty: 3,
-      calibrated_difficulty: null,
-      route_samples: 0,
-      ascent_samples: 0,
-    }));
+  it('places only one or two foot holds at the base, never above the hands', () => {
+    const holds = createDenseSprayWallHolds();
+    for (const aspect of [0.8, 1, 1.33]) {
+      const proposals = generateSprayWallRoutes(
+        holds,
+        { totalCount: 12, includeTraverses: true, aspectRatio: aspect },
+        [],
+        42,
+      );
 
+      expect(proposals.length).toBe(12);
+      for (const proposal of proposals) {
+        const hands = proposal.path.points.filter((pt) => pt.state !== 'foot');
+        const feet = proposal.path.points.filter((pt) => pt.state === 'foot');
+        const lowestHandY = Math.max(...hands.map((hand) => hand.y));
+        if (!proposal.isTraverse) {
+          expect(feet.length).toBeGreaterThanOrEqual(1);
+          expect(feet.length).toBeLessThanOrEqual(2);
+        }
+        // Foot holds must never appear above the lowest hand hold.
+        for (const foot of feet) {
+          expect(foot.y).toBeGreaterThanOrEqual(lowestHandY - 0.01 - 1e-6);
+        }
+      }
+    }
+  });
+
+  it('skips dedicated foot holds right next to already-used hand holds', () => {
+    const holds = createDenseSprayWallHolds();
+    const aspect = 0.8;
     const proposals = generateSprayWallRoutes(
       holds,
-      {
-        totalCount: 3,
-        includeTraverses: false,
-        minGrade: 18,
-        maxGrade: 18,
-        minBoulderMoves: 5,
-        maxBoulderMoves: 5,
-      },
+      { totalCount: 12, includeTraverses: false, aspectRatio: aspect },
       [],
-      7,
+      42,
     );
 
-    expect(proposals.length).toBeGreaterThan(0);
+    expect(proposals.length).toBe(12);
     for (const proposal of proposals) {
       const hands = proposal.path.points.filter((pt) => pt.state !== 'foot');
       const feet = proposal.path.points.filter((pt) => pt.state === 'foot');
-      expect(feet.length).toBeGreaterThanOrEqual(2);
-      // Hand-role holds are valid feet; some feet may reuse intermediate hand holds.
-      const reusedHandHolds = feet.filter((foot) =>
-        hands
-          .slice(1, -1)
-          .some((hand) => hand.x === foot.x && hand.y === foot.y),
-      );
-      expect(reusedHandHolds.length).toBeGreaterThanOrEqual(1);
+      for (const foot of feet) {
+        const reused = hands.some(
+          (hand) => hand.x === foot.x && hand.y === foot.y,
+        );
+        if (reused) continue;
+        const footHold = holds.find((h) => h.x === foot.x && h.y === foot.y);
+        expect(footHold).toBeDefined();
+        for (const hand of hands) {
+          const handHold = holds.find((h) => h.x === hand.x && h.y === hand.y);
+          expect(handHold).toBeDefined();
+          if (!footHold || !handHold) continue;
+          expect(
+            edgeReachBetween(handHold, footHold, aspect),
+          ).toBeGreaterThanOrEqual(0.08 - 1e-6);
+        }
+      }
     }
   });
 
   it('returns empty array when wall has fewer than 4 holds', () => {
     const holds = createDenseSprayWallHolds().slice(0, 3);
     expect(generateSprayWallRoutes(holds, { totalCount: 25 })).toEqual([]);
+  });
+
+  it('scales target difficulty and reach envelope continuously from 5a up to 8a', () => {
+    const d5a = gradeToDifficultyTarget(10);
+    const d6a = gradeToDifficultyTarget(16);
+    const d7aPlus = gradeToDifficultyTarget(24);
+    const d8a = gradeToDifficultyTarget(29);
+
+    expect(d5a).toBe(1);
+    expect(d6a).toBeGreaterThan(d5a);
+    expect(d7aPlus).toBeGreaterThan(d6a);
+    expect(d7aPlus).toBeLessThan(5);
+    expect(d8a).toBe(5);
+
+    expect(minHandReach(d8a)).toBeGreaterThan(minHandReach(d6a));
+    expect(idealHandReach(d8a)).toBeGreaterThan(idealHandReach(d6a));
+    expect(maxHandReach(d8a)).toBeGreaterThan(maxHandReach(d6a));
+    expect(minHandReach(d6a)).toBeGreaterThan(minHandReach(d5a));
+    expect(idealHandReach(d6a)).toBeGreaterThan(idealHandReach(d5a));
+    expect(maxHandReach(d6a)).toBeGreaterThan(maxHandReach(d5a));
+  });
+
+  it('produces noticeably harder holds and longer, wider-spaced moves on harder grades', () => {
+    const holds = createDenseSprayWallHolds();
+    const aspect = 1.2;
+
+    const measureBatch = (grade: number, isTraverse: boolean) => {
+      let diffSum = 0;
+      let reachSum = 0;
+      let minSepSum = 0;
+      let count = 0;
+
+      for (let s = 1; s <= 8; s++) {
+        const path = generateSingleSprayWallRoute(
+          holds,
+          {
+            grade,
+            movesCount: isTraverse ? 9 : 7,
+            isTraverse,
+            pathType: 'circle',
+            aspectRatio: aspect,
+          },
+          [],
+          s * 733 + grade,
+        );
+        expect(path).not.toBeNull();
+        if (!path) continue;
+        count++;
+
+        const handPts = path.points.filter((pt) => pt.state !== 'foot');
+        const starts = handPts.filter((pt) => pt.state === 'start').length;
+        const matched = handPts
+          .map((pt) => holds.find((h) => h.x === pt.x && h.y === pt.y))
+          .filter((h): h is DetectedHold => Boolean(h));
+
+        expect(matched.length).toBe(handPts.length);
+        diffSum +=
+          matched.reduce((acc, h) => acc + h.difficulty, 0) / matched.length;
+
+        let routeReach = 0;
+        let moveCount = 0;
+        for (let i = Math.max(1, starts); i < matched.length; i++) {
+          routeReach += edgeReachBetween(matched[i - 1], matched[i], aspect);
+          moveCount++;
+        }
+        reachSum += routeReach / Math.max(1, moveCount);
+
+        let routeMinSep = Number.POSITIVE_INFINITY;
+        for (let i = 0; i < matched.length; i++) {
+          for (let j = i + 1; j < matched.length; j++) {
+            if (i === 0 && j === 1 && starts === 2) continue;
+            routeMinSep = Math.min(
+              routeMinSep,
+              edgeReachBetween(matched[i], matched[j], aspect),
+            );
+          }
+        }
+        expect(routeMinSep).toBeGreaterThanOrEqual(0.04);
+        minSepSum += routeMinSep;
+      }
+
+      return {
+        avgDiff: diffSum / count,
+        avgReach: reachSum / count,
+        avgMinSep: minSepSum / count,
+      };
+    };
+
+    const easyBoulder = measureBatch(10, false); // 5a
+    const hardBoulder = measureBatch(27, false); // 7c
+    expect(hardBoulder.avgDiff).toBeGreaterThanOrEqual(
+      easyBoulder.avgDiff + 1.5,
+    );
+    expect(hardBoulder.avgReach).toBeGreaterThanOrEqual(
+      easyBoulder.avgReach * 1.4,
+    );
+    expect(hardBoulder.avgMinSep).toBeGreaterThan(easyBoulder.avgMinSep);
+
+    const easyTraverse = measureBatch(10, true); // 5a
+    const hardTraverse = measureBatch(27, true); // 7c
+    expect(hardTraverse.avgDiff).toBeGreaterThanOrEqual(
+      easyTraverse.avgDiff + 1.5,
+    );
+    expect(hardTraverse.avgReach).toBeGreaterThanOrEqual(
+      easyTraverse.avgReach * 1.4,
+    );
+    expect(hardTraverse.avgMinSep).toBeGreaterThan(easyTraverse.avgMinSep);
   });
 });

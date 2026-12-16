@@ -334,29 +334,14 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
             >
               @if (pathData.type === 'circle') {
                 @let circleR = strokeW * 3.5;
-                <!-- Circle mode control hit area -->
+                <!-- Keep only a transparent drag target; drawing a filled dot in
+                     the center would cover the hold photo underneath. -->
                 <circle
                   [attr.cx]="pt.x * width()"
                   [attr.cy]="pt.y * height()"
                   [attr.r]="circleR"
                   fill="transparent"
                 />
-                @if (!isTraverse) {
-                  <circle
-                    [attr.cx]="pt.x * width()"
-                    [attr.cy]="pt.y * height()"
-                    [attr.r]="strokeW * 1.5"
-                    fill="rgba(0,0,0,0.4)"
-                  />
-                  <circle
-                    [attr.cx]="pt.x * width()"
-                    [attr.cy]="pt.y * height()"
-                    [attr.r]="strokeW * 0.9"
-                    [attr.fill]="style.stroke"
-                    stroke="white"
-                    [attr.stroke-width]="metrics.markerBorderW"
-                  />
-                }
               } @else {
                 <!-- Polyline mode control points -->
                 @let ptR = isTraverse ? strokeW * 1.8 : strokeW * 0.9;

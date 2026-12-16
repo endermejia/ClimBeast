@@ -422,7 +422,7 @@
   "autoRoutes.nextStep": "Siguiente: proponer vías",
   "autoRoutes.noProposals": "No se pudieron generar propuestas con los filtros actuales. Prueba a añadir más presas o ampliar el rango.",
   "autoRoutes.polygonHint": "Haz clic para marcar los vértices del polígono y pulsa borrar para eliminar las presas de la zona",
-  "autoRoutes.quickAction": "Vía IA",
+  "autoRoutes.quickAction": "Generar vía",
   "autoRoutes.quickCreatedToast": "Vía creada en el croquis",
   "autoRoutes.quickTitle": "Generar vía con IA",
   "autoRoutes.recalibrate": "Recalibrar",
