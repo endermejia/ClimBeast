@@ -52,13 +52,10 @@ export interface IndoorCenterLocalVoucher {
     TuiTextfield,
   ],
   template: `
-    <div class="flex flex-col gap-6 w-full max-w-2xl">
+    <div class="flex flex-col gap-6 w-full">
       <!-- Compact Create Voucher Form -->
-      <div
-        class="flex flex-col gap-4 p-4 rounded-2xl bg-(--tui-background-neutral-1) border border-(--tui-border-normal)"
-      >
-        <!-- First line: Name -->
-        <div class="w-full">
+      <div class="flex flex-col gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <tui-textfield>
             <label tuiLabel for="new-v-name">{{ 'name' | translate }}</label>
             <input
@@ -71,10 +68,7 @@ export interface IndoorCenterLocalVoucher {
               placeholder="Ej. Pase diario, Bono de 10"
             />
           </tui-textfield>
-        </div>
 
-        <!-- Second line: Description (Textarea) -->
-        <div class="w-full">
           <tui-textfield class="block">
             <label tuiLabel for="new-v-desc">{{
               'description' | translate
@@ -82,6 +76,7 @@ export interface IndoorCenterLocalVoucher {
             <textarea
               tuiTextarea
               id="new-v-desc"
+              rows="2"
               [ngModel]="newVoucherDescription()"
               (ngModelChange)="newVoucherDescription.set($event)"
               name="newVoucherDescription"
@@ -147,13 +142,14 @@ export interface IndoorCenterLocalVoucher {
         </div>
       </div>
 
-      <!-- Sleek Vouchers List -->
+      <!-- Vouchers List -->
       @if (activeLocalVouchers().length > 0) {
-        <div class="flex flex-col gap-2.5">
+        <div
+          class="flex flex-col divide-y divide-(--tui-border-normal)/70 pt-2 border-t border-(--tui-border-normal)/70"
+        >
           @for (v of activeLocalVouchers(); track $index) {
             <div
-              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl tui-appearance-floating"
-              tuiAppearance="floating"
+              class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3"
             >
               <div class="flex items-center gap-3 min-w-0">
                 <div

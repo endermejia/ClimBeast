@@ -160,15 +160,13 @@ export interface IndoorCenterStaffMember {
             }
           </div>
         } @else {
-          <div
-            class="p-4 text-center text-xs opacity-60 rounded-xl bg-(--tui-background-neutral-1) border border-dashed border-(--tui-border-normal)"
-          >
+          <p class="py-2 text-xs opacity-60 m-0">
             {{ 'empty' | translate }}
-          </div>
+          </p>
         }
       </div>
 
-      <div class="border-t border-(--tui-border-normal)"></div>
+      <div class="border-t border-(--tui-border-normal)/70"></div>
 
       <!-- Routesetters Section -->
       <div class="flex flex-col gap-6">
@@ -190,10 +188,10 @@ export interface IndoorCenterStaffMember {
           </div>
 
           @if (pending.length > 0) {
-            <div class="flex flex-col gap-2.5">
+            <div class="flex flex-col divide-y divide-(--tui-border-normal)/60">
               @for (req of pending; track req.id) {
                 <div
-                  class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl bg-(--tui-background-neutral-1) border border-(--tui-border-normal)"
+                  class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3"
                 >
                   <a
                     [routerLink]="['/profile', req.user.id]"
@@ -244,13 +242,13 @@ export interface IndoorCenterStaffMember {
               }
             </div>
           } @else {
-            <div
-              class="p-4 text-center text-xs opacity-60 rounded-xl bg-(--tui-background-neutral-1) border border-dashed border-(--tui-border-normal)"
-            >
+            <p class="py-2 text-xs opacity-60 m-0">
               {{ 'admin.routesetterRequests.empty' | translate }}
-            </div>
+            </p>
           }
         </div>
+
+        <div class="border-t border-(--tui-border-normal)/70"></div>
 
         <!-- Current Routesetters Section -->
         @let currentRoutesetters = centerRoutesetters();
@@ -339,11 +337,9 @@ export interface IndoorCenterStaffMember {
               }
             </div>
           } @else {
-            <div
-              class="p-4 text-center text-xs opacity-60 rounded-xl bg-(--tui-background-neutral-1) border border-dashed border-(--tui-border-normal)"
-            >
+            <p class="py-2 text-xs opacity-60 m-0">
               {{ 'empty' | translate }}
-            </div>
+            </p>
           }
         </div>
       </div>

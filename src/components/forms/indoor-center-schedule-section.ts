@@ -82,14 +82,14 @@ export function buildIndoorSchedulePayload(
   selector: 'app-indoor-center-schedule-section',
   imports: [FormsModule, TranslatePipe, TuiCheckbox, TuiInput, TuiTextfield],
   template: `
-    <div class="flex flex-col gap-3">
+    <div class="flex flex-col divide-y divide-(--tui-border-normal)/70">
       @for (d of scheduleDays(); track d.day) {
         <div
-          class="flex flex-col gap-3 p-3.5 sm:p-4 rounded-2xl bg-(--tui-background-neutral-1) border border-(--tui-border-normal)"
+          class="flex flex-col gap-2.5 py-3.5 first:pt-1"
           [attr.data-schedule-day]="d.day"
         >
           <div class="flex items-center justify-between gap-4">
-            <span class="font-bold text-base capitalize">{{
+            <span class="font-semibold text-sm sm:text-base capitalize">{{
               d.day | translate
             }}</span>
 
@@ -107,7 +107,7 @@ export function buildIndoorSchedulePayload(
 
           @if (!d.closed) {
             <div
-              class="flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-3 pt-2 border-t border-(--tui-border-normal)/40"
+              class="flex flex-col sm:flex-row sm:items-center sm:flex-wrap gap-3"
             >
               <div class="flex items-center gap-2 w-full sm:w-auto">
                 <tui-textfield tuiTextfieldSize="s" class="flex-1 sm:w-32 h-8">

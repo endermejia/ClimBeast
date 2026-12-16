@@ -92,52 +92,55 @@ export const INDOOR_PERMISSION_SECTIONS: readonly IndoorPermissionSectionConfig[
   selector: 'app-indoor-center-permissions-section',
   imports: [TranslatePipe, TuiIcon, TuiSegmented],
   template: `
-    <div class="flex flex-col gap-6 w-full max-w-2xl">
-      <p class="text-sm opacity-70 mb-2">
+    <div class="flex flex-col gap-6 w-full">
+      <p class="text-sm opacity-70 m-0">
         {{ 'indoor.permissions.description' | translate }}
       </p>
 
-      @for (section of renderedSections(); track section.id) {
-        <div
-          class="flex flex-col gap-4 p-4 sm:p-5 rounded-2xl bg-(--tui-background-neutral-1) border border-(--tui-border-normal)"
+      @for (
+        section of renderedSections();
+        track section.id;
+        let first = $first
+      ) {
+        <section
+          class="flex flex-col gap-2"
+          [class.pt-5]="!first"
+          [class.border-t]="!first"
+          [class.border-(--tui-border-normal)/70]="!first"
         >
-          <div class="flex items-center gap-2">
-            <tui-icon [icon]="section.icon" class="text-xs" />
-            <span
-              class="text-xs uppercase font-semibold tracking-wider opacity-75"
-            >
+          <div class="flex items-center gap-2 mb-1">
+            <tui-icon [icon]="section.icon" class="text-xs opacity-70" />
+            <span class="text-xs uppercase font-bold tracking-wider opacity-65">
               {{ section.titleKey | translate }}
             </span>
           </div>
 
-          @for (row of section.rows; track row.key; let last = $last) {
-            <div
-              [class]="
-                !last
-                  ? 'flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2 border-b border-(--tui-border-normal)/50'
-                  : 'flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-2'
-              "
-            >
-              <span class="text-sm font-medium">
-                {{ row.labelKey | translate }}
-              </span>
-              <tui-segmented
-                size="s"
-                class="shrink-0"
-                [attr.data-permission-key]="row.key"
-                [activeItemIndex]="row.activeIndex"
-                (activeItemIndexChange)="onSegmentChange(row, $event)"
+          <div class="flex flex-col divide-y divide-(--tui-border-normal)/50">
+            @for (row of section.rows; track row.key) {
+              <div
+                class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3"
               >
-                <button type="button">
-                  {{ 'indoor.permissions.options.all' | translate }}
-                </button>
-                <button type="button">
-                  {{ row.restrictedLabelKey | translate }}
-                </button>
-              </tui-segmented>
-            </div>
-          }
-        </div>
+                <span class="text-sm font-medium">
+                  {{ row.labelKey | translate }}
+                </span>
+                <tui-segmented
+                  size="s"
+                  class="shrink-0"
+                  [attr.data-permission-key]="row.key"
+                  [activeItemIndex]="row.activeIndex"
+                  (activeItemIndexChange)="onSegmentChange(row, $event)"
+                >
+                  <button type="button">
+                    {{ 'indoor.permissions.options.all' | translate }}
+                  </button>
+                  <button type="button">
+                    {{ row.restrictedLabelKey | translate }}
+                  </button>
+                </tui-segmented>
+              </div>
+            }
+          </div>
+        </section>
       }
     </div>
   `,
