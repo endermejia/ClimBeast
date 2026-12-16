@@ -49,25 +49,19 @@ describe('IndoorCenterPermissionsSectionComponent', () => {
     return el;
   };
 
-  it('renders all 3 sections and all 8 permission segmented controls', () => {
+  it('renders 2 unified sections (routes+lines and topos) and 6 permission segmented controls', () => {
     const segmentedControls =
       fixture.nativeElement.querySelectorAll('tui-segmented');
-    expect(INDOOR_PERMISSION_SECTIONS).toHaveLength(3);
-    expect(segmentedControls).toHaveLength(8);
+    expect(INDOOR_PERMISSION_SECTIONS).toHaveLength(2);
+    expect(segmentedControls).toHaveLength(6);
   });
 
-  it('uses routesettersAndLineCreator label specifically for can_edit_lines', () => {
-    const editLinesSegmented = getSegmentedForKey('can_edit_lines');
-    const buttons = editLinesSegmented.querySelectorAll('button');
-    expect(buttons[0].textContent?.trim()).toBe(
-      'indoor.permissions.options.all',
-    );
-    expect(buttons[1].textContent?.trim()).toBe(
-      'indoor.permissions.options.routesettersAndLineCreator',
-    );
-
+  it('uses routesettersAndCreator label for can_edit_routes', () => {
     const editRoutesSegmented = getSegmentedForKey('can_edit_routes');
     const routeButtons = editRoutesSegmented.querySelectorAll('button');
+    expect(routeButtons[0].textContent?.trim()).toBe(
+      'indoor.permissions.options.all',
+    );
     expect(routeButtons[1].textContent?.trim()).toBe(
       'indoor.permissions.options.routesettersAndCreator',
     );
@@ -104,7 +98,7 @@ describe('IndoorCenterPermissionsSectionComponent', () => {
     componentRef.setInput('permissions', {
       ...DEFAULT_INDOOR_CENTER_PERMISSIONS,
       can_archive_topos: 'all',
-      can_edit_lines: 'all',
+      can_edit_routes: 'all',
     });
     fixture.detectChanges();
 
@@ -117,12 +111,12 @@ describe('IndoorCenterPermissionsSectionComponent', () => {
       value: 'routesetters_and_creator',
     });
 
-    const editLinesButtons = Array.from(
-      getSegmentedForKey('can_edit_lines').querySelectorAll('button'),
+    const editRoutesButtons = Array.from(
+      getSegmentedForKey('can_edit_routes').querySelectorAll('button'),
     ) as HTMLButtonElement[];
-    editLinesButtons[1].click();
+    editRoutesButtons[1].click();
     expect(spy).toHaveBeenLastCalledWith({
-      key: 'can_edit_lines',
+      key: 'can_edit_routes',
       value: 'routesetters_and_creator',
     });
   });
@@ -147,7 +141,7 @@ describe('IndoorCenterPermissionsSectionComponent', () => {
         'tui-segmented button:first-child',
       ),
     ) as HTMLButtonElement[];
-    expect(firstButtons).toHaveLength(8);
+    expect(firstButtons).toHaveLength(6);
     expect(
       firstButtons.every((btn) =>
         btn.classList.contains('tui-segmented_active'),

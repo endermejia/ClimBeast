@@ -538,13 +538,22 @@ export class IndoorCenterFormComponent {
   protected readonly localVouchers = signal<IndoorCenterLocalVoucher[]>([]);
 
   protected onPermissionChange(event: IndoorPermissionChangeEvent): void {
-    this.model.update((m) => ({
-      ...m,
-      permissions: {
+    this.model.update((m) => {
+      const next: IndoorCenterPermissions = {
         ...m.permissions,
         [event.key]: event.value,
-      },
-    }));
+      };
+      // Routes and lines are unified: mirror route permissions onto line keys for RLS
+      if (event.key === 'can_create_routes') {
+        next.can_create_lines = event.value;
+      } else if (event.key === 'can_edit_routes') {
+        next.can_edit_lines = event.value;
+      }
+      return {
+        ...m,
+        permissions: next,
+      };
+    });
   }
 
   protected onPendingRequestsChanged(): void {
@@ -722,7 +731,11 @@ export class IndoorCenterFormComponent {
           gallery_urls: modelVal.gallery_urls,
           schedule: scheduleToJson(schedulePayload),
           location: this.effectiveCenterData()?.location ?? null,
-          permissions: modelVal.permissions as unknown as NonNullable<Json>,
+          permissions: {
+            ...modelVal.permissions,
+            can_create_lines: modelVal.permissions.can_create_routes,
+            can_edit_lines: modelVal.permissions.can_edit_routes,
+          } as unknown as NonNullable<Json>,
         };
 
         // 2. Save center and retrieve center ID

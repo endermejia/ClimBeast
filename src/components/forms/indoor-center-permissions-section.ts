@@ -86,26 +86,6 @@ export const INDOOR_PERMISSION_SECTIONS: readonly IndoorPermissionSectionConfig[
         },
       ],
     },
-    {
-      id: 'lines',
-      icon: '@tui.spline',
-      titleKey: 'indoor.permissions.linesSection',
-      rows: [
-        {
-          key: 'can_create_lines',
-          labelKey: 'indoor.permissions.canCreateLines',
-          restrictedValue: 'routesetters',
-          restrictedLabelKey: 'indoor.permissions.options.routesetters',
-        },
-        {
-          key: 'can_edit_lines',
-          labelKey: 'indoor.permissions.canEditLines',
-          restrictedValue: 'routesetters_and_creator',
-          restrictedLabelKey:
-            'indoor.permissions.options.routesettersAndLineCreator',
-        },
-      ],
-    },
   ];
 
 @Component({
