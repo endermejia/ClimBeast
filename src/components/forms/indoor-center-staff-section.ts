@@ -146,12 +146,12 @@ export interface IndoorCenterStaffMember {
                 </a>
                 <button
                   tuiIconButton
-                  appearance="flat"
+                  appearance="flat-grayscale"
                   size="xs"
                   type="button"
                   iconStart="@tui.x"
                   [attr.aria-label]="'delete' | translate"
-                  class="opacity-0 group-hover:opacity-50 hover:opacity-100! transition-opacity -mr-1"
+                  class="-mr-1"
                   (click.zoneless)="
                     removeAdmin(admin.user_id || '', admin.user.name, $event)
                   "
@@ -222,7 +222,6 @@ export interface IndoorCenterStaffMember {
                       size="s"
                       appearance="primary"
                       type="button"
-                      class="rounded-full! shrink-0"
                       (click.zoneless)="approveRoutesetter(req, $event)"
                     >
                       {{ 'adminRequests.approve' | translate }}
@@ -232,7 +231,6 @@ export interface IndoorCenterStaffMember {
                       size="s"
                       appearance="negative"
                       type="button"
-                      class="rounded-full! shrink-0"
                       (click.zoneless)="rejectRoutesetter(req, $event)"
                     >
                       {{ 'adminRequests.reject' | translate }}
@@ -323,12 +321,12 @@ export interface IndoorCenterStaffMember {
                   </a>
                   <button
                     tuiIconButton
-                    appearance="flat"
+                    appearance="flat-grayscale"
                     size="xs"
                     type="button"
                     iconStart="@tui.x"
                     [attr.aria-label]="'delete' | translate"
-                    class="opacity-0 group-hover:opacity-50 hover:opacity-100! transition-opacity -mr-1"
+                    class="-mr-1"
                     (click.zoneless)="
                       removeRoutesetter(rs.user_id || '', $event)
                     "

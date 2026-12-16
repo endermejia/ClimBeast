@@ -51,10 +51,9 @@ import { ParkingDto } from '../../models';
           @if (canShare()) {
             <button
               tuiIconButton
-              appearance="flat"
+              appearance="flat-grayscale"
               size="xs"
               iconStart="@tui.share-2"
-              class="opacity-70 hover:opacity-100"
               [title]="'share' | translate"
               (click)="share()"
             >

@@ -37,15 +37,12 @@ import { TranslatePipe } from '@ngx-translate/core';
         <button
           tuiButton
           type="button"
-          [size]="size()"
+          [size]="size() === 's' ? 'xs' : 's'"
           appearance="action-grayscale"
-          class="px-1! text-center tabular-nums h-auto!"
-          [class.min-w-6!]="size() === 's'"
-          [class.min-w-7!]="size() !== 's'"
           [attr.aria-label]="'likes' | translate"
           (click)="onShowLikes($event)"
         >
-          {{ likesCount() }}
+          <span class="tabular-nums">{{ likesCount() }}</span>
         </button>
       }
     </div>

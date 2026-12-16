@@ -68,37 +68,52 @@ export class AscentsService {
   readonly ascentInfo = computed<
     Record<
       AscentType | 'default',
-      { icon: string; background: string; backgroundSubtle: string }
+      {
+        icon: string;
+        background: string;
+        backgroundSubtle: string;
+        appearance: 'positive' | 'warning' | 'negative' | 'neutral';
+      }
     >
   >(() => {
     const info: Record<
       AscentType | 'default',
-      { icon: string; background: string; backgroundSubtle: string }
+      {
+        icon: string;
+        background: string;
+        backgroundSubtle: string;
+        appearance: 'positive' | 'warning' | 'negative' | 'neutral';
+      }
     > = {
       os: {
         icon: '@tui.eye',
         background: 'var(--tui-status-positive)',
         backgroundSubtle: 'var(--tui-status-positive-pale)',
+        appearance: 'positive',
       },
       f: {
         icon: '@tui.zap',
         background: 'var(--tui-status-warning)',
         backgroundSubtle: 'var(--tui-status-positive-pale)',
+        appearance: 'warning',
       },
       rp: {
         icon: '@tui.circle',
         background: 'var(--tui-status-negative)',
         backgroundSubtle: 'var(--tui-status-positive-pale)',
+        appearance: 'negative',
       },
       attempt: {
         icon: '@tui.circle-dashed',
         background: 'var(--tui-status-neutral)',
         backgroundSubtle: 'var(--tui-status-neutral-pale)',
+        appearance: 'neutral',
       },
       default: {
         icon: '@tui.circle',
         background: 'var(--tui-neutral-fill)',
         backgroundSubtle: 'transparent',
+        appearance: 'neutral',
       },
     };
     return info;

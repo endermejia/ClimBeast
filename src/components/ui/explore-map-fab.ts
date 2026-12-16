@@ -27,7 +27,7 @@ import { TourHintComponent } from './tour-hint';
       appearance="primary-grayscale"
       iconStart="@tui.map"
       routerLink="/explore"
-      class="pointer-events-auto shadow-xl relative"
+      class="pointer-events-auto relative"
       [tuiDropdown]="tourHint"
       [tuiDropdownManual]="isExploreMapTourStep()"
       tuiDropdownDirection="top"

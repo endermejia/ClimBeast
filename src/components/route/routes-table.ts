@@ -182,7 +182,6 @@ import {
                             size="xs"
                             tuiIconButton
                             type="button"
-                            class="rounded-full!"
                             [iconStart]="
                               isEditing() ? '@tui.pencil-off' : '@tui.pencil'
                             "
@@ -248,7 +247,7 @@ import {
                                 aria-hidden="true"
                                 [size]="isMobile ? 's' : 'm'"
                                 [tuiSkeleton]="true"
-                                class="rounded-full! pointer-events-none"
+                                class="pointer-events-none"
                               >
                                 &nbsp;
                               </button>
@@ -948,7 +947,6 @@ import {
                                     iconStart="@tui.trash"
                                     tuiIconButton
                                     type="button"
-                                    class="rounded-full!"
                                     [tuiHint]="'delete' | translate"
                                     (click)="
                                       deleteRoute.emit(item);

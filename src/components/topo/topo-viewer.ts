@@ -216,15 +216,10 @@ import {
               <button
                 tuiButton
                 tuiChevron
-                appearance="flat"
+                [appearance]="selectedRouteClimbed() ? 'positive' : 'flat'"
                 size="m"
                 type="button"
                 class="flex-1 min-w-0"
-                [style.background]="
-                  selectedRouteClimbed()
-                    ? 'var(--tui-status-positive-pale)'
-                    : null
-                "
                 [tuiDropdown]="routeDropdownContent"
                 [(tuiDropdownOpen)]="routeDropdownOpen"
                 (click)="$event.stopPropagation()"

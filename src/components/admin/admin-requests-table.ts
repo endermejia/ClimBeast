@@ -207,7 +207,7 @@ export interface AdminRequestRow {
                           size="m"
                           appearance="primary"
                           type="button"
-                          class="rounded-full! shrink-0"
+                          class="shrink-0"
                           (click)="approve.emit(row)"
                         >
                           {{ approveLabelKey() | translate }}
@@ -217,7 +217,7 @@ export interface AdminRequestRow {
                           size="m"
                           [appearance]="rejectAppearance()"
                           type="button"
-                          class="rounded-full! shrink-0"
+                          class="shrink-0"
                           (click)="reject.emit(row)"
                         >
                           {{ rejectLabelKey() | translate }}

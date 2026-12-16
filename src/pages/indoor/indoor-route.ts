@@ -250,8 +250,11 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                         <div class="flex gap-2 w-full">
                           <button
                             tuiButton
-                            [style.background]="ownAscentInfo()?.background"
-                            class="group relative overflow-hidden text-(--tui-text-primary-on-accent-1)! grow transition-all duration-300"
+                            [appearance]="
+                              ownAscentInfo()?.appearance || 'neutral'
+                            "
+                            tuiAppearanceMode="checked"
+                            class="group relative grow"
                             size="m"
                             (click.zoneless)="
                               ownAscent() && onViewAscent(ownAscent()!)
@@ -281,7 +284,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                             appearance="secondary"
                             size="m"
                             iconStart="@tui.circle-plus"
-                            class="rounded-full! shrink-0"
+                            class="shrink-0"
                             [tuiHint]="'ascent.new' | translate"
                             (click.zoneless)="onLogAscent()"
                           >

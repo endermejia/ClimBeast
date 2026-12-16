@@ -274,7 +274,6 @@ import { IS_BROWSER } from '../../app/is-browser';
                         size="s"
                         appearance="negative"
                         iconStart="@tui.trash"
-                        class="rounded-full!"
                         (click.zoneless)="deleteEquipper(item)"
                       >
                         {{ 'delete' | translate }}

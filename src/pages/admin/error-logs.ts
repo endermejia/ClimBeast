@@ -20,6 +20,7 @@ import {
   TuiBadgedContentComponent,
   TuiBadgedContentDirective,
   TuiCopy,
+  TuiSegmented,
   TuiSkeleton,
 } from '@taiga-ui/kit';
 
@@ -59,6 +60,7 @@ import { matchesQuery } from '../../utils';
     TuiInput,
     TuiLink,
     TuiScrollbar,
+    TuiSegmented,
     TuiSkeleton,
     TuiTable,
     TuiTextfield,
@@ -157,118 +159,61 @@ import { matchesQuery } from '../../utils';
           <div class="flex flex-wrap items-center gap-2">
             <!-- All -->
             <button
+              tuiButton
               type="button"
-              class="px-3 py-1.5 rounded-xl text-xs border transition-all flex items-center gap-1.5 cursor-pointer font-medium"
-              [class.bg-(--tui-background-accent-1)]="
-                selectedSeverity() === 'all'
+              size="s"
+              [appearance]="
+                selectedSeverity() === 'all' ? 'primary' : 'neutral'
               "
-              [class.border-transparent]="selectedSeverity() === 'all'"
-              [class.text-(--tui-background-base)]="
-                selectedSeverity() === 'all'
-              "
-              [class.bg-(--tui-background-neutral-1)]="
-                selectedSeverity() !== 'all'
-              "
-              [class.border-(--tui-border-normal)]="
-                selectedSeverity() !== 'all'
-              "
-              [class.text-(--tui-text-secondary)]="selectedSeverity() !== 'all'"
               (click)="selectedSeverity.set('all')"
             >
-              <span>{{ 'admin.errorLogs.severities.all' | translate }}</span>
-              <span
-                class="px-1.5 py-0.5 text-[10px] rounded-full"
-                [class.bg-(--tui-background-base)/20]="
-                  selectedSeverity() === 'all'
-                "
-                [class.text-(--tui-background-base)]="
-                  selectedSeverity() === 'all'
-                "
-                [class.bg-(--tui-background-base)]="
-                  selectedSeverity() !== 'all'
-                "
-              >
-                {{ totalCount() }}
-              </span>
+              {{ 'admin.errorLogs.severities.all' | translate }}
+              ({{ totalCount() }})
             </button>
 
             <!-- Critical -->
             <button
+              tuiButton
               type="button"
-              class="px-3 py-1.5 rounded-xl text-xs border transition-all flex items-center gap-1.5 cursor-pointer font-medium"
-              [class.bg-red-600]="selectedSeverity() === 'critical'"
-              [class.border-red-600]="selectedSeverity() === 'critical'"
-              [class.text-white]="selectedSeverity() === 'critical'"
-              [class.shadow-xs]="selectedSeverity() === 'critical'"
-              [class.bg-red-500/10]="selectedSeverity() !== 'critical'"
-              [class.border-red-500/20]="selectedSeverity() !== 'critical'"
-              [class.text-red-600]="selectedSeverity() !== 'critical'"
-              [class.dark:text-red-400]="selectedSeverity() !== 'critical'"
+              size="s"
+              appearance="negative"
+              [tuiAppearanceMode]="
+                selectedSeverity() === 'critical' ? 'checked' : null
+              "
               (click)="selectedSeverity.set('critical')"
             >
-              <span>{{
-                'admin.errorLogs.severities.critical' | translate
-              }}</span>
-              <span
-                class="px-1.5 py-0.5 text-[10px] rounded-full"
-                [class.bg-red-700]="selectedSeverity() === 'critical'"
-                [class.text-white]="selectedSeverity() === 'critical'"
-                [class.bg-red-500/20]="selectedSeverity() !== 'critical'"
-              >
-                {{ criticalCount() }}
-              </span>
+              {{ 'admin.errorLogs.severities.critical' | translate }}
+              ({{ criticalCount() }})
             </button>
 
             <!-- Error -->
             <button
+              tuiButton
               type="button"
-              class="px-3 py-1.5 rounded-xl text-xs border transition-all flex items-center gap-1.5 cursor-pointer font-medium"
-              [class.bg-amber-500]="selectedSeverity() === 'error'"
-              [class.border-amber-500]="selectedSeverity() === 'error'"
-              [class.text-white]="selectedSeverity() === 'error'"
-              [class.shadow-xs]="selectedSeverity() === 'error'"
-              [class.bg-amber-500/10]="selectedSeverity() !== 'error'"
-              [class.border-amber-500/20]="selectedSeverity() !== 'error'"
-              [class.text-amber-600]="selectedSeverity() !== 'error'"
-              [class.dark:text-amber-400]="selectedSeverity() !== 'error'"
+              size="s"
+              appearance="warning"
+              [tuiAppearanceMode]="
+                selectedSeverity() === 'error' ? 'checked' : null
+              "
               (click)="selectedSeverity.set('error')"
             >
-              <span>{{ 'admin.errorLogs.severities.error' | translate }}</span>
-              <span
-                class="px-1.5 py-0.5 text-[10px] rounded-full"
-                [class.bg-amber-600]="selectedSeverity() === 'error'"
-                [class.text-white]="selectedSeverity() === 'error'"
-                [class.bg-amber-500/20]="selectedSeverity() !== 'error'"
-              >
-                {{ errorCount() }}
-              </span>
+              {{ 'admin.errorLogs.severities.error' | translate }}
+              ({{ errorCount() }})
             </button>
 
             <!-- Warning -->
             <button
+              tuiButton
               type="button"
-              class="px-3 py-1.5 rounded-xl text-xs border transition-all flex items-center gap-1.5 cursor-pointer font-medium"
-              [class.bg-blue-600]="selectedSeverity() === 'warning'"
-              [class.border-blue-600]="selectedSeverity() === 'warning'"
-              [class.text-white]="selectedSeverity() === 'warning'"
-              [class.shadow-xs]="selectedSeverity() === 'warning'"
-              [class.bg-blue-500/10]="selectedSeverity() !== 'warning'"
-              [class.border-blue-500/20]="selectedSeverity() !== 'warning'"
-              [class.text-blue-600]="selectedSeverity() !== 'warning'"
-              [class.dark:text-blue-400]="selectedSeverity() !== 'warning'"
+              size="s"
+              appearance="info"
+              [tuiAppearanceMode]="
+                selectedSeverity() === 'warning' ? 'checked' : null
+              "
               (click)="selectedSeverity.set('warning')"
             >
-              <span>{{
-                'admin.errorLogs.severities.warning' | translate
-              }}</span>
-              <span
-                class="px-1.5 py-0.5 text-[10px] rounded-full"
-                [class.bg-blue-700]="selectedSeverity() === 'warning'"
-                [class.text-white]="selectedSeverity() === 'warning'"
-                [class.bg-blue-500/20]="selectedSeverity() !== 'warning'"
-              >
-                {{ warningCount() }}
-              </span>
+              {{ 'admin.errorLogs.severities.warning' | translate }}
+              ({{ warningCount() }})
             </button>
           </div>
 
@@ -277,32 +222,17 @@ import { matchesQuery } from '../../utils';
             <span class="text-xs text-(--tui-text-tertiary)"
               >{{ 'admin.errorLogs.sortBy' | translate }}:</span
             >
-            <div
-              class="flex items-center p-1 rounded-xl bg-(--tui-background-neutral-1) border border-(--tui-border-normal) gap-1"
+            <tui-segmented
+              size="s"
+              [activeItemIndex]="sortBy() === 'severity' ? 0 : 1"
             >
-              <button
-                type="button"
-                class="px-3 py-1 rounded-lg text-xs transition-all cursor-pointer font-medium"
-                [class.bg-(--tui-background-base)]="sortBy() === 'severity'"
-                [class.text-(--tui-text-primary)]="sortBy() === 'severity'"
-                [class.shadow-xs]="sortBy() === 'severity'"
-                [class.text-(--tui-text-secondary)]="sortBy() !== 'severity'"
-                (click)="sortBy.set('severity')"
-              >
+              <button type="button" (click)="sortBy.set('severity')">
                 {{ 'admin.errorLogs.sortSeverity' | translate }}
               </button>
-              <button
-                type="button"
-                class="px-3 py-1 rounded-lg text-xs transition-all cursor-pointer font-medium"
-                [class.bg-(--tui-background-base)]="sortBy() === 'date'"
-                [class.text-(--tui-text-primary)]="sortBy() === 'date'"
-                [class.shadow-xs]="sortBy() === 'date'"
-                [class.text-(--tui-text-secondary)]="sortBy() !== 'date'"
-                (click)="sortBy.set('date')"
-              >
+              <button type="button" (click)="sortBy.set('date')">
                 {{ 'admin.errorLogs.sortDate' | translate }}
               </button>
-            </div>
+            </tui-segmented>
           </div>
         </div>
 

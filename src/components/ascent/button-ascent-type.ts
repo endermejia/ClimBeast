@@ -21,10 +21,8 @@ import { AscentType } from '../../models';
       tuiIconButton
       type="button"
       [size]="size()"
-      class="transition-transform active:scale-95 rounded-full!"
-      [style.background]="active() ? info.background : ''"
-      [class.text-(--tui-text-primary-on-accent-1)!]="active()"
-      [appearance]="active() ? 'none' : 'neutral'"
+      [appearance]="active() ? info.appearance : 'neutral'"
+      [tuiAppearanceMode]="active() ? 'checked' : null"
     >
       <tui-icon [icon]="info.icon" />
     </button>

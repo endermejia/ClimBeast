@@ -530,7 +530,7 @@ const SORT_OPTIONS: readonly SortOptionItem[] = [
                         iconStart="@tui.trash"
                         tuiIconButton
                         type="button"
-                        class="rounded-full! shrink-0"
+                        class="shrink-0"
                         [title]="'admin.users.delete' | translate"
                         (click.zoneless)="deleteUser(user)"
                       >

@@ -98,7 +98,6 @@ export interface AscentCardUser {
               tuiButton
               size="s"
               appearance="secondary-grayscale"
-              class="rounded-full!"
               [disabled]="loading()"
               [iconStart]="loading() ? '@tui.loader' : ''"
               (click)="unfollow(userId(), user()?.name || 'User')"
@@ -110,7 +109,6 @@ export interface AscentCardUser {
               tuiButton
               size="s"
               appearance="action"
-              class="rounded-full!"
               [disabled]="loading()"
               [iconStart]="loading() ? '@tui.loader' : ''"
               (click)="follow(userId())"
@@ -147,7 +145,6 @@ export interface AscentCardUser {
           tuiButton
           size="s"
           appearance="secondary-grayscale"
-          class="rounded-full!"
           (click)="editClick.emit()"
         >
           {{ 'edit' | translate }}

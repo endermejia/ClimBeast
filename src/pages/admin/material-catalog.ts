@@ -49,10 +49,9 @@ import type { MaterialCatalogItem } from '../../models';
 
           <button
             tuiIconButton
-            appearance="accent"
+            appearance="primary"
             size="s"
             type="button"
-            class="rounded-xl! bg-(--tui-background-accent-1)! text-(--tui-background-base)!"
             (click)="openCreateItem()"
             [attr.aria-label]="'admin.materialCatalog.newItem' | translate"
           >

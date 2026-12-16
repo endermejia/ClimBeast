@@ -225,7 +225,7 @@ import type { TopoRouteRow } from './topo.types';
                                     aria-hidden="true"
                                     [size]="mobile ? 's' : 'm'"
                                     [tuiSkeleton]="true"
-                                    class="rounded-full! pointer-events-none"
+                                    class="pointer-events-none"
                                   >
                                     &nbsp;
                                   </button>
@@ -322,7 +322,6 @@ import type { TopoRouteRow } from './topo.types';
                                           iconStart="@tui.arrow-up-right"
                                           appearance="flat-grayscale"
                                           size="xs"
-                                          class="rounded-full! shrink-0 opacity-70 hover:opacity-100! focus-visible:opacity-100! transition-opacity"
                                           [tuiHint]="'view' | translate"
                                           (click.zoneless)="
                                             $event.stopPropagation()
@@ -422,7 +421,6 @@ import type { TopoRouteRow } from './topo.types';
                                       [size]="mobile ? 's' : 'm'"
                                       appearance="neutral"
                                       iconStart="@tui.circle-plus"
-                                      class="rounded-full!"
                                       [tuiHint]="'ascent.new' | translate"
                                       (click.zoneless)="
                                         onLogAscent(item._ref);

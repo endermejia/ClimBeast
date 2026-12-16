@@ -62,7 +62,6 @@ import { UbicacionDropdownComponent } from '../ui/ubicacion-dropdown';
                 iconStart="@tui.square-pen"
                 tuiIconButton
                 type="button"
-                class="rounded-full!"
                 (click.zoneless)="openEditParking(p)"
               >
                 {{ 'edit' | translate }}
@@ -74,7 +73,6 @@ import { UbicacionDropdownComponent } from '../ui/ubicacion-dropdown';
                   iconStart="@tui.unlink"
                   tuiIconButton
                   type="button"
-                  class="rounded-full!"
                   (click.zoneless)="removeParking(p)"
                 >
                   {{ 'remove' | translate }}

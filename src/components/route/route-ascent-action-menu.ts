@@ -13,14 +13,8 @@ import { TranslatePipe } from '@ngx-translate/core';
       type="button"
       [size]="size()"
       [appearance]="buttonAppearance()"
+      [tuiAppearanceMode]="isAttemptProject() ? 'checked' : null"
       [iconStart]="buttonIcon()"
-      [style.background]="
-        isAttemptProject() ? 'var(--tui-status-neutral)' : null
-      "
-      [class.text-(--tui-text-primary-on-accent-1)!]="isAttemptProject()"
-      [class.transition-transform]="isAttemptProject()"
-      [class.active:scale-95]="isAttemptProject()"
-      class="rounded-full!"
       [tuiDropdown]="actionMenu"
       tuiDropdownAlign="end"
       [tuiDropdownMinHeight]="140"
@@ -88,7 +82,7 @@ export class RouteAscentActionMenuComponent {
   toggleProject = output<void>();
 
   protected readonly buttonAppearance = computed(() =>
-    this.isAttemptProject() ? 'none' : this.isProject() ? 'info' : 'neutral',
+    this.isAttemptProject() ? 'neutral' : this.isProject() ? 'info' : 'neutral',
   );
 
   protected readonly buttonIcon = computed(() =>

@@ -27,8 +27,9 @@ Before committing/pushing, ensure ALL of the following pass:
 2. `npm run build` — Compiles without errors (when Node is available)
 3. `npm run lint` — ESLint passes
 4. `npm run check:imports` — Import ordering correct
-5. `npm test` — Tests pass
-6. `npm run format` — Prettier formatting
+5. `bun run check:buttons` — Taiga button appearance rules pass
+6. `npm test` — Tests pass
+7. `npm run format` — Prettier formatting
 
 ## Component & Reactivity Conventions
 
@@ -38,6 +39,17 @@ Before committing/pushing, ensure ALL of the following pass:
 - **100% Zoneless (No `NgZone`)** — The application runs with zoneless change detection (`provideZonelessChangeDetection()`) and `zone.js` is not loaded in browser polyfills. **Do NOT inject `NgZone` or use `ngZone.runOutsideAngular()` / `ngZone.run()`**. Native asynchronous browser APIs (`requestAnimationFrame`, `setTimeout`, DOM event listeners) are unpatched and do not trigger change detection. Reactivity and view updates must be driven exclusively via Angular Signals.
 - **No `subscribe()` in the app** — code must be reactive. Use Angular signals (`signal()`, `computed()`, `resource()`), `toSignal()`, `effect()`, async pipes, or `firstValueFrom()` for single promise conversions. Never use manual `.subscribe()` subscriptions.
 - `inject()` for dependency injection
+
+## Buttons — Taiga `appearance` Only, No Tailwind Style Overrides (enforced by `scripts/check-buttons.mjs`)
+
+All action buttons across the app must use Taiga UI (`tuiButton` or `tuiIconButton`) and be styled exclusively through Taiga's `appearance` (plus `tuiAppearanceMode="checked"` for solid status colors such as `positive`, `warning`, `negative`, `info`, `neutral`) and `size` (`xs` | `s` | `m` | `l`).
+
+Rules:
+
+- **Do NOT add Tailwind visual/style classes to `tuiButton` or `tuiIconButton`.** Never override Taiga's native button appearance with `rounded-*` (`rounded-full!`, `rounded-xl!`), `bg-*`, `text-*`, `border-*`, `ring-*`, `shadow-*`, `opacity-*`, `hover:*`, `active:*`, `focus:*`, `group-hover:*`, `p-*`/`px-*`/`py-*`, `h-*`, `font-*`, `transition-*`, `no-underline`, or inline `[style.background]` / `[style.color]` / `[style.border]` bindings.
+- **Pick the right Taiga `appearance` instead:** e.g. `primary`, `secondary`, `flat`, `flat-grayscale`, `flat-destructive`, `secondary-destructive`, `primary-destructive`, `outline`, `outline-grayscale`, `accent`, `neutral`, `positive`, `warning`, `negative`, `info`, `action`, `action-grayscale`, `action-destructive`, `textfield`, `floating`. For solid status buttons, pair `positive` / `warning` / `negative` / `info` / `neutral` with `tuiAppearanceMode="checked"`.
+- **Only minimal container-layout classes** are allowed on buttons when required by the parent container (`w-full`, `sm:w-auto`, `flex-1`, `grow`, `self-*`, `justify-start`, `pointer-events-*`, responsive visibility `md:hidden!` / `xl:hidden!`, positioning `relative`/`absolute`, margin `mt-*`/`ml-*`, or `.lw-button-wrap`).
+- **Do NOT hand-roll Tailwind action buttons** (`<button class="px-3 py-1.5 rounded-xl bg-... border ...">`); use `tuiButton`, `tuiIconButton`, or `tui-segmented` instead.
 
 ## Loading States — Skeletons, Never Spinners
 

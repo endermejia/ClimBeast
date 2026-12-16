@@ -269,7 +269,6 @@ import { IS_BROWSER } from '../../app/is-browser';
                     iconStart="@tui.square-pen"
                     tuiIconButton
                     type="button"
-                    class="rounded-full!"
                     (click.zoneless)="openEditParking(p)"
                   >
                     {{ 'edit' | translate }}
@@ -285,7 +284,6 @@ import { IS_BROWSER } from '../../app/is-browser';
                     tuiButton
                     type="button"
                     [iconStart]="'/image/google-maps.svg'"
-                    class="[--tui-icon-size:1.25rem] rounded-full!"
                     (click.zoneless)="
                       openExternal(
                         mapLocationUrl({

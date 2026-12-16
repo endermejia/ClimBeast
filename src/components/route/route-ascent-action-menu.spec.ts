@@ -102,8 +102,8 @@ describe('RouteAscentActionMenuComponent', () => {
       'app-route-ascent-action-menu button',
     ) as HTMLButtonElement;
 
-    expect(btn.getAttribute('data-appearance')).toBe('none');
-    expect(btn.getAttribute('style')).toContain('var(--tui-status-neutral)');
+    expect(btn.getAttribute('data-appearance')).toBe('neutral');
+    expect(btn.getAttribute('data-mode')).toBe('checked');
     expect(btn.getAttribute('style')).toContain('circle-dashed');
     expect(btn.textContent?.trim()).toBe('ascentTypes.attempt');
   });

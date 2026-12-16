@@ -101,7 +101,6 @@ import { TourHintComponent } from '../ui/tour-hint';
               appearance="action-destructive"
               size="s"
               tuiSlot="bottom"
-              class="rounded-full!"
               type="button"
               (click)="deleteAvatar.emit()"
             >

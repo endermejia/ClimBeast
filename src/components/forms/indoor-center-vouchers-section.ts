@@ -189,17 +189,15 @@ export interface IndoorCenterLocalVoucher {
                     size="s"
                     iconStart="@tui.edit"
                     type="button"
-                    class="rounded-full! text-(--tui-text-secondary)"
                     [attr.aria-label]="'edit' | translate"
                     (click.zoneless)="editLocalVoucher(v, $event)"
                   ></button>
                   <button
                     tuiIconButton
-                    appearance="flat-grayscale"
+                    appearance="flat-destructive"
                     size="s"
                     iconStart="@tui.trash"
                     type="button"
-                    class="rounded-full! text-(--tui-status-negative)"
                     [attr.aria-label]="'delete' | translate"
                     (click.zoneless)="deleteLocalVoucher(v, $event)"
                   ></button>

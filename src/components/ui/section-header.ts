@@ -127,7 +127,6 @@ export interface SectionHeaderAction {
               iconStart="@tui.heart"
               tuiIconButton
               type="button"
-              class="rounded-full!"
               (click.zoneless)="toggleLike.emit()"
             >
               {{ (liked() ? 'favorite.remove' : 'favorite.add') | translate }}
@@ -145,7 +144,6 @@ export interface SectionHeaderAction {
               iconStart="@tui.ellipsis-vertical"
               tuiIconButton
               type="button"
-              class="rounded-full!"
               [tuiDropdown]="actionsDropdown"
               [(tuiDropdownOpen)]="actionsDropdownOpen"
               [attr.aria-label]="'options' | translate"

@@ -213,7 +213,6 @@ import { IS_BROWSER } from '../../app/is-browser';
                           tuiIconButton
                           type="button"
                           iconStart="@tui.square-pen"
-                          class="rounded-full!"
                           (click.zoneless)="editParking(item)"
                         >
                           {{ 'edit' | translate }}
@@ -224,7 +223,6 @@ import { IS_BROWSER } from '../../app/is-browser';
                           tuiIconButton
                           type="button"
                           iconStart="@tui.trash"
-                          class="rounded-full!"
                           (click.zoneless)="deleteParking(item)"
                         >
                           {{ 'delete' | translate }}

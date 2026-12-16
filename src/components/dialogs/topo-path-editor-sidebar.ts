@@ -91,7 +91,6 @@ import { RoutePathMeta } from './topo-path-editor.utils';
               [appearance]="showRouteSelector() ? 'secondary' : 'flat'"
               size="s"
               iconStart="@tui.link"
-              class="rounded-full!"
               [title]="'topos.manageRoutes' | translate"
               (click)="toggleRouteSelector.emit()"
             >
@@ -104,7 +103,6 @@ import { RoutePathMeta } from './topo-path-editor.utils';
               appearance="flat"
               size="s"
               iconStart="@tui.plus"
-              class="rounded-full!"
               (click)="createNewRoute.emit()"
             >
               {{ 'new' | translate }}
@@ -230,10 +228,9 @@ import { RoutePathMeta } from './topo-path-editor.utils';
               @if (item.isSelected && canEditSelectedRoute()) {
                 <button
                   tuiIconButton
-                  appearance="flat"
+                  appearance="accent"
                   size="s"
                   iconStart="@tui.pencil"
-                  class="rounded-full! opacity-60 hover:opacity-100"
                   [title]="'edit' | translate"
                   (click)="routeEdit.emit({ route: item.tr, event: $event })"
                 >
@@ -251,11 +248,9 @@ import { RoutePathMeta } from './topo-path-editor.utils';
                   @if (item.isSelected && canEditSelectedLine()) {
                     <button
                       tuiIconButton
-                      appearance="flat"
+                      appearance="accent"
                       size="s"
                       iconStart="@tui.trash"
-                      class="rounded-full!"
-                      [class.text-white!]="true"
                       [title]="'delete' | translate"
                       (click)="
                         pathRemove.emit(item.tr); $event.stopPropagation()
@@ -270,10 +265,9 @@ import { RoutePathMeta } from './topo-path-editor.utils';
                 @if (!isIndoor() && (!item.hasPath || item.isSelected)) {
                   <button
                     tuiIconButton
-                    appearance="flat"
+                    [appearance]="item.isSelected ? 'accent' : 'flat-grayscale'"
                     size="s"
                     iconStart="@tui.unlink"
-                    class="rounded-full! opacity-60 hover:opacity-100"
                     [title]="'unlink' | translate"
                     (click)="
                       routeUnlink.emit({ route: item.tr, event: $event })

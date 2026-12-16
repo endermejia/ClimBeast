@@ -259,7 +259,7 @@ export interface TopoPathEditorConfig {
               appearance="primary"
               size="m"
               iconStart="@tui.route"
-              class="absolute top-4 left-1/2 z-40 max-w-[calc(100%_-_2rem)] -translate-x-1/2 shadow-lg"
+              class="absolute top-4 left-1/2 z-40 max-w-[calc(100%_-_2rem)] -translate-x-1/2"
               (click)="selectFirstRouteOrOpenList()"
             >
               {{ 'topos.editor.hintSelectToDraw' | translate }}
@@ -281,7 +281,6 @@ export interface TopoPathEditorConfig {
                 type="button"
                 size="xs"
                 iconStart="@tui.circle"
-                class="rounded-full!"
                 [appearance]="
                   selectedRoutePathType() === 'circle' ? 'primary' : 'flat'
                 "
@@ -296,7 +295,6 @@ export interface TopoPathEditorConfig {
                 type="button"
                 size="xs"
                 iconStart="@tui.minus"
-                class="rounded-full!"
                 [appearance]="
                   selectedRoutePathType() === 'line' ? 'primary' : 'flat'
                 "
@@ -311,7 +309,6 @@ export interface TopoPathEditorConfig {
                 type="button"
                 size="xs"
                 iconStart="@tui.arrow-right-left"
-                class="rounded-full!"
                 [appearance]="selectedRouteIsTraverse() ? 'primary' : 'flat'"
                 [title]="'topos.editor.traverse' | translate"
                 [attr.aria-label]="'topos.editor.traverse' | translate"
@@ -325,7 +322,6 @@ export interface TopoPathEditorConfig {
                   type="button"
                   size="xs"
                   iconStart="@tui.sparkles"
-                  class="rounded-full!"
                   [appearance]="showAiPanel() ? 'primary' : 'flat'"
                   [title]="'autoRoutes.singleAiTitle' | translate"
                   [attr.aria-label]="'autoRoutes.singleAiTitle' | translate"
@@ -344,7 +340,6 @@ export interface TopoPathEditorConfig {
                 size="xs"
                 appearance="flat"
                 iconStart="@tui.undo-2"
-                class="rounded-full!"
                 [disabled]="!canUndo()"
                 [title]="'undo' | translate"
                 [attr.aria-label]="'undo' | translate"
@@ -358,7 +353,6 @@ export interface TopoPathEditorConfig {
                 size="xs"
                 appearance="flat"
                 iconStart="@tui.trash"
-                class="rounded-full!"
                 [disabled]="!hasDraftPoints()"
                 [title]="'topos.editor.clearPath' | translate"
                 [attr.aria-label]="'topos.editor.clearPath' | translate"
@@ -372,7 +366,6 @@ export interface TopoPathEditorConfig {
                 size="xs"
                 appearance="flat"
                 iconStart="@tui.circle-help"
-                class="rounded-full!"
                 [title]="'topos.editor.instructions' | translate"
                 [attr.aria-label]="'topos.editor.instructions' | translate"
                 (click)="openSingleRouteSetup()"
@@ -390,7 +383,7 @@ export interface TopoPathEditorConfig {
               size="s"
               [appearance]="showAiPanel() ? 'primary' : 'secondary'"
               iconStart="@tui.sparkles"
-              class="absolute top-3 right-3 z-30 rounded-full! shadow-lg"
+              class="absolute top-3 right-3 z-30"
               (mousedown.zoneless)="$event.stopPropagation()"
               (touchstart.zoneless)="$event.stopPropagation()"
               (click)="toggleAiPanel()"
@@ -419,7 +412,6 @@ export interface TopoPathEditorConfig {
                   size="xs"
                   appearance="flat"
                   iconStart="@tui.x"
-                  class="rounded-full!"
                   (click)="showAiPanel.set(false)"
                 >
                   {{ 'close' | translate }}

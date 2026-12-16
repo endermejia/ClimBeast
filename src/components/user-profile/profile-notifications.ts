@@ -64,7 +64,6 @@ interface NotificationCategory {
             [appearance]="active ? 'secondary' : 'outline'"
             [iconStart]="active ? '@tui.check' : ''"
             [disabled]="!enabled()"
-            class="rounded-full!"
             [attr.aria-pressed]="active"
             (click)="
               preferenceChange.emit({ key: category.key, value: !active })

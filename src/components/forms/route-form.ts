@@ -259,7 +259,7 @@ interface RouteFormModel {
                 size="m"
                 appearance="secondary"
                 iconStart="@tui.minus"
-                class="rounded-full! shrink-0"
+                class="shrink-0"
                 (click)="changeGrade(-1)"
               >
                 -
@@ -290,7 +290,7 @@ interface RouteFormModel {
                 size="m"
                 appearance="secondary"
                 iconStart="@tui.plus"
-                class="rounded-full! shrink-0"
+                class="shrink-0"
                 (click)="changeGrade(1)"
               >
                 +

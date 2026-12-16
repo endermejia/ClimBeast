@@ -346,12 +346,12 @@ const PAGE_SIZE = 20;
                           @if (canEditAsAdmin) {
                             <button
                               tuiIconButton
-                              appearance="flat"
+                              appearance="flat-grayscale"
                               size="xs"
                               type="button"
                               iconStart="@tui.x"
                               [attr.aria-label]="'delete' | translate"
-                              class="opacity-0 group-hover:opacity-50 hover:opacity-100! transition-opacity -mr-1"
+                              class="-mr-1"
                               (click.zoneless)="removeAdmin(admin.user_id)"
                             ></button>
                           }

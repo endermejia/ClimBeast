@@ -16,7 +16,6 @@ import { TranslatePipe } from '@ngx-translate/core';
           appearance="accent"
           size="s"
           type="button"
-          class="rounded-xl!"
           (click)="editClicked.emit()"
           [attr.aria-label]="'edit' | translate"
         >
@@ -28,7 +27,6 @@ import { TranslatePipe } from '@ngx-translate/core';
           appearance="negative"
           size="s"
           type="button"
-          class="rounded-xl!"
           (click)="deleteClicked.emit()"
           [attr.aria-label]="'delete' | translate"
         >

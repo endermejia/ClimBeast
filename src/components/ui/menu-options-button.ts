@@ -108,7 +108,6 @@ import { MenuOptionsDropdownComponent } from './menu-options-dropdown';
           [iconStart]="icon()"
           [tuiSkeleton]="loading()"
           type="button"
-          class="transition-colors"
           (click)="open.set(!open())"
         >
           <span class="tui-sr-only">{{ 'more' | translate }}</span>

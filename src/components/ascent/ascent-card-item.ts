@@ -152,7 +152,6 @@ import { AscentTypeComponent } from './ascent-type';
                     tuiButton
                     size="xs"
                     appearance="secondary-grayscale"
-                    class="rounded-full!"
                     (click)="editAscent()"
                   >
                     {{ 'edit' | translate }}

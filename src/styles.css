@@ -97,6 +97,12 @@ textarea,
   background-color: var(--tui-status-negative-pale) !important;
 }
 
+/* Ensure iconStart/iconEnd pseudo-elements inherit contrast text color on checked status appearances */
+[tuiAppearance][data-mode~="checked"]::before,
+[tuiAppearance][data-mode~="checked"]::after {
+  color: inherit;
+}
+
 th[tuiTh] {
   color: currentColor;
   font-weight: 600;

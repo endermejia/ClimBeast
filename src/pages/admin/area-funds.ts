@@ -258,7 +258,6 @@ const AREA_TYPE_APPEARANCE_MAP: Record<AreaType, string> = {
                     tuiButton
                     size="s"
                     appearance="textfield"
-                    class="no-underline text-inherit"
                   >
                     <tui-icon icon="@tui.external-link" />
                     {{ 'admin.areaFunds.viewArea' | translate }}

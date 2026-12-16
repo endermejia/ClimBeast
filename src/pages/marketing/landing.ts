@@ -190,8 +190,8 @@ import { VERTICAL_LIFE_GRADES } from '../../models';
                     <button
                       tuiButton
                       type="button"
+                      size="xs"
                       appearance="action-grayscale"
-                      class="pr-1! pl-1! h-auto!"
                     >
                       14
                     </button>
@@ -206,8 +206,8 @@ import { VERTICAL_LIFE_GRADES } from '../../models';
                     <button
                       tuiButton
                       type="button"
+                      size="xs"
                       appearance="action-grayscale"
-                      class="pr-1! pl-1! h-auto!"
                     >
                       3
                     </button>

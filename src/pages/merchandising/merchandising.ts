@@ -138,10 +138,9 @@ import { IS_BROWSER } from '../../app/is-browser';
             @if (isAdmin()) {
               <button
                 tuiIconButton
-                appearance="accent"
+                appearance="primary"
                 size="s"
                 type="button"
-                class="rounded-xl! bg-(--tui-background-accent-1)! text-(--tui-background-base)!"
                 (click)="editItem()"
               >
                 <tui-icon icon="@tui.plus" />

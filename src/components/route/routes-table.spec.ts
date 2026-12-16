@@ -552,10 +552,8 @@ describe('RoutesTableComponent actions column (project vs ascent)', () => {
 
     expect(ascentBtn).toBeNull();
     expect(actionBtn).not.toBeNull();
-    expect(actionBtn?.getAttribute('data-appearance')).toBe('none');
-    expect(actionBtn?.getAttribute('style')).toContain(
-      'var(--tui-status-neutral)',
-    );
+    expect(actionBtn?.getAttribute('data-appearance')).toBe('neutral');
+    expect(actionBtn?.getAttribute('data-mode')).toBe('checked');
   });
 
   it('shows ascent button when route has attempt ascent and is not a project', async () => {

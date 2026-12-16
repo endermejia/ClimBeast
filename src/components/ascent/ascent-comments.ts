@@ -43,14 +43,11 @@ import { reactToObservable } from '../../utils';
           <button
             tuiButton
             type="button"
-            [size]="size()"
+            [size]="size() === 's' ? 'xs' : 's'"
             appearance="action-grayscale"
-            class="px-1! text-center tabular-nums h-auto!"
-            [class.min-w-6!]="size() === 's'"
-            [class.min-w-7!]="size() !== 's'"
             (click)="showComments($event)"
           >
-            {{ count }}
+            <span class="tabular-nums">{{ count }}</span>
           </button>
         }
       </div>
