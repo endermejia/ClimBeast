@@ -64,7 +64,13 @@ import {
 } from '../../models';
 
 import { CACHE_KEYS } from '../../constants';
-import { gradeToNumber, sectorSlug, slugify } from '../../utils';
+import {
+  gradeToNumber,
+  SEARCH_GROUP_PAGE_SIZE,
+  sectorSlug,
+  slugify,
+  sortSearchGroups,
+} from '../../utils';
 
 import { GradeComponent } from './avatar-grade';
 import { TourHintComponent } from './tour-hint';
@@ -413,6 +419,37 @@ import { TourHintComponent } from './tour-hint';
                     </ng-template>
 
                     @let highlightHref = tourHighlightHref();
+                    <ng-template #groupFooter let-group>
+                      @if (group.isLoadingMore) {
+                        @for (_ of [1, 2]; track $index) {
+                          <div class="px-3 py-2 flex items-center gap-3">
+                            <span
+                              class="size-6 rounded-full shrink-0"
+                              [tuiSkeleton]="true"
+                            ></span>
+                            <span
+                              class="h-4 flex-1 max-w-48 rounded"
+                              [tuiSkeleton]="true"
+                            ></span>
+                          </div>
+                        }
+                      } @else if (group.canLoadMore) {
+                        <button
+                          type="button"
+                          tuiOption
+                          class="text-xs font-medium text-(--tui-text-action) justify-center!"
+                          (mousedown)="$event.preventDefault()"
+                          (click)="onLoadMoreGroup(group.key, $event)"
+                        >
+                          <tui-icon
+                            icon="@tui.chevron-down"
+                            class="text-sm mr-1"
+                          />
+                          {{ 'search.showMore' | translate }}
+                        </button>
+                      }
+                    </ng-template>
+
                     @if (
                       groupedResults().length > 1 && activeSearchTab() === 0
                     ) {
@@ -420,7 +457,7 @@ import { TourHintComponent } from './tour-hint';
                       @for (group of groupedResults(); track group.key) {
                         <tui-opt-group [label]="group.key | translate">
                           @for (
-                            item of group.items;
+                            item of group.visibleItems;
                             track item.href + item.type + item.title
                           ) {
                             <ng-container
@@ -435,6 +472,12 @@ import { TourHintComponent } from './tour-hint';
                               "
                             />
                           }
+                          <ng-container
+                            *ngTemplateOutlet="
+                              groupFooter;
+                              context: { $implicit: group }
+                            "
+                          />
                         </tui-opt-group>
                       }
                     } @else {
@@ -444,7 +487,7 @@ import { TourHintComponent } from './tour-hint';
                         groupedResults()[activeSearchTab() - tabOffset];
                       @if (activeGroup) {
                         @for (
-                          item of activeGroup.items;
+                          item of activeGroup.visibleItems;
                           track item.href + item.type + item.title
                         ) {
                           <ng-container
@@ -459,6 +502,12 @@ import { TourHintComponent } from './tour-hint';
                             "
                           />
                         }
+                        <ng-container
+                          *ngTemplateOutlet="
+                            groupFooter;
+                            context: { $implicit: activeGroup }
+                          "
+                        />
                       }
                     }
                   </tui-data-list>
@@ -492,6 +541,11 @@ export class SearchDropdownComponent {
   readonly searchValue = signal('');
   readonly searchOpen = signal(false);
   protected activeSearchTab = signal(0);
+
+  private readonly groupVisibleLimit = signal<Record<string, number>>({});
+  private readonly extraGroupItems = signal<Record<string, SearchItem[]>>({});
+  private readonly loadingMoreGroups = signal<Record<string, boolean>>({});
+  private readonly exhaustedGroups = signal<Record<string, boolean>>({});
 
   /**
    * El catálogo de la tienda solo se pide la primera vez que se abre el
@@ -555,6 +609,15 @@ export class SearchDropdownComponent {
     });
 
     effect(() => {
+      // Reset per-group pagination whenever new search results arrive
+      this.results();
+      this.groupVisibleLimit.set({});
+      this.extraGroupItems.set({});
+      this.loadingMoreGroups.set({});
+      this.exhaustedGroups.set({});
+    });
+
+    effect(() => {
       if (this.groupedResults().length <= 1) {
         this.activeSearchTab.set(0);
       }
@@ -578,20 +641,34 @@ export class SearchDropdownComponent {
     const data = this.results();
     if (!data) return [];
 
-    const groups = Object.entries(data)
+    const query = this.searchValue().trim();
+    const extras = this.extraGroupItems();
+    const limits = this.groupVisibleLimit();
+    const loadingMap = this.loadingMoreGroups();
+    const exhaustedMap = this.exhaustedGroups();
+
+    const rawGroups = Object.entries(data)
       .filter(([, items]) => items.length > 0)
-      .map(([key, items]) => ({
-        key,
-        items: items as readonly SearchItem[],
-      }));
+      .map(([key, items]) => {
+        const extra = extras[key] ?? [];
+        if (extra.length === 0) {
+          return { key, items: items as readonly SearchItem[] };
+        }
+        const seen = new Set(items.map((i) => i.href).filter(Boolean));
+        const merged = [
+          ...items,
+          ...extra.filter((i) => !i.href || !seen.has(i.href)),
+        ];
+        return { key, items: merged as readonly SearchItem[] };
+      });
 
     // Artículos de la tienda que encajan con la búsqueda.
     const shopItems = this.shopResults();
     if (shopItems.length > 0) {
-      groups.push({ key: 'search.shop.title', items: shopItems });
+      rawGroups.push({ key: 'search.shop.title', items: shopItems });
     }
 
-    const hasOtherResults = groups.some(({ items }) =>
+    const hasOtherResults = rawGroups.some(({ items }) =>
       items.some(
         (item) =>
           !item.type?.startsWith('create-') &&
@@ -599,19 +676,109 @@ export class SearchDropdownComponent {
       ),
     );
 
-    if (!hasOtherResults) return groups;
+    const filteredGroups = !hasOtherResults
+      ? rawGroups
+      : rawGroups
+          .map((group) => ({
+            ...group,
+            items: group.items.filter(
+              (item) =>
+                !item.type?.startsWith('create-') &&
+                !item.type?.startsWith('import-'),
+            ),
+          }))
+          .filter(({ items }) => items.length > 0);
 
-    return groups
-      .map((group) => ({
+    const sorted = sortSearchGroups(filteredGroups, query);
+
+    return sorted.map((group) => {
+      const limit = limits[group.key] ?? SEARCH_GROUP_PAGE_SIZE;
+      const visibleItems = group.items.slice(0, limit);
+      const hasBufferedMore = group.items.length > limit;
+      const isRemoteGroup = group.key !== 'search.shop.title';
+      const hasRealItems = group.items.some(
+        (item) =>
+          !item.type?.startsWith('create-') &&
+          !item.type?.startsWith('import-'),
+      );
+      const canFetchMore =
+        isRemoteGroup &&
+        hasRealItems &&
+        group.items.length >= SEARCH_GROUP_PAGE_SIZE &&
+        !exhaustedMap[group.key];
+
+      return {
         ...group,
-        items: group.items.filter(
-          (item) =>
-            !item.type?.startsWith('create-') &&
-            !item.type?.startsWith('import-'),
-        ),
-      }))
-      .filter(({ items }) => items.length > 0);
+        visibleItems,
+        canLoadMore: hasBufferedMore || canFetchMore,
+        isLoadingMore: Boolean(loadingMap[group.key]),
+      };
+    });
   });
+
+  protected async onLoadMoreGroup(
+    groupKey: string,
+    event: Event,
+  ): Promise<void> {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const group = this.groupedResults().find((g) => g.key === groupKey);
+    if (!group || group.isLoadingMore) return;
+
+    const currentLimit =
+      this.groupVisibleLimit()[groupKey] ?? SEARCH_GROUP_PAGE_SIZE;
+    const nextLimit = currentLimit + SEARCH_GROUP_PAGE_SIZE;
+
+    // If we already have enough buffered items in memory, reveal the next page immediately
+    if (group.items.length >= nextLimit) {
+      this.groupVisibleLimit.update((m) => ({ ...m, [groupKey]: nextLimit }));
+      return;
+    }
+
+    // Shop items are local-only
+    if (groupKey === 'search.shop.title') {
+      this.groupVisibleLimit.update((m) => ({ ...m, [groupKey]: nextLimit }));
+      this.exhaustedGroups.update((m) => ({ ...m, [groupKey]: true }));
+      return;
+    }
+
+    // Fetch additional matches for this group from Supabase
+    const query = this.searchValue().trim();
+    const existingHrefs = new Set(
+      group.items.map((i) => i.href).filter(Boolean),
+    );
+    const neededFromDb = nextLimit - group.items.length;
+
+    this.loadingMoreGroups.update((m) => ({ ...m, [groupKey]: true }));
+    try {
+      const { items, hasMore } = await this.searchService.loadMoreForGroup(
+        groupKey,
+        query,
+        existingHrefs,
+        Math.max(SEARCH_GROUP_PAGE_SIZE, neededFromDb),
+      );
+
+      // Ignore stale result if the user already changed the query
+      if (this.searchValue().trim() !== query) return;
+
+      if (items.length > 0) {
+        this.extraGroupItems.update((m) => ({
+          ...m,
+          [groupKey]: [...(m[groupKey] ?? []), ...items],
+        }));
+      }
+      this.groupVisibleLimit.update((m) => ({ ...m, [groupKey]: nextLimit }));
+      if (!hasMore || items.length === 0) {
+        this.exhaustedGroups.update((m) => ({ ...m, [groupKey]: true }));
+      }
+    } catch (err) {
+      console.error('[SearchDropdown] Failed loading more results', err);
+      this.exhaustedGroups.update((m) => ({ ...m, [groupKey]: true }));
+    } finally {
+      this.loadingMoreGroups.update((m) => ({ ...m, [groupKey]: false }));
+    }
+  }
 
   protected readonly totalResults = computed(() =>
     this.groupedResults().reduce(

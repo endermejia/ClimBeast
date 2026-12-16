@@ -9,6 +9,8 @@ export interface SearchItem {
   difficulty?: string;
   grade?: number;
   climbing_kind?: ClimbingKind;
+  ascentCount?: number;
+  score?: number;
   data?: unknown;
 }
 
