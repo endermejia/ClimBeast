@@ -717,9 +717,11 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     expect(el.querySelector('[data-single-route-setup]')).toBeNull();
     expect(el.querySelector('[data-single-route-toolbar]')).not.toBeNull();
     expect(el.querySelector('button[iconStart="@tui.x"]')).toBeNull();
+    expect(el.querySelector('h2')).toBeNull();
+    expect(el.querySelector('#quick-ai-route-name')).toBeNull();
 
     const rollBtn = el.querySelector(
-      'button[iconStart="@tui.shuffle"]',
+      'footer.editor-footer button[iconStart="@tui.shuffle"]',
     ) as HTMLButtonElement | null;
     expect(rollBtn).not.toBeNull();
     expect(rollBtn?.getAttribute('data-size')).toBe('l');
@@ -727,7 +729,7 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     const footerButtons = Array.from(
       el.querySelectorAll('footer.editor-footer button[tuiButton]'),
     );
-    expect(footerButtons).toHaveLength(2);
+    expect(footerButtons).toHaveLength(3);
 
     const draft = component.selectedRoute()!;
     expect(
@@ -738,7 +740,6 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
 
     expect(mockIndoorService.createRoute).toHaveBeenCalled();
     expect(mockUpsert).toHaveBeenCalled();
-    expect(mockIndoorService.createRouteAscent).toHaveBeenCalled();
     expect(completeWith).toHaveBeenCalledWith(
       expect.objectContaining({ saved: true }),
     );

@@ -19,13 +19,11 @@ import {
   TuiDialogContext,
   TuiDropdown,
   TuiIcon,
-  TuiInput,
   TuiLabel,
   TuiLoader,
   TuiTextfield,
 } from '@taiga-ui/core';
 import {
-  TuiBadge,
   TuiChevron,
   TuiDataListWrapper,
   TuiInputNumber,
@@ -69,7 +67,6 @@ import {
 import {
   addPointToPath,
   attachWheelListener,
-  calculateRouteMoves,
   constrainTranslation,
   cyclePointState,
   generateSingleSprayWallRoute,
@@ -160,14 +157,6 @@ function formatTodayDate(): string {
   return `${dd}/${mm}/${yyyy}`;
 }
 
-function formatTodayIso(): string {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
-}
-
 @Component({
   selector: 'app-topo-path-editor-dialog',
   imports: [
@@ -176,14 +165,12 @@ function formatTodayIso(): string {
     TopoPathEditorSidebarComponent,
     TopoPathEditorSvgComponent,
     TranslateModule,
-    TuiBadge,
     TuiButton,
     TuiCheckbox,
     TuiChevron,
     TuiDataListWrapper,
     TuiDropdown,
     TuiIcon,
-    TuiInput,
     TuiInputNumber,
     TuiLabel,
     TuiLoader,
@@ -192,63 +179,53 @@ function formatTodayIso(): string {
     TuiTextfield,
   ],
   template: `
+    <ng-template #gradeOptionTpl let-grade>
+      <app-grade [grade]="grade" [kind]="boulderKind" size="s" />
+    </ng-template>
+
     <div class="editor-root">
-      <!-- ═════════════════════ QUICK AI HEADER BAR ═════════════════════ -->
+      <!-- ═════════════════════ QUICK AI CONTROLS BAR ═════════════════════ -->
       @if (isQuickAiMode()) {
         <div
-          class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-(--tui-border-normal) bg-(--tui-background-base)"
+          class="shrink-0 grid grid-cols-2 gap-2 w-full px-3 py-2 border-b border-(--tui-border-normal) bg-(--tui-background-base)"
         >
-          <div class="flex items-center gap-2 min-w-0">
-            <tui-icon icon="@tui.sparkles" class="text-base shrink-0" />
-            <h2 class="text-sm sm:text-base font-bold truncate m-0">
-              {{ 'autoRoutes.quickTitle' | translate }}
-            </h2>
-            <app-grade [grade]="aiGrade()" [kind]="boulderKind" size="xs" />
-            @if (draftPointCount() >= 2) {
-              <span tuiBadge size="s" appearance="neutral" class="shrink-0">
-                {{ draftMovesCount() }}
-                {{ 'autoRoutes.movesUnit' | translate }}
-              </span>
-            }
-          </div>
+          <tui-textfield
+            tuiChevron
+            [stringify]="aiGradeStringify"
+            [content]="gradeOptionTpl"
+            class="w-full min-w-0"
+          >
+            <label tuiLabel for="quick-ai-grade">{{
+              'autoRoutes.approxGrade' | translate
+            }}</label>
+            <input
+              tuiSelect
+              id="quick-ai-grade"
+              [ngModel]="aiGrade()"
+              (ngModelChange)="onQuickAiGradeChange($event)"
+            />
+            <tui-data-list-wrapper
+              *tuiDropdown
+              new
+              [items]="aiGradeValues"
+              [itemContent]="gradeOptionTpl"
+            />
+          </tui-textfield>
 
-          <div class="flex items-center gap-2">
-            <div class="w-28 sm:w-32">
-              <tui-textfield tuiChevron [stringify]="aiGradeStringify">
-                <label tuiLabel for="quick-ai-grade">{{
-                  'autoRoutes.approxGrade' | translate
-                }}</label>
-                <input
-                  tuiSelect
-                  id="quick-ai-grade"
-                  [ngModel]="aiGrade()"
-                  (ngModelChange)="onQuickAiGradeChange($event)"
-                />
-                <tui-data-list-wrapper
-                  *tuiDropdown
-                  new
-                  [items]="aiGradeValues"
-                />
-              </tui-textfield>
-            </div>
-
-            <div class="w-28 sm:w-32">
-              <tui-textfield>
-                <label tuiLabel for="quick-ai-moves">{{
-                  'autoRoutes.movesCount' | translate
-                }}</label>
-                <input
-                  tuiInputNumber
-                  id="quick-ai-moves"
-                  [min]="selectedRouteIsTraverse() ? 5 : 3"
-                  [max]="25"
-                  [step]="1"
-                  [ngModel]="aiMovesCount()"
-                  (ngModelChange)="onQuickAiMovesChange($event)"
-                />
-              </tui-textfield>
-            </div>
-          </div>
+          <tui-textfield class="w-full min-w-0">
+            <label tuiLabel for="quick-ai-moves">{{
+              'autoRoutes.movesCount' | translate
+            }}</label>
+            <input
+              tuiInputNumber
+              id="quick-ai-moves"
+              [min]="selectedRouteIsTraverse() ? 5 : 3"
+              [max]="25"
+              [step]="1"
+              [ngModel]="aiMovesCount()"
+              (ngModelChange)="onQuickAiMovesChange($event)"
+            />
+          </tui-textfield>
         </div>
       }
 
@@ -471,24 +448,6 @@ function formatTodayIso(): string {
             </div>
           }
 
-          <!-- Prominent centered "Roll another" button in Quick AI mode -->
-          @if (isQuickAiMode() && singleRouteStep() === 'draw' && !loading()) {
-            <button
-              tuiButton
-              type="button"
-              size="l"
-              appearance="accent"
-              iconStart="@tui.shuffle"
-              class="absolute bottom-4 left-1/2 -translate-x-1/2 z-30"
-              [disabled]="loading()"
-              (mousedown.zoneless)="$event.stopPropagation()"
-              (touchstart.zoneless)="$event.stopPropagation()"
-              (click)="generateAiRoute()"
-            >
-              {{ 'autoRoutes.rollAnother' | translate }}
-            </button>
-          }
-
           <!-- Floating AI trigger in standard editor mode when an indoor route is selected -->
           @if (!isSingleRouteMode() && canUseAiRouteGenerator() && !loading()) {
             <button
@@ -533,7 +492,11 @@ function formatTodayIso(): string {
               </div>
 
               <div class="grid grid-cols-2 gap-2">
-                <tui-textfield tuiChevron [stringify]="aiGradeStringify">
+                <tui-textfield
+                  tuiChevron
+                  [stringify]="aiGradeStringify"
+                  [content]="gradeOptionTpl"
+                >
                   <label tuiLabel for="ai-single-grade">{{
                     'autoRoutes.approxGrade' | translate
                   }}</label>
@@ -547,6 +510,7 @@ function formatTodayIso(): string {
                     *tuiDropdown
                     new
                     [items]="aiGradeValues"
+                    [itemContent]="gradeOptionTpl"
                   />
                 </tui-textfield>
 
@@ -793,44 +757,49 @@ function formatTodayIso(): string {
         [class.editor-footer--quick]="isQuickAiMode()"
       >
         @if (isQuickAiMode()) {
-          @if (canCreateQuickRoute()) {
-            <div
-              class="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0 w-full sm:w-auto"
+          <div class="justify-self-start">
+            <button
+              tuiButton
+              type="button"
+              appearance="flat"
+              size="m"
+              [disabled]="loading()"
+              (click)="close()"
             >
-              <div class="flex-1 min-w-0">
-                <tui-textfield>
-                  <label tuiLabel for="quick-ai-route-name">{{
-                    'routes.name' | translate
-                  }}</label>
-                  <input
-                    tuiInput
-                    id="quick-ai-route-name"
-                    autocomplete="off"
-                    [ngModel]="quickRouteName()"
-                    (ngModelChange)="onQuickRouteNameInput($event)"
-                  />
-                </tui-textfield>
-              </div>
-              <label
-                class="flex items-center gap-2 cursor-pointer text-xs shrink-0"
+              {{ 'cancel' | translate }}
+            </button>
+          </div>
+
+          <div class="justify-self-center">
+            <button
+              tuiButton
+              type="button"
+              size="l"
+              appearance="accent"
+              iconStart="@tui.shuffle"
+              [disabled]="loading()"
+              (click)="generateAiRoute()"
+            >
+              {{ 'autoRoutes.rollAnother' | translate }}
+            </button>
+          </div>
+
+          <div class="justify-self-end">
+            @if (canCreateQuickRoute()) {
+              <button
+                tuiButton
+                type="button"
+                appearance="primary"
+                size="m"
+                [disabled]="loading() || draftPointCount() < 2"
+                (click)="saveAll()"
               >
-                <input
-                  tuiCheckbox
-                  type="checkbox"
-                  [ngModel]="quickLogAsSent()"
-                  (ngModelChange)="quickLogAsSent.set($event)"
-                />
-                <span>{{ 'autoRoutes.logAsSent' | translate }}</span>
-              </label>
-              @if (draftPointCount() < 2) {
-                <span
-                  class="text-xs font-medium text-(--tui-text-secondary) shrink-0"
-                >
-                  {{ 'topos.editor.drawAtLeastOnePoint' | translate }}
-                </span>
-              }
-            </div>
-          } @else {
+                {{ 'create' | translate }}
+              </button>
+            }
+          </div>
+        } @else {
+          @if (isSingleRouteMode()) {
             <div
               class="text-xs font-medium text-(--tui-text-secondary) truncate"
             >
@@ -843,78 +812,51 @@ function formatTodayIso(): string {
                 {{ 'topos.editor.drawAtLeastOnePoint' | translate }}
               }
             </div>
+          } @else {
+            <div class="footer-actions-left xl:hidden!">
+              <button
+                tuiIconButton
+                appearance="flat"
+                size="m"
+                class="xl:hidden!"
+                type="button"
+                [iconStart]="sidebarOpen() ? '@tui.x' : '@tui.list'"
+                [attr.aria-label]="
+                  (sidebarOpen() ? 'close' : 'routes') | translate
+                "
+                (click)="toggleSidebar()"
+              >
+                {{ (sidebarOpen() ? 'close' : 'routes') | translate }}
+              </button>
+            </div>
           }
-        } @else if (isSingleRouteMode()) {
-          <div class="text-xs font-medium text-(--tui-text-secondary) truncate">
-            @if (draftPointCount() >= 2) {
-              {{
-                'topos.editor.pointsCount'
-                  | translate: { count: draftPointCount() }
-              }}
-            } @else {
-              {{ 'topos.editor.drawAtLeastOnePoint' | translate }}
-            }
-          </div>
-        } @else {
-          <div class="footer-actions-left xl:hidden!">
+
+          <div class="footer-actions-right">
             <button
-              tuiIconButton
+              tuiButton
+              type="button"
               appearance="flat"
               size="m"
-              class="xl:hidden!"
-              type="button"
-              [iconStart]="sidebarOpen() ? '@tui.x' : '@tui.list'"
-              [attr.aria-label]="
-                (sidebarOpen() ? 'close' : 'routes') | translate
-              "
-              (click)="toggleSidebar()"
+              [disabled]="loading()"
+              (click)="close()"
             >
-              {{ (sidebarOpen() ? 'close' : 'routes') | translate }}
+              {{ 'cancel' | translate }}
             </button>
-          </div>
-        }
-
-        <div class="footer-actions-right">
-          <button
-            tuiButton
-            type="button"
-            appearance="flat"
-            size="m"
-            [disabled]="loading()"
-            (click)="close()"
-          >
-            {{ 'cancel' | translate }}
-          </button>
-          @if (!isQuickAiMode() || canCreateQuickRoute()) {
             <button
               tuiButton
               type="button"
               appearance="primary"
               size="m"
-              [iconStart]="isQuickAiMode() ? '@tui.check' : ''"
-              [iconEnd]="
-                isSingleRouteMode() && !isQuickAiMode()
-                  ? '@tui.arrow-right'
-                  : ''
-              "
+              [iconEnd]="isSingleRouteMode() ? '@tui.arrow-right' : ''"
               [disabled]="
-                loading() ||
-                (isSingleRouteMode() && draftPointCount() < 2) ||
-                (isQuickAiMode() && !quickRouteName().trim())
+                loading() || (isSingleRouteMode() && draftPointCount() < 2)
               "
               (click)="saveAll()"
             >
-              {{
-                (isQuickAiMode()
-                  ? 'create'
-                  : isSingleRouteMode()
-                    ? 'next'
-                    : 'save'
-                ) | translate
-              }}
+              {{ (isSingleRouteMode() ? 'next' : 'save') | translate }}
             </button>
-          }
-        </div>
+          </div>
+        }
       </footer>
     </div>
   `,
@@ -953,8 +895,19 @@ function formatTodayIso(): string {
     }
 
     .editor-footer--quick {
-      flex-wrap: wrap;
-      gap: 0.75rem;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.625rem 0.75rem max(0.625rem, env(safe-area-inset-bottom));
+    }
+
+    @media (max-width: 359px) {
+      .editor-footer--quick {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+      }
     }
 
     .footer-actions-left {
@@ -1298,19 +1251,6 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     return this.pathsMap.get(selected.route_id)?.points.length ?? 0;
   });
 
-  protected readonly draftMovesCount = computed<number>(() => {
-    this.pathsVersion();
-    const selected = this.selectedRoute();
-    if (!selected) return 0;
-    const entry = this.pathsMap.get(selected.route_id);
-    if (!entry) return 0;
-    return calculateRouteMoves({
-      points: entry.points,
-      type: entry.type,
-      isTraverse: entry.isTraverse,
-    });
-  });
-
   protected readonly hasDraftPoints = computed<boolean>(
     () => this.draftPointCount() > 0,
   );
@@ -1494,9 +1434,6 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   protected readonly aiMovesCount = signal<number>(7);
   protected readonly aiIsTraverse = signal<boolean>(false);
   protected readonly aiPathType = signal<'circle' | 'line'>('circle');
-  protected readonly quickRouteName = signal<string>('');
-  protected readonly quickLogAsSent = signal<boolean>(true);
-  private hasCustomQuickRouteName = false;
   private hasManualEditsSinceRoll = false;
   private aiRollCounter = 1;
   private recentAiRolledPaths: TopoPath[] = [];
@@ -1515,24 +1452,12 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     return `${topoName} · ${formatTodayDate()} (${gradeLabel})`;
   }
 
-  private syncQuickDefaultName(): void {
-    if (!this.hasCustomQuickRouteName) {
-      this.quickRouteName.set(this.buildQuickDefaultName());
-    }
-  }
-
-  protected onQuickRouteNameInput(val: string): void {
-    this.quickRouteName.set(val);
-    this.hasCustomQuickRouteName = val.trim().length > 0;
-  }
-
   protected onQuickAiGradeChange(grade: number): void {
     this.aiGrade.set(grade);
     const selected = this.selectedRoute();
     if (selected?.route) {
       selected.route.grade = grade;
     }
-    this.syncQuickDefaultName();
     this.generateAiRoute();
   }
 
@@ -1882,7 +1807,6 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.selectedRoute.set(draftRoute);
       this.sidebarOpen.set(false);
       if (this.isQuickAiMode()) {
-        this.syncQuickDefaultName();
         this.generateAiRoute({ recordHistory: false });
       }
     } else {
@@ -2774,7 +2698,6 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     entry: EditorPathEntry,
     options?: {
       color?: string;
-      logSentGrade?: number;
       toastKey?: string;
     },
   ): Promise<void> {
@@ -2802,17 +2725,6 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
         .delete()
         .eq('id', newRoute.id);
       throw error;
-    }
-
-    const userId = this.supabase.authUserId();
-    if (options?.logSentGrade !== undefined && userId) {
-      await this.indoor.createRouteAscent({
-        route_id: newRoute.id,
-        user_id: userId,
-        type: 'rp',
-        grade: options.logSentGrade,
-        date: formatTodayIso(),
-      });
     }
 
     this.indoor.invalidateTopoCache(topoId);
@@ -2845,7 +2757,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     }
 
     if (this.isQuickAiMode()) {
-      const name = this.quickRouteName().trim() || this.buildQuickDefaultName();
+      const name = this.buildQuickDefaultName();
       this.loading.set(true);
       try {
         const created = await this.indoor.createRoute({
@@ -2863,7 +2775,6 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
           throw new Error('Failed to create indoor route');
         }
         await this.persistNewIndoorRoutePath(topoId, created, entry, {
-          logSentGrade: this.quickLogAsSent() ? this.aiGrade() : undefined,
           toastKey: 'autoRoutes.quickCreatedToast',
         });
       } catch (error) {
