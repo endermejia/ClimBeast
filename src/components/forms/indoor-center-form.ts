@@ -152,14 +152,14 @@ import {
         <div [class.pt-4]="isEdit()">
           @switch (activeTabIndex()) {
             @case (0) {
-              <div class="flex flex-col gap-4">
-                <!-- Identity Row: Avatar + Name & City side-by-side on desktop -->
-                <div
-                  class="flex flex-col md:flex-row md:items-center gap-4 rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-neutral-1)/50 p-4"
+              <div class="flex flex-col gap-6">
+                <!-- Identity: Avatar + Name & City -->
+                <section
+                  class="flex flex-col md:flex-row md:items-center gap-5"
                 >
-                  <div class="flex items-center gap-3 shrink-0">
+                  <div class="flex items-center gap-3.5 shrink-0">
                     <div
-                      class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-(--tui-border-normal) bg-(--tui-background-base)"
+                      class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-(--tui-border-normal) bg-(--tui-background-neutral-1)"
                     >
                       @if (avatarPreviewUrl(); as avatarUrl) {
                         <img
@@ -176,7 +176,7 @@ import {
                     </div>
                     <div class="flex flex-col gap-1.5">
                       <span
-                        class="text-xs font-semibold uppercase tracking-wider opacity-65"
+                        class="text-xs font-semibold uppercase tracking-wider opacity-60"
                       >
                         {{ 'indoor.avatar' | translate }}
                       </span>
@@ -203,7 +203,7 @@ import {
                   </div>
 
                   <div
-                    class="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-3 md:border-l md:border-(--tui-border-normal) md:pl-4"
+                    class="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-4"
                   >
                     <div class="flex flex-col gap-1">
                       <tui-textfield class="block">
@@ -239,10 +239,12 @@ import {
                       />
                     </tui-textfield>
                   </div>
-                </div>
+                </section>
 
-                <!-- Texts Row: Description + Warning side-by-side on desktop -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Texts: Description + Warning -->
+                <section
+                  class="pt-5 border-t border-(--tui-border-normal)/70 grid grid-cols-1 md:grid-cols-2 gap-4"
+                >
                   <tui-textfield class="block">
                     <label tuiLabel for="center-desc">{{
                       'description' | translate
@@ -270,25 +272,25 @@ import {
                       name="warning"
                     ></textarea>
                   </tui-textfield>
-                </div>
+                </section>
 
-                <!-- Location Card -->
-                <div
-                  class="rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-neutral-1)/40 p-4"
-                >
+                <!-- Location -->
+                <section class="pt-5 border-t border-(--tui-border-normal)/70">
                   <app-coordinates-fields
                     [latitude]="model().latitude"
                     [longitude]="model().longitude"
                     (coordinatesChange)="onCoordinatesChange($event)"
                   />
-                </div>
+                </section>
 
-                <!-- Gallery Card -->
-                <div
-                  class="flex flex-col gap-3 rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-neutral-1)/40 p-4"
+                <!-- Gallery -->
+                <section
+                  class="pt-5 border-t border-(--tui-border-normal)/70 flex flex-col gap-3"
                 >
                   <div class="flex items-center justify-between gap-2">
-                    <h3 class="font-bold text-base m-0">
+                    <h3
+                      class="text-xs font-bold uppercase tracking-wider opacity-60 m-0"
+                    >
                       {{ 'merchandising.items.gallery' | translate }}
                     </h3>
                     <label tuiInputFiles>
@@ -381,7 +383,7 @@ import {
                       }
                     </div>
                   }
-                </div>
+                </section>
               </div>
             }
 
