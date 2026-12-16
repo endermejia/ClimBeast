@@ -274,8 +274,15 @@ export class IndoorTopoComponent extends TopoPageBase {
 
   protected readonly canDraw = computed(() => {
     const t = this.topo();
-    if (!t) return false;
-    return this.authState.canCreateIndoorLine(t.indoor_center);
+    if (!t?.photo) return false;
+    const center = t.indoor_center;
+    if (this.authState.canEditIndoorTopo(center, t)) return true;
+    const routes = t.topo_routes ?? [];
+    return routes.some((tr) =>
+      tr.path
+        ? this.authState.canEditIndoorLine(center, tr)
+        : this.authState.canCreateIndoorLine(center),
+    );
   });
 
   protected readonly canAddRoute = computed(() => {

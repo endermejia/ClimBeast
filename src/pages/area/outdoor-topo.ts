@@ -462,7 +462,20 @@ export class OutdoorTopoComponent extends TopoPageBase {
     const t = this.topo();
     if (!t || !t.photo) return false;
     const crag = this.crag();
-    return this.authState.checkCragEditPermissionDirect(t.crag ?? crag);
+    if (this.authState.checkCragEditPermissionDirect(t.crag ?? crag)) {
+      return true;
+    }
+    const userId = this.authState.userProfile()?.id;
+    if (!userId) return false;
+    return (t.topo_routes ?? []).some((tr) => {
+      const route = tr.route as
+        | { user_creator_id?: string | null; created_at?: string | null }
+        | undefined;
+      return (
+        route?.user_creator_id === userId &&
+        this.authState.isWithinOneWeek(route?.created_at)
+      );
+    });
   });
 
   protected readonly headerActions = computed<SectionHeaderAction[]>(() => {

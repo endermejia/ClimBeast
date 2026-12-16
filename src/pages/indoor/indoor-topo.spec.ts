@@ -68,6 +68,7 @@ describe('IndoorTopoComponent - quick single-route draw button', () => {
   let isIndoorAdminOfSpy: ReturnType<typeof vi.fn>;
   let canEditIndoorTopoSpy: ReturnType<typeof vi.fn>;
   let canCreateIndoorLineSpy: ReturnType<typeof vi.fn>;
+  let canEditIndoorLineSpy: ReturnType<typeof vi.fn>;
   let canCreateIndoorRouteSpy: ReturnType<typeof vi.fn>;
   let openTopoPathEditorSpy: ReturnType<typeof vi.fn>;
   let invalidateTopoCacheSpy: ReturnType<typeof vi.fn>;
@@ -81,6 +82,7 @@ describe('IndoorTopoComponent - quick single-route draw button', () => {
     isIndoorAdminOfSpy = vi.fn().mockReturnValue(false);
     canEditIndoorTopoSpy = vi.fn().mockReturnValue(false);
     canCreateIndoorLineSpy = vi.fn().mockReturnValue(false);
+    canEditIndoorLineSpy = vi.fn().mockReturnValue(false);
     canCreateIndoorRouteSpy = vi.fn().mockReturnValue(true);
     openTopoPathEditorSpy = vi.fn().mockResolvedValue(false);
     invalidateTopoCacheSpy = vi.fn();
@@ -101,6 +103,7 @@ describe('IndoorTopoComponent - quick single-route draw button', () => {
             isIndoorAdminOf: isIndoorAdminOfSpy,
             canEditIndoorTopo: canEditIndoorTopoSpy,
             canCreateIndoorLine: canCreateIndoorLineSpy,
+            canEditIndoorLine: canEditIndoorLineSpy,
             canCreateIndoorRoute: canCreateIndoorRouteSpy,
           },
         },
@@ -308,5 +311,43 @@ describe('IndoorTopoComponent - quick single-route draw button', () => {
         centerId: 'c1',
       }),
     );
+  });
+
+  it('hides editLines when the user has no edit permission on any route of the topo', async () => {
+    canCreateIndoorLineSpy.mockReturnValue(true);
+    canEditIndoorLineSpy.mockReturnValue(false);
+    canEditIndoorTopoSpy.mockReturnValue(false);
+    topoDetailSignal.set({
+      ...topoDetailSignal()!,
+      topo_routes: [
+        {
+          topo_id: 'topo-1',
+          route_id: 'r-other',
+          number: 0,
+          path: { points: [{ x: 0.2, y: 0.2 }], type: 'circle' },
+          route: {
+            id: 'r-other',
+            name: 'Other Route',
+            slug: 'other-route',
+            grade: 16,
+            climbing_kind: 'boulder',
+            user_creator_id: 'someone-else',
+          },
+        } as unknown as TopoDetail['topo_routes'][number],
+      ],
+    });
+
+    const fixture = TestBed.createComponent(IndoorTopoComponent);
+    fixture.componentRef.setInput('centerSlug', 'boulder-gym');
+    fixture.componentRef.setInput('id', 'topo-1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const actions = (
+      fixture.componentInstance as unknown as {
+        headerActions: () => { label: string }[];
+      }
+    ).headerActions();
+    expect(actions.map((a) => a.label)).not.toContain('editLines');
   });
 });
