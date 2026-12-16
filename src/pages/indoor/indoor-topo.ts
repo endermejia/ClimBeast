@@ -72,19 +72,6 @@ import { TopoPageBase } from '../area/topo-page-base';
               [itemCount]="sortedAreaTopos().length"
               [actions]="headerActions()"
             >
-              @if (hasAiHolds()) {
-                <button
-                  actionButtons
-                  tuiButton
-                  type="button"
-                  size="s"
-                  appearance="textfield"
-                  iconStart="@tui.sparkles"
-                  (click.zoneless)="openQuickAiRoute(t)"
-                >
-                  {{ 'autoRoutes.quickAction' | translate }}
-                </button>
-              }
               @if (showStandaloneAddRoute()) {
                 <button
                   actionButtons
@@ -151,6 +138,21 @@ import { TopoPageBase } from '../area/topo-page-base';
                 (hoveredRouteIdChange)="hoveredRouteId.set($event)"
                 (imageRatioChange)="imageRatio.set($event)"
               />
+              @if (hasAiHolds()) {
+                <div class="absolute left-4 top-4 z-10 pointer-events-none">
+                  <button
+                    tuiButton
+                    type="button"
+                    size="s"
+                    appearance="primary-grayscale"
+                    iconStart="@tui.sparkles"
+                    class="pointer-events-auto"
+                    (click.zoneless)="openQuickAiRoute(t)"
+                  >
+                    {{ 'autoRoutes.quickAction' | translate }}
+                  </button>
+                </div>
+              }
               <div
                 class="absolute right-4 top-4 z-10 flex items-center gap-2 pointer-events-none"
               >
