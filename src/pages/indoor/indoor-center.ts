@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  resource,
   signal,
   untracked,
 } from '@angular/core';
@@ -29,6 +30,7 @@ import {
 } from '@taiga-ui/core';
 import {
   TuiAvatar,
+  TuiBadge,
   TuiBadgedContent,
   TuiBadgeNotification,
   TuiSegmented,
@@ -44,6 +46,7 @@ import { FavoritesDataService } from '../../services/favorites-data.service';
 import { FilterStateService } from '../../services/filter-state.service';
 import { FiltersService } from '../../services/filters.service';
 import { IndoorCentersDataService } from '../../services/indoor-centers-data.service';
+import { IndoorRequestsService } from '../../services/indoor-requests.service';
 import { IndoorService } from '../../services/indoor.service';
 import { LayoutService } from '../../services/layout.service';
 import { MapDataService } from '../../services/map-data.service';
@@ -86,7 +89,7 @@ import {
 } from '../../models';
 
 import { CACHE_KEYS, STORAGE_KEYS } from '../../constants';
-import { LinkifySegmentsPipe } from '../../pipes';
+import { AvatarUrlPipe, LinkifySegmentsPipe } from '../../pipes';
 import {
   createCachedResource,
   handleErrorToast,
@@ -102,12 +105,14 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
   selector: 'app-indoor-center',
   imports: [
     AscentCountDirective,
+    AvatarUrlPipe,
     LinkifySegmentsPipe,
     LowerCasePipe,
     FormsModule,
     TranslateModule,
     TuiAppearance,
     TuiAvatar,
+    TuiBadge,
     TuiBadgedContent,
     TuiBadgeNotification,
     TuiButton,
@@ -190,6 +195,95 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                     </span>
                   </app-section-header>
                 </div>
+
+                @if (pendingStaffRequests().length > 0) {
+                  <section
+                    class="rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-neutral-1) p-3.5 flex flex-col gap-2.5"
+                  >
+                    <div class="flex items-center gap-2">
+                      <tui-icon
+                        icon="@tui.user-plus"
+                        class="text-base text-(--tui-text-action) shrink-0"
+                      />
+                      <span class="text-sm font-bold">
+                        {{ 'indoor.pendingRequestsTitle' | translate }}
+                      </span>
+                      <span tuiBadge size="s" appearance="accent">
+                        {{ pendingStaffRequests().length }}
+                      </span>
+                    </div>
+
+                    <div class="flex flex-col gap-2">
+                      @for (req of pendingStaffRequests(); track req.key) {
+                        <div
+                          class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-(--tui-background-base) border border-(--tui-border-normal)/60 px-3 py-2"
+                        >
+                          <a
+                            class="flex items-center gap-2.5 min-w-0 no-underline text-inherit"
+                            [routerLink]="['/profile', req.userId]"
+                          >
+                            <span tuiAvatar size="s" class="shrink-0">
+                              @if (req.userAvatar; as avatar) {
+                                <img
+                                  [src]="avatar | avatarUrl"
+                                  [alt]="req.userName"
+                                />
+                              } @else {
+                                {{ req.userName[0] || '?' }}
+                              }
+                            </span>
+                            <div
+                              class="flex flex-wrap items-center gap-1.5 min-w-0"
+                            >
+                              <span class="text-sm font-semibold truncate">
+                                {{ req.userName }}
+                              </span>
+                              <span
+                                tuiBadge
+                                size="s"
+                                [appearance]="
+                                  req.kind === 'admin' ? 'warning' : 'info'
+                                "
+                              >
+                                {{
+                                  (req.kind === 'admin'
+                                    ? 'indoor.requestRoleAdmin'
+                                    : 'indoor.requestRoleRoutesetter'
+                                  ) | translate
+                                }}
+                              </span>
+                            </div>
+                          </a>
+
+                          <div class="flex items-center gap-1.5 shrink-0">
+                            <button
+                              tuiButton
+                              type="button"
+                              size="xs"
+                              appearance="primary"
+                              iconStart="@tui.check"
+                              [disabled]="processingRequestId() === req.key"
+                              (click.zoneless)="approveStaffRequest(req)"
+                            >
+                              {{ 'adminRequests.approve' | translate }}
+                            </button>
+                            <button
+                              tuiButton
+                              type="button"
+                              size="xs"
+                              appearance="secondary-destructive"
+                              iconStart="@tui.x"
+                              [disabled]="processingRequestId() === req.key"
+                              (click.zoneless)="rejectStaffRequest(req)"
+                            >
+                              {{ 'adminRequests.reject' | translate }}
+                            </button>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  </section>
+                }
 
                 <!-- Gallery/Avatar + Schedule (side by side at xl+) -->
                 <div class="flex flex-col xl:flex-row xl:flex-wrap gap-4">
@@ -609,6 +703,7 @@ export class IndoorCenterComponent {
   protected readonly mapData = inject(MapDataService);
   protected readonly onlineStatus = inject(OnlineStatusService);
   protected readonly indoorCentersData = inject(IndoorCentersDataService);
+  private readonly indoorRequests = inject(IndoorRequestsService);
   protected readonly indoor = inject(IndoorService);
   protected readonly supabase = inject(SupabaseService);
   protected readonly router = inject(Router);
@@ -623,6 +718,115 @@ export class IndoorCenterComponent {
   protected readonly canLikeCenter = computed(() =>
     Boolean(this.supabase.authUserId()),
   );
+
+  protected readonly canManageStaffRequests = computed(() => {
+    const c = this.center();
+    if (!c) return false;
+    return this.authState.isAdmin() || this.authState.isIndoorAdminOf(c.id);
+  });
+
+  protected readonly processingRequestId = signal<string | null>(null);
+
+  protected readonly pendingRequestsResource = resource({
+    params: () => {
+      if (!this.isBrowser || !this.canManageStaffRequests()) return null;
+      const centerId = this.center()?.id;
+      return centerId ? String(centerId) : null;
+    },
+    loader: async ({ params: centerId }) => {
+      if (!centerId) {
+        return { adminRequests: [], routesetterRequests: [] };
+      }
+      const [adminRequests, routesetterRequests] = await Promise.all([
+        this.indoorRequests.getIndoorCenterAdminRequests(centerId),
+        this.indoorRequests.getIndoorCenterRoutesetterRequests(centerId),
+      ]);
+      return { adminRequests, routesetterRequests };
+    },
+  });
+
+  protected readonly pendingStaffRequests = computed(() => {
+    const data = this.pendingRequestsResource.value();
+    if (!data) return [];
+    const items = [
+      ...data.adminRequests.map((r) => ({
+        key: `admin:${r.id}`,
+        kind: 'admin' as const,
+        id: r.id,
+        centerId: r.center?.id ?? this.center()?.id ?? '',
+        userId: r.user?.id ?? '',
+        userName: r.user?.name ?? '?',
+        userAvatar: r.user?.avatar ?? null,
+        createdAt: r.created_at,
+      })),
+      ...data.routesetterRequests.map((r) => ({
+        key: `routesetter:${r.id}`,
+        kind: 'routesetter' as const,
+        id: r.id,
+        centerId: r.center?.id ?? this.center()?.id ?? '',
+        userId: r.user?.id ?? '',
+        userName: r.user?.name ?? '?',
+        userAvatar: r.user?.avatar ?? null,
+        createdAt: r.created_at,
+      })),
+    ].filter((item) => Boolean(item.userId) && Boolean(item.centerId));
+
+    return items.sort((a, b) =>
+      (b.createdAt ?? '').localeCompare(a.createdAt ?? ''),
+    );
+  });
+
+  protected async approveStaffRequest(req: {
+    key: string;
+    kind: 'admin' | 'routesetter';
+    id: string;
+    centerId: string;
+    userId: string;
+  }): Promise<void> {
+    if (this.processingRequestId()) return;
+    this.processingRequestId.set(req.key);
+    try {
+      const ok =
+        req.kind === 'admin'
+          ? await this.indoorRequests.approveIndoorCenterAdminRequest(
+              req.id,
+              req.centerId,
+              req.userId,
+            )
+          : await this.indoorRequests.approveIndoorCenterRoutesetterRequest(
+              req.id,
+              req.centerId,
+              req.userId,
+            );
+      if (ok) {
+        this.pendingRequestsResource.reload();
+      }
+    } finally {
+      this.processingRequestId.set(null);
+    }
+  }
+
+  protected async rejectStaffRequest(req: {
+    key: string;
+    kind: 'admin' | 'routesetter';
+    id: string;
+  }): Promise<void> {
+    if (this.processingRequestId()) return;
+    this.processingRequestId.set(req.key);
+    try {
+      const ok =
+        req.kind === 'admin'
+          ? await this.indoorRequests.rejectIndoorCenterAdminRequest(req.id)
+          : await this.indoorRequests.rejectIndoorCenterRoutesetterRequest(
+              req.id,
+            );
+      if (ok) {
+        this.pendingRequestsResource.reload();
+      }
+    } finally {
+      this.processingRequestId.set(null);
+    }
+  }
 
   protected readonly isLiked = computed(() => {
     const centerId = this.center()?.id;

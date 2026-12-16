@@ -45,12 +45,13 @@ export class IndoorRequestsService {
     );
   }
 
-  getIndoorCenterAdminRequests(): Promise<
-    IndoorCenterAdminRequestWithCenter[]
-  > {
+  getIndoorCenterAdminRequests(
+    centerId?: string,
+  ): Promise<IndoorCenterAdminRequestWithCenter[]> {
     return this.fetchRequests<IndoorCenterAdminRequestWithCenter>(
       'indoor_center_admin_requests',
       'getIndoorCenterAdminRequests',
+      centerId,
     );
   }
 
