@@ -618,6 +618,7 @@
   "errors.database.unique_violation": "Cet élément existe déjà.",
   "errors.insufficientPrivilege": "Vous n'avez pas la permission d'effectuer cette action.",
   "errors.invalidCredentials": "Identifiants invalides",
+  "errors.minValue": "La valeur minimale est {{min}}",
   "errors.network": "Pas de connexion Internet. Affichage des données en cache.",
   "errors.networkTitle": "Pas de connexion",
   "errors.passwordMismatch": "Les mots de passe ne correspondent pas",

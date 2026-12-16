@@ -618,6 +618,7 @@
   "errors.database.unique_violation": "Dieses Element existiert bereits.",
   "errors.insufficientPrivilege": "Sie haben keine Berechtigung für diese Aktion.",
   "errors.invalidCredentials": "Ungültige Anmeldedaten",
+  "errors.minValue": "Der Mindestwert ist {{min}}",
   "errors.network": "Keine Internetverbindung. Zeige zwischengespeicherte Daten.",
   "errors.networkTitle": "Keine Verbindung",
   "errors.passwordMismatch": "Passwörter stimmen nicht überein",

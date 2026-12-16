@@ -9,12 +9,16 @@ import {
 import {
   AI_SELECTABLE_GRADES,
   edgeReachBetween,
+  estimateWallGeometry,
   generateSingleSprayWallRoute,
   generateSprayWallRoutes,
   gradeToDifficultyTarget,
   idealHandReach,
   maxHandReach,
   minHandReach,
+  START_FOOT_MAX_PAIR_METERS,
+  START_FOOT_MIN_HAND_DIST_METERS,
+  START_FOOT_MIN_PAIR_METERS,
 } from './route-generator.utils';
 
 function createDenseSprayWallHolds(): DetectedHold[] {
@@ -366,17 +370,24 @@ describe('route-generator.utils', () => {
         const feet = proposal.path.points.filter((pt) => pt.state === 'foot');
 
         if (!proposal.isTraverse) {
+          const geom = estimateWallGeometry(holds, aspect, 4.0);
           for (const foot of feet) {
-            const minDistToStart = Math.min(
-              ...starts.map((s) =>
-                Math.hypot((foot.x - s.x) * aspect, foot.y - s.y),
-              ),
+            const minDistToStartM = Math.min(
+              ...starts.map((s) => {
+                const mPerY = geom.metersPerYAt(
+                  (foot.x + s.x) * 0.5,
+                  (foot.y + s.y) * 0.5,
+                );
+                return Math.hypot(
+                  (foot.x - s.x) * aspect * mPerY,
+                  (foot.y - s.y) * mPerY,
+                );
+              }),
             );
-            const minDxToStart = Math.min(
-              ...starts.map((s) => Math.abs((foot.x - s.x) * aspect)),
-            );
-            expect(minDistToStart).toBeLessThanOrEqual(0.38 + 1e-6);
-            expect(minDxToStart).toBeLessThanOrEqual(0.23 + 1e-6);
+            // A climber's body must fit between start hands and start feet:
+            // never scrunched closer than ~0.68 m and never unreachable (> 1.65 m).
+            expect(minDistToStartM).toBeGreaterThanOrEqual(0.68 - 1e-6);
+            expect(minDistToStartM).toBeLessThanOrEqual(1.65 + 1e-6);
           }
         } else {
           const lowestHandY = Math.max(...hands.map((h) => h.y));
@@ -430,6 +441,154 @@ describe('route-generator.utils', () => {
               Math.abs((cur.x - prev.x) * aspect) <= 0.22 + 1e-6,
           );
         expect(hasLowerSupport).toBe(true);
+      }
+    }
+  });
+
+  function createPerspectivePanoramicWall(): DetectedHold[] {
+    // Simulates a panoramic gym photo (aspect 2.6):
+    // - Left & right side panels are closer to the camera (tall y: 0.04..0.95, larger holds 0.036)
+    // - Center back wall is further away (recessed y: 0.22..0.74, smaller holds 0.020)
+    const holds: DetectedHold[] = [];
+    let idx = 1;
+    const cols = 18;
+    const rows = 9;
+    for (let col = 0; col < cols; col++) {
+      const x = 0.04 + (col / (cols - 1)) * 0.92;
+      const distFromCenter = Math.abs(x - 0.5) / 0.46; // 0 at center, 1 at edges
+      const topY = 0.22 - distFromCenter * 0.18;
+      const bottomY = 0.74 + distFromCenter * 0.21;
+      const holdSize = 0.019 + distFromCenter * 0.017;
+      for (let row = 0; row < rows; row++) {
+        const y = topY + (row / (rows - 1)) * (bottomY - topY);
+        holds.push({
+          id: `p-${idx++}`,
+          x: Number(x.toFixed(4)),
+          y: Number(y.toFixed(4)),
+          w: Number((holdSize / 2.6).toFixed(4)),
+          h: Number(holdSize.toFixed(4)),
+          confidence: 0.9,
+          source: 'yolo',
+          role: row >= 7 ? 'foot' : 'both',
+          difficulty: ((row + col) % 5) + 1,
+          calibrated_difficulty: null,
+          route_samples: 0,
+          ascent_samples: 0,
+        });
+      }
+    }
+    return holds;
+  }
+
+  it('estimates per-zone wall bounds and perspective depth scale (3.5–4.5 m)', () => {
+    const holds = createPerspectivePanoramicWall();
+    const geom4m = estimateWallGeometry(holds, 2.6, 4.0);
+    const geom45m = estimateWallGeometry(holds, 2.6, 4.5);
+    const geom35m = estimateWallGeometry(holds, 2.6, 3.5);
+
+    // Recessed center panel occupies a smaller vertical band than close side panels
+    expect(geom4m.topYAt(0.5)).toBeGreaterThan(geom4m.topYAt(0.08) + 0.08);
+    expect(geom4m.bottomYAt(0.5)).toBeLessThan(geom4m.bottomYAt(0.08) - 0.08);
+    // Recessed center has larger meters-per-image-Y (further from camera)
+    expect(geom4m.metersPerYAt(0.5)).toBeGreaterThan(
+      geom4m.metersPerYAt(0.08) * 1.25,
+    );
+    // Wall height parameter scales physical meters proportionally
+    expect(geom45m.metersPerYAt(0.5)).toBeGreaterThan(geom4m.metersPerYAt(0.5));
+    expect(geom35m.metersPerYAt(0.5)).toBeLessThan(geom4m.metersPerYAt(0.5));
+  });
+
+  it('keeps boulder start-foot pairs within realistic stance width (never too close or too wide)', () => {
+    const walls = [
+      { holds: createDenseSprayWallHolds(), aspect: 1.5 },
+      { holds: createPerspectivePanoramicWall(), aspect: 2.6 },
+    ];
+
+    let twoFootCount = 0;
+    for (const wall of walls) {
+      const geom = estimateWallGeometry(wall.holds, wall.aspect, 4.0);
+      const proposals = generateSprayWallRoutes(
+        wall.holds,
+        {
+          totalCount: 20,
+          includeTraverses: false,
+          aspectRatio: wall.aspect,
+          wallHeightMeters: 4.0,
+        },
+        [],
+        901,
+      );
+
+      for (const p of proposals) {
+        const starts = p.path.points.filter((pt) => pt.state === 'start');
+        const feet = p.path.points.filter((pt) => pt.state === 'foot');
+        expect(feet.length).toBeLessThanOrEqual(2);
+        for (const foot of feet) {
+          const minHandDistM = Math.min(
+            ...starts.map((s) => {
+              const mPerY = geom.metersPerYAt(
+                (foot.x + s.x) * 0.5,
+                (foot.y + s.y) * 0.5,
+              );
+              return Math.hypot(
+                (foot.x - s.x) * wall.aspect * mPerY,
+                (foot.y - s.y) * mPerY,
+              );
+            }),
+          );
+          expect(minHandDistM).toBeGreaterThanOrEqual(
+            START_FOOT_MIN_HAND_DIST_METERS - 0.05,
+          );
+        }
+        if (feet.length === 2) {
+          twoFootCount++;
+          const midX = (feet[0].x + feet[1].x) * 0.5;
+          const midY = (feet[0].y + feet[1].y) * 0.5;
+          const mPerY = geom.metersPerYAt(midX, midY);
+          const dxM = Math.abs(feet[1].x - feet[0].x) * wall.aspect * mPerY;
+          const dyM = Math.abs(feet[1].y - feet[0].y) * mPerY;
+          const distM = Math.hypot(dxM, dyM);
+
+          expect(distM).toBeGreaterThanOrEqual(
+            START_FOOT_MIN_PAIR_METERS - 1e-6,
+          );
+          expect(distM).toBeLessThanOrEqual(START_FOOT_MAX_PAIR_METERS + 1e-6);
+          expect(dxM).toBeGreaterThanOrEqual(0.28 - 1e-6);
+          expect(dyM).toBeLessThanOrEqual(0.45 + 1e-6);
+        }
+      }
+    }
+    expect(twoFootCount).toBeGreaterThanOrEqual(8);
+  });
+
+  it('allows boulders on a recessed center panel to top out at that panel local top', () => {
+    const holds = createPerspectivePanoramicWall();
+    const geom = estimateWallGeometry(holds, 2.6, 4.0);
+    const proposals = generateSprayWallRoutes(
+      holds,
+      {
+        totalCount: 18,
+        includeTraverses: false,
+        aspectRatio: 2.6,
+        wallHeightMeters: 4.0,
+      },
+      [],
+      777,
+    );
+    expect(proposals.length).toBeGreaterThanOrEqual(12);
+
+    const centerBoulders = proposals.filter((p) => {
+      const start = p.path.points.find((pt) => pt.state === 'start');
+      return start && start.x >= 0.32 && start.x <= 0.68;
+    });
+    expect(centerBoulders.length).toBeGreaterThanOrEqual(2);
+    for (const b of centerBoulders) {
+      const top = b.path.points.find((pt) => pt.state === 'top');
+      expect(top).toBeDefined();
+      if (top) {
+        expect(top.y).toBeLessThanOrEqual(
+          geom.topYAt(top.x) + 0.14 * geom.spanYAt(top.x),
+        );
       }
     }
   });

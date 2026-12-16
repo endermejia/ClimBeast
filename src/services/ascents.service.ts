@@ -527,6 +527,39 @@ export class AscentsService {
     });
   }
 
+  async getUserRouteAttemptCount(
+    routeId: number | string,
+    userId: string,
+    isIndoor: boolean,
+  ): Promise<number> {
+    if (!this.isBrowser) return 0;
+    await this.supabase.whenReady();
+
+    const { data, error } = isIndoor
+      ? await this.supabase.client
+          .from('indoor_ascents')
+          .select('attempts')
+          .eq('route_id', String(routeId))
+          .eq('user_id', userId)
+          .eq('type', AscentTypes.ATTEMPT)
+      : await this.supabase.client
+          .from('route_ascents')
+          .select('attempts')
+          .eq('route_id', Number(routeId))
+          .eq('user_id', userId)
+          .eq('type', AscentTypes.ATTEMPT);
+
+    if (error) {
+      console.error('[AscentsService] getUserRouteAttemptCount error', error);
+      return 0;
+    }
+
+    return (data ?? []).reduce(
+      (sum, row) => sum + Math.max(0, Number(row.attempts) || 0),
+      0,
+    );
+  }
+
   async uploadPhoto(
     ascentId: number | string,
     file: File,

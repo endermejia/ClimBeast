@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HomeFeedFilters, ORDERED_GRADE_VALUES } from '../models';
+import { AscentTypes, HomeFeedFilters, ORDERED_GRADE_VALUES } from '../models';
 
 import {
+  applyAscentTypeFilter,
   applyCategoryFilter,
   applyGradeFilter,
   applyIndoorUserFilter,
@@ -213,5 +214,23 @@ describe('applyUserFilter & applyIndoorUserFilter', () => {
     });
     expect(query.neq).toHaveBeenCalledWith('user_id', 'user-1');
     expect(query.in).toHaveBeenCalledWith('routes.crags.area_id', [1, 2]);
+  });
+});
+
+describe('applyAscentTypeFilter', () => {
+  it('returns query unchanged when ascentTypes is empty or omitted', () => {
+    const query = { in: vi.fn().mockReturnThis() };
+    applyAscentTypeFilter(query, []);
+    applyAscentTypeFilter(query);
+    expect(query.in).not.toHaveBeenCalled();
+  });
+
+  it('filters by selected ascent types on type column', () => {
+    const query = { in: vi.fn().mockReturnThis() };
+    applyAscentTypeFilter(query, [AscentTypes.OS, AscentTypes.ATTEMPT]);
+    expect(query.in).toHaveBeenCalledWith('type', [
+      AscentTypes.OS,
+      AscentTypes.ATTEMPT,
+    ]);
   });
 });

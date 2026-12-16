@@ -164,9 +164,9 @@ export class CounterComponent implements ControlValueAccessor {
     effect(() => {
       const isDisabled = this.disabled();
       if (isDisabled) {
-        this.control.disable();
+        this.control.disable({ emitEvent: false });
       } else if (!this.isControlDisabled) {
-        this.control.enable();
+        this.control.enable({ emitEvent: false });
       }
     });
   }
@@ -196,6 +196,7 @@ export class CounterComponent implements ControlValueAccessor {
   }
 
   writeValue(value: number | null): void {
+    this.value.set(value);
     this.control.setValue(value, { emitEvent: false });
   }
 
@@ -210,9 +211,9 @@ export class CounterComponent implements ControlValueAccessor {
   setDisabledState(isDisabled: boolean): void {
     this.isControlDisabled = isDisabled;
     if (isDisabled) {
-      this.control.disable();
+      this.control.disable({ emitEvent: false });
     } else if (!this.disabled()) {
-      this.control.enable();
+      this.control.enable({ emitEvent: false });
     }
   }
 }

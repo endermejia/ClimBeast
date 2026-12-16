@@ -166,6 +166,7 @@ describe('FilterStateService', () => {
     service.setProfileContext(true);
     service.profileAscentsGradeRange.set([5, 20]);
     service.profileAscentsCategories.set([1]);
+    service.profileAscentsTypes.set(['os', 'rp']);
     service.profileAscentsShowIndoor.set(true);
     service.profileAscentsShowOutdoor.set(false);
 
@@ -177,6 +178,7 @@ describe('FilterStateService', () => {
       ORDERED_GRADE_VALUES.length - 1,
     ]);
     expect(service.profileAscentsCategories()).toEqual([]);
+    expect(service.profileAscentsTypes()).toEqual([]);
     expect(service.profileAscentsShowIndoor()).toBe(false);
     expect(service.profileAscentsShowOutdoor()).toBe(true);
 
@@ -185,6 +187,7 @@ describe('FilterStateService', () => {
     expect(service.isOwnProfile()).toBe(true);
     expect(service.profileAscentsGradeRange()).toEqual([5, 20]);
     expect(service.profileAscentsCategories()).toEqual([1]);
+    expect(service.profileAscentsTypes()).toEqual(['os', 'rp']);
     expect(service.profileAscentsShowIndoor()).toBe(true);
     expect(service.profileAscentsShowOutdoor()).toBe(false);
   });

@@ -39,6 +39,11 @@ export interface RouteGenerationConfig {
    * units instead of distorted normalized coordinates.
    */
   aspectRatio?: number;
+  /**
+   * Physical height of the climbing wall in meters (typically 3.5–4.5 m).
+   * Defaults to 4.0 m and calibrates hold-to-hold and start-foot distances.
+   */
+  wallHeightMeters?: number;
 }
 
 export interface GeneratedRouteProposal {

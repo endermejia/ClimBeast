@@ -183,6 +183,7 @@ export class ProfileDataService {
       query: this.ascentsQuery(),
       grades: this.filters.profileAscentsGradeRange(),
       categories: this.filters.profileAscentsCategories(),
+      ascentTypes: this.filters.profileAscentsTypes(),
       showIndoor: this.filters.profileAscentsShowIndoor(),
       showOutdoor: this.filters.profileAscentsShowOutdoor(),
       sort: this.ascentsSort(),
@@ -196,6 +197,7 @@ export class ProfileDataService {
         query: queryText,
         grades,
         categories,
+        ascentTypes,
         showIndoor,
         showOutdoor,
         sort,
@@ -284,6 +286,9 @@ export class ProfileDataService {
           if (allowedKinds && allowedKinds.length > 0) {
             countQuery = countQuery.in('routes.climbing_kind', allowedKinds);
           }
+          if (ascentTypes.length > 0) {
+            countQuery = countQuery.in('type', ascentTypes);
+          }
           const { count: outdoorCount, error: countError } = await countQuery;
           if (countError) throw countError;
           if (from >= (outdoorCount ?? 0)) {
@@ -329,6 +334,9 @@ export class ProfileDataService {
 
           if (allowedKinds && allowedKinds.length > 0) {
             query = query.in('routes.climbing_kind', allowedKinds);
+          }
+          if (ascentTypes.length > 0) {
+            query = query.in('type', ascentTypes);
           }
 
           let finalQuery = query;
@@ -399,6 +407,9 @@ export class ProfileDataService {
           if (indoorKinds && indoorKinds.length > 0) {
             countQuery = countQuery.in('route.climbing_kind', indoorKinds);
           }
+          if (ascentTypes.length > 0) {
+            countQuery = countQuery.in('type', ascentTypes);
+          }
           const { count: indoorCount, error: countError } = await countQuery;
           if (countError) throw countError;
           if (from >= (indoorCount ?? 0)) {
@@ -437,6 +448,9 @@ export class ProfileDataService {
 
           if (indoorKinds && indoorKinds.length > 0) {
             query = query.in('route.climbing_kind', indoorKinds);
+          }
+          if (ascentTypes.length > 0) {
+            query = query.in('type', ascentTypes);
           }
 
           let finalQuery = query;

@@ -164,11 +164,13 @@ export class UserProfileFiltersComponent {
     this.filterState.profileAscentsGradeRange;
   protected readonly selectedCategories =
     this.filterState.profileAscentsCategories;
+  protected readonly selectedAscentTypes = this.filterState.profileAscentsTypes;
 
   protected readonly hasActiveFilters = computed(() => {
     const gradeActive = isGradeRangeActive(this.selectedGradeRange());
     const categoriesActive = this.selectedCategories().length > 0;
-    return gradeActive || categoriesActive;
+    const ascentTypesActive = this.selectedAscentTypes().length > 0;
+    return gradeActive || categoriesActive || ascentTypesActive;
   });
 
   protected readonly sortFilterValue = linkedSignal<'grade' | 'date'>(() =>
@@ -202,8 +204,10 @@ export class UserProfileFiltersComponent {
   protected openFilters(): void {
     const data: FilterDialog = {
       categories: this.filterState.profileAscentsCategories(),
+      ascentTypes: this.filterState.profileAscentsTypes(),
       gradeRange: this.filterState.profileAscentsGradeRange(),
       showCategories: true,
+      showAscentTypes: true,
       showGradeRange: true,
       showShade: false,
       showIndoorOutdoor: false,
@@ -223,6 +227,7 @@ export class UserProfileFiltersComponent {
     ).then((result) => {
       if (!result) return;
       this.filterState.profileAscentsCategories.set(result.categories ?? []);
+      this.filterState.profileAscentsTypes.set(result.ascentTypes ?? []);
       if (result.gradeRange) {
         this.filterState.profileAscentsGradeRange.set(result.gradeRange);
       }

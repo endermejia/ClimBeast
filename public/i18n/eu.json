@@ -618,6 +618,7 @@
   "errors.database.unique_violation": "Elementu hau dagoeneko existitzen da.",
   "errors.insufficientPrivilege": "Ez duzu baimenik ekintza hau burutzeko.",
   "errors.invalidCredentials": "Kredentzial okerrak",
+  "errors.minValue": "Gutxieneko balioa {{min}} da",
   "errors.network": "Internetik gabe. Cache-datuak erakusten.",
   "errors.networkTitle": "Konexiorik gabe",
   "errors.passwordMismatch": "Pasahitzak ez datoz bat",

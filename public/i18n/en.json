@@ -618,6 +618,7 @@
   "errors.database.unique_violation": "This item already exists.",
   "errors.insufficientPrivilege": "You do not have permission to perform this action.",
   "errors.invalidCredentials": "Invalid credentials",
+  "errors.minValue": "Minimum value is {{min}}",
   "errors.network": "No internet connection. Showing cached data.",
   "errors.networkTitle": "No connection",
   "errors.passwordMismatch": "Passwords do not match",

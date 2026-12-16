@@ -1,4 +1,5 @@
 import {
+  AscentType,
   ClimbingKind,
   ClimbingKinds,
   HomeFeedFilter,
@@ -17,6 +18,8 @@ export interface FeedFilterOptions {
   userId: string;
   /** Categories selected (0 = sport, 1 = boulder, 2 = multipitch) */
   categories: number[];
+  /** Ascent types selected (os, f, rp, attempt) */
+  ascentTypes?: AscentType[];
   /** Grade range [minIdx, maxIdx] */
   gradeRange: [number, number];
   /** IDs of followed users */
@@ -197,4 +200,14 @@ export function applyGradeFilter<
   }
 
   return query.in(column, allowedDbGrades);
+}
+
+/**
+ * Applies ascent type filter (os, f, rp, attempt) to a query.
+ */
+export function applyAscentTypeFilter<
+  T extends { in(column: string, values: unknown[]): T },
+>(query: T, ascentTypes: AscentType[] = [], column = 'type'): T {
+  if (ascentTypes.length === 0) return query;
+  return query.in(column, ascentTypes);
 }

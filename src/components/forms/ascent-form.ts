@@ -55,6 +55,7 @@ import {
   AscentDialogData,
   AscentType,
   AscentTypes,
+  ClimbingKind,
   ClimbingKinds,
   RouteAscentDto,
   RouteAscentInsertDto,
@@ -74,6 +75,7 @@ import { ButtonAscentTypeComponent } from '../ascent/button-ascent-type';
 
 import { ImageEditorConfig } from '../dialogs/image-editor-dialog';
 
+import { GradeComponent } from '../ui/avatar-grade';
 import { CounterComponent } from '../ui/counter';
 
 @Component({
@@ -85,6 +87,7 @@ import { CounterComponent } from '../ui/counter';
     CounterComponent,
     FormField,
     FormsModule,
+    GradeComponent,
     TranslatePipe,
     TuiAppearance,
     TuiButton,
@@ -190,9 +193,16 @@ import { CounterComponent } from '../ui/counter';
             <app-counter
               [ngModel]="model().attempts"
               (ngModelChange)="onAttemptsChange($event)"
+              [min]="minAttempts()"
+              [disabled]="isAttemptsDisabled()"
               name="attempts"
               label="ascentTypes.attempts"
             />
+            @if (attemptsErrorKey(); as errorKey) {
+              <tui-error
+                [error]="errorKey | translate: { min: minAttempts() }"
+              />
+            }
           </section>
 
           <!-- SHARE YOUR THOUGHTS -->
@@ -410,9 +420,14 @@ import { CounterComponent } from '../ui/counter';
                   -
                 </button>
 
+                <ng-template #gradeOptionTpl let-grade>
+                  <app-grade [grade]="grade" [kind]="climbingKind()" size="s" />
+                </ng-template>
+
                 <tui-textfield
                   tuiChevron
                   [stringify]="gradeStringify"
+                  [content]="gradeOptionTpl"
                   tuiTextfieldSize="m"
                   class="grow min-w-0"
                 >
@@ -431,6 +446,7 @@ import { CounterComponent } from '../ui/counter';
                     *tuiDropdown
                     new
                     [items]="gradeOptions"
+                    [itemContent]="gradeOptionTpl"
                   ></tui-data-list-wrapper>
                 </tui-textfield>
 
@@ -622,6 +638,7 @@ import { CounterComponent } from '../ui/counter';
           [disabled]="
             ascentForm.date().invalid() ||
             ascentForm.type().invalid() ||
+            ascentForm.attempts().invalid() ||
             ascentForm().submitting()
           "
           tuiButton
@@ -660,6 +677,7 @@ export default class AscentFormComponent {
   })();
 
   private hasManualEdits = false;
+  private hasManualAttemptsEdit = false;
   private readonly unsavedGuard = this.unsavedChanges.register(
     () => this.ascentForm().dirty() || this.hasManualEdits,
     { dialogContext: this._dialogCtx },
@@ -678,11 +696,16 @@ export default class AscentFormComponent {
   private readonly dialogGrade = this._dialogCtx?.data?.grade;
   private readonly dialogClimbingKind = this._dialogCtx?.data?.climbingKind;
 
-  readonly isBoulder = computed(() => {
-    const data = this.effectiveAscentData();
-    const kind = this.dialogClimbingKind || data?.route?.climbing_kind;
-    return kind === ClimbingKinds.BOULDER;
-  });
+  protected readonly climbingKind = computed<ClimbingKind>(
+    () =>
+      (this.dialogClimbingKind ||
+        this.effectiveAscentData()?.route?.climbing_kind ||
+        ClimbingKinds.SPORT) as ClimbingKind,
+  );
+
+  readonly isBoulder = computed(
+    () => this.climbingKind() === ClimbingKinds.BOULDER,
+  );
 
   private readonly effectiveAscentData = computed(
     () => this.dialogAscentData ?? this.ascentData(),
@@ -777,10 +800,60 @@ export default class AscentFormComponent {
     ) as Record<string, boolean | null>;
   });
 
+  private readonly ascentType = computed(() => this.model().type);
+
+  protected readonly priorAttemptsResource = resource({
+    params: () => {
+      if (this.isEdit()) return undefined;
+      const routeId = this.effectiveRouteId();
+      const userId = this.supabase.authUser()?.id;
+      if (!routeId || !userId) return undefined;
+      return { routeId, userId, isIndoor: this.isIndoor() };
+    },
+    loader: ({ params }) =>
+      this.ascents.getUserRouteAttemptCount(
+        params.routeId,
+        params.userId,
+        params.isIndoor,
+      ),
+  });
+
+  protected readonly priorAttemptCount = computed(
+    () => this.priorAttemptsResource.value() ?? 0,
+  );
+
+  protected readonly isAttemptsDisabled = computed(() => {
+    const type = this.ascentType();
+    return type === AscentTypes.OS || type === AscentTypes.F;
+  });
+
+  protected readonly minAttempts = computed(() => {
+    const type = this.ascentType();
+    if (type === AscentTypes.RP) {
+      const prior = this.priorAttemptCount();
+      return prior > 0 ? prior + 1 : 2;
+    }
+    return 1;
+  });
+
   ascentForm = form(this.model, (path) => {
     required(path.type);
     required(path.date);
-    min(path.attempts, () => (this.model().type === AscentTypes.RP ? 2 : 1));
+    required(path.attempts, {
+      when: () => this.model().type === AscentTypes.ATTEMPT,
+    });
+    min(path.attempts, () => this.minAttempts());
+  });
+
+  protected readonly attemptsErrorKey = computed(() => {
+    if (!this.ascentForm.attempts().invalid()) return null;
+    if (
+      this.model().type === AscentTypes.ATTEMPT &&
+      this.model().attempts === null
+    ) {
+      return 'errors.required';
+    }
+    return 'errors.minValue';
   });
 
   protected readonly typeOptions = [
@@ -903,11 +976,19 @@ export default class AscentFormComponent {
       });
     });
 
-    // Handle tries auto-disable for OS/Flash
+    // When logging a new RP ascent on a route with prior attempt ascents,
+    // prefill attempts with the computed minimum (prior + 1) by default.
     effect(() => {
-      const type = this.model().type;
+      const prior = this.priorAttemptCount();
+      if (prior <= 0 || this.isEdit()) return;
       untracked(() => {
-        this.updateTriesState(type);
+        if (
+          !this.hasManualAttemptsEdit &&
+          this.ascentType() === AscentTypes.RP &&
+          this.model().attempts === null
+        ) {
+          this.model.update((m) => ({ ...m, attempts: this.minAttempts() }));
+        }
       });
     });
 
@@ -944,16 +1025,34 @@ export default class AscentFormComponent {
     }
   }
 
-  private updateTriesState(type: string | null | undefined): void {
+  private resolveAttemptsForType(
+    type: AscentType,
+    currentAttempts: number | null,
+  ): number | null {
     if (type === AscentTypes.OS || type === AscentTypes.F) {
-      if (this.model().attempts !== 1) {
-        this.model.update((m) => ({ ...m, attempts: 1 }));
-      }
-    } else if (type === AscentTypes.RP) {
-      if (this.model().attempts === 1) {
-        this.model.update((m) => ({ ...m, attempts: null }));
-      }
+      return 1;
     }
+    if (type === AscentTypes.RP) {
+      const prior = this.priorAttemptCount();
+      const minVal = prior > 0 ? prior + 1 : 2;
+      if (currentAttempts !== null && currentAttempts < minVal) {
+        return minVal;
+      }
+      if (
+        currentAttempts === null &&
+        prior > 0 &&
+        !this.hasManualAttemptsEdit
+      ) {
+        return minVal;
+      }
+      return currentAttempts;
+    }
+    if (type === AscentTypes.ATTEMPT) {
+      return currentAttempts === null || currentAttempts < 1
+        ? 1
+        : currentAttempts;
+    }
+    return currentAttempts;
   }
 
   private populateForm(data: RouteAscentDto): void {
@@ -964,11 +1063,16 @@ export default class AscentFormComponent {
     }
 
     const raw = data as Record<string, unknown>;
+    const type = (data.type ?? AscentTypes.RP) as AscentType;
+    const attempts =
+      type === AscentTypes.OS || type === AscentTypes.F
+        ? 1
+        : (data.attempts ?? null);
     this.model.set({
-      type: (data.type ?? AscentTypes.RP) as AscentType,
+      type,
       rate: data.rate ?? 0,
       comment: data.comment ?? (raw['notes'] as string) ?? '',
-      attempts: data.attempts ?? null,
+      attempts,
       private_ascent: !!data.private_ascent,
       recommended: !!data.recommended,
       soft: !!data.soft,
@@ -1029,6 +1133,7 @@ export default class AscentFormComponent {
         ...m,
         type: AscentTypes.ATTEMPT,
         private_ascent: true,
+        attempts: this.resolveAttemptsForType(AscentTypes.ATTEMPT, m.attempts),
       }));
     }
   }
@@ -1308,7 +1413,11 @@ export default class AscentFormComponent {
     if (id === AscentTypes.ATTEMPT) {
       this.attemptSelected();
     } else {
-      this.model.update((m) => ({ ...m, type: id }));
+      this.model.update((m) => ({
+        ...m,
+        type: id,
+        attempts: this.resolveAttemptsForType(id, m.attempts),
+      }));
     }
   }
 
@@ -1320,7 +1429,9 @@ export default class AscentFormComponent {
   }
 
   onAttemptsChange(attempts: number | null): void {
+    if (this.isAttemptsDisabled()) return;
     this.hasManualEdits = true;
+    this.hasManualAttemptsEdit = true;
     this.model.update((m) => ({ ...m, attempts }));
   }
 

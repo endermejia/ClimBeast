@@ -20,6 +20,7 @@ import {
   TuiButton,
   TuiCheckbox,
   type TuiDialogContext,
+  TuiIcon,
   type TuiKeySteps,
   TuiLink,
   TuiScrollbar,
@@ -32,6 +33,8 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { map, merge, startWith } from 'rxjs';
 
 import {
+  AscentType,
+  AscentTypes,
   ClimbingKind,
   ClimbingKinds,
   ORDERED_GRADE_VALUES,
@@ -44,6 +47,7 @@ import { ClimbingKindIconComponent } from '../ui/climbing-kind-icon';
 export interface FilterDialog {
   categories: number[]; // 0=Sport, 1=Boulder, 2=Multipitch
   gradeRange: [number, number]; // indices into ORDERED_GRADE_VALUES
+  ascentTypes?: AscentType[]; // os, f, rp, attempt
   // Shade/sun filters (multi-selection); if empty/undefined, it doesn't filter
   selectedShade?: (
     'shade_morning' | 'shade_afternoon' | 'shade_all_day' | 'sun_all_day'
@@ -53,6 +57,7 @@ export interface FilterDialog {
   toposOnly?: boolean;
   // Optional flags to control visibility from the caller
   showCategories?: boolean;
+  showAscentTypes?: boolean;
   showShade?: boolean;
   showGradeRange?: boolean;
   showIndoorOutdoor?: boolean;
@@ -62,6 +67,23 @@ export interface FilterDialog {
   showClimbed?: boolean;
   showClimbedValue?: boolean;
 }
+
+interface AscentTypeFilterConfig {
+  readonly type: AscentType;
+  readonly labelKey: string;
+  readonly icon: string;
+}
+
+const ASCENT_TYPE_CONFIGS: readonly AscentTypeFilterConfig[] = [
+  { type: AscentTypes.OS, labelKey: 'ascentTypes.os', icon: '@tui.eye' },
+  { type: AscentTypes.F, labelKey: 'ascentTypes.f', icon: '@tui.zap' },
+  { type: AscentTypes.RP, labelKey: 'ascentTypes.rp', icon: '@tui.circle' },
+  {
+    type: AscentTypes.ATTEMPT,
+    labelKey: 'ascentTypes.attempt',
+    icon: '@tui.circle-dashed',
+  },
+];
 
 interface CategoryConfig {
   readonly id: number;
@@ -89,6 +111,7 @@ const CATEGORY_CONFIGS: readonly CategoryConfig[] = [
     TuiButton,
     TuiCheckbox,
     TuiFilter,
+    TuiIcon,
     TuiLink,
     TuiRange,
     TuiScrollbar,
@@ -123,6 +146,23 @@ const CATEGORY_CONFIGS: readonly CategoryConfig[] = [
                     [showHint]="false"
                   />
                   <span>{{ categoryLabels()[index] }}</span>
+                </span>
+              </ng-template>
+            </section>
+          }
+
+          @if (showAscentTypes) {
+            <section>
+              <tui-filter
+                formControlName="ascentTypes"
+                size="l"
+                [items]="ascentTypeValues"
+                [content]="ascentTypeContent"
+              />
+              <ng-template #ascentTypeContent let-type>
+                <span class="inline-flex items-center gap-1.5">
+                  <tui-icon [icon]="ascentTypeIcons[type]" class="text-base!" />
+                  <span>{{ ascentTypeLabels()[type] }}</span>
                 </span>
               </ng-template>
             </section>
@@ -239,6 +279,8 @@ export class FilterDialogComponent {
   private readonly _i18nTick: WritableSignal<number> = signal(0);
 
   protected readonly showCategories = this.context.data?.showCategories ?? true;
+  protected readonly showAscentTypes =
+    this.context.data?.showAscentTypes ?? false;
   protected readonly showShade = this.context.data?.showShade ?? true;
   protected readonly showGradeRange = this.context.data?.showGradeRange ?? true;
   protected readonly showIndoorOutdoor =
@@ -255,6 +297,21 @@ export class FilterDialogComponent {
     // read to establish dependency
     this._i18nTick();
     return CATEGORY_CONFIGS.map((c) => this.translate.instant(c.labelKey));
+  });
+
+  // Ascent type items and icons for TuiFilter
+  protected readonly ascentTypeValues: readonly AscentType[] =
+    ASCENT_TYPE_CONFIGS.map((c) => c.type);
+  protected readonly ascentTypeIcons: Record<string, string> =
+    Object.fromEntries(ASCENT_TYPE_CONFIGS.map((c) => [c.type, c.icon]));
+  readonly ascentTypeLabels: Signal<Record<string, string>> = computed(() => {
+    this._i18nTick();
+    return Object.fromEntries(
+      ASCENT_TYPE_CONFIGS.map((c) => [
+        c.type,
+        this.translate.instant(c.labelKey),
+      ]),
+    );
   });
 
   // Items for shade filter (no-op for now) as a signal
@@ -286,6 +343,7 @@ export class FilterDialogComponent {
   // Reactive form for types (and shade placeholder)
   protected readonly form = new FormGroup({
     filters: new FormControl<number[]>([]),
+    ascentTypes: new FormControl<AscentType[]>([]),
     shade: new FormControl<string[]>([]),
     indoorOutdoor: new FormControl<string[]>([]),
     gradeRange: new FormControl<[number, number]>([0, 0], {
@@ -333,6 +391,11 @@ export class FilterDialogComponent {
       if (Array.isArray(d.categories)) {
         this.form.patchValue({
           filters: d.categories,
+        });
+      }
+      if (Array.isArray(d.ascentTypes)) {
+        this.form.patchValue({
+          ascentTypes: d.ascentTypes,
         });
       }
 
@@ -500,6 +563,9 @@ export class FilterDialogComponent {
 
     const payload: FilterDialog = {
       categories: categories.length ? categories : [],
+      ascentTypes: this.form.value.ascentTypes?.length
+        ? this.form.value.ascentTypes
+        : [],
       gradeRange: [
         rawGradeRange[0],
         rawGradeRange[1] >= this.maxIndex
@@ -512,6 +578,7 @@ export class FilterDialogComponent {
       toposOnly:
         (this.form.value.toposOnly ?? false) || selectedShade.length > 0,
       showCategories: this.context.data?.showCategories,
+      showAscentTypes: this.context.data?.showAscentTypes,
       showShade: this.context.data?.showShade,
       showGradeRange: this.context.data?.showGradeRange,
       showIndoorOutdoor: this.context.data?.showIndoorOutdoor,
@@ -528,6 +595,7 @@ export class FilterDialogComponent {
     const ioNow = this.indoorOutdoorItems();
     this.form.reset({
       filters: [],
+      ascentTypes: [],
       shade: [],
       gradeRange: [this.minIndex, this.maxIndex],
       indoorOutdoor: this.showIndoorOutdoor ? [ioNow[0], ioNow[1]] : [],
@@ -537,12 +605,14 @@ export class FilterDialogComponent {
     });
     this.context.completeWith({
       categories: [],
+      ascentTypes: [],
       gradeRange: [this.minIndex, ORDERED_GRADE_VALUES.length - 1],
       selectedShade: [],
       indoor: false,
       outdoor: false,
       toposOnly: false,
       showCategories: this.context.data?.showCategories,
+      showAscentTypes: this.context.data?.showAscentTypes,
       showShade: this.context.data?.showShade,
       showGradeRange: this.context.data?.showGradeRange,
       showIndoorOutdoor: this.context.data?.showIndoorOutdoor,

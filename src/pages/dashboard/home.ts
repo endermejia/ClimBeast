@@ -111,6 +111,7 @@ import {
   reactToObservable,
 } from '../../utils';
 import {
+  applyAscentTypeFilter,
   applyCategoryFilter,
   applyGradeFilter,
   applyIndoorUserFilter,
@@ -483,8 +484,11 @@ export class HomeComponent {
   protected readonly hasActiveFilters = computed(() => {
     const gradeActive = isGradeRangeActive(this.filterState.feedGradeRange());
     const categoriesActive = this.filterState.feedCategories().length > 0;
+    const ascentTypesActive = this.filterState.feedAscentTypes().length > 0;
     const indoorAscents = this.filterState.feedShowIndoorAscents();
-    return gradeActive || categoriesActive || indoorAscents;
+    return (
+      gradeActive || categoriesActive || ascentTypesActive || indoorAscents
+    );
   });
 
   private lastScrollTop = 0;
@@ -728,6 +732,7 @@ export class HomeComponent {
       const filter = this.feedFilter();
       this.followedIds();
       this.filterState.feedCategories();
+      this.filterState.feedAscentTypes();
       this.filterState.feedGradeRange();
       this.filterState.feedShowIndoorAscents();
       this.followsService.followNews();
@@ -1233,6 +1238,7 @@ export class HomeComponent {
       filter,
       userId,
       categories: this.filterState.feedCategories(),
+      ascentTypes: this.filterState.feedAscentTypes(),
       gradeRange: this.filterState.feedGradeRange(),
       followedIds: Array.from(this.followedIds()),
       likedAreaIds: this.favoritesData.likedAreaIds(),
@@ -1349,6 +1355,7 @@ export class HomeComponent {
       filterOptions.gradeRange,
       'route.grade',
     );
+    countQuery = applyAscentTypeFilter(countQuery, filterOptions.ascentTypes);
     let query = this.supabase.client.from('indoor_ascents').select(
       `
           *,
@@ -1371,6 +1378,7 @@ export class HomeComponent {
       false,
     );
     query = applyGradeFilter(query, filterOptions.gradeRange, 'route.grade');
+    query = applyAscentTypeFilter(query, filterOptions.ascentTypes);
 
     const cacheKey = CACHE_KEYS.homeFeedIndoor(filter, page);
 
@@ -1473,6 +1481,7 @@ export class HomeComponent {
       filterOptions.gradeRange,
       'grade',
     );
+    countQuery = applyAscentTypeFilter(countQuery, filterOptions.ascentTypes);
     let query = this.supabase.client.from('route_ascents').select(
       `
           *,
@@ -1497,6 +1506,7 @@ export class HomeComponent {
       true,
     );
     query = applyGradeFilter(query, filterOptions.gradeRange, 'grade');
+    query = applyAscentTypeFilter(query, filterOptions.ascentTypes);
 
     const cacheKey = CACHE_KEYS.homeFeed(filter, page);
 
@@ -1590,8 +1600,10 @@ export class HomeComponent {
   async openFilters() {
     const data: FilterDialog = {
       categories: this.filterState.feedCategories(),
+      ascentTypes: this.filterState.feedAscentTypes(),
       gradeRange: this.filterState.feedGradeRange(),
       showCategories: true,
+      showAscentTypes: true,
       showGradeRange: true,
       showShade: false,
       showIndoorOutdoor: false,
@@ -1614,6 +1626,7 @@ export class HomeComponent {
 
     if (!result) return;
     this.filterState.feedCategories.set(result.categories ?? []);
+    this.filterState.feedAscentTypes.set(result.ascentTypes ?? []);
     if (result.gradeRange) {
       this.filterState.feedGradeRange.set(result.gradeRange);
     }
@@ -1679,6 +1692,7 @@ export class HomeComponent {
     return [
       filter,
       this.filterState.feedCategories().join(','),
+      this.filterState.feedAscentTypes().join(','),
       this.filterState.feedGradeRange().join('-'),
       this.filterState.feedShowIndoorAscents() ? '1' : '0',
       this.followsService.followNews() ? '1' : '0',
@@ -1805,6 +1819,7 @@ export class HomeComponent {
           true,
         );
         query = applyGradeFilter(query, filterOptions.gradeRange, 'grade');
+        query = applyAscentTypeFilter(query, filterOptions.ascentTypes);
 
         const { data } = await query
           .order('date', { ascending: false })
@@ -1841,6 +1856,10 @@ export class HomeComponent {
           indoorQuery,
           filterOptions.gradeRange,
           'route.grade',
+        );
+        indoorQuery = applyAscentTypeFilter(
+          indoorQuery,
+          filterOptions.ascentTypes,
         );
 
         const { data: indoorData } = await indoorQuery

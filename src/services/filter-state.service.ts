@@ -6,7 +6,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 
-import { ClimbingKinds, ORDERED_GRADE_VALUES } from '../models';
+import { AscentType, ClimbingKinds, ORDERED_GRADE_VALUES } from '../models';
 
 import { STORAGE_KEYS } from '../constants';
 
@@ -52,6 +52,7 @@ export class FilterStateService {
   // ---- Home Feed List Filters ----
   private readonly feedGradeRangeKey = STORAGE_KEYS.feedGradeRange;
   private readonly feedCategoriesKey = STORAGE_KEYS.feedCategories;
+  private readonly feedAscentTypesKey = STORAGE_KEYS.feedAscentTypes;
   private readonly feedShowIndoorKey = STORAGE_KEYS.feedShowIndoor;
   private readonly feedShowIndoorLegacyKey = STORAGE_KEYS.feedShowIndoorLegacy;
   private readonly feedShowOutdoorKey = STORAGE_KEYS.feedShowOutdoor;
@@ -63,6 +64,7 @@ export class FilterStateService {
     ORDERED_GRADE_VALUES.length - 1,
   ]);
   feedCategories: WritableSignal<number[]> = signal([]);
+  feedAscentTypes: WritableSignal<AscentType[]> = signal([]);
   feedShowIndoor: WritableSignal<boolean> = signal(false);
   feedShowOutdoor: WritableSignal<boolean> = signal(false);
   feedShowIndoorAscents: WritableSignal<boolean> = signal(false);
@@ -72,6 +74,7 @@ export class FilterStateService {
     STORAGE_KEYS.profileAscentsGradeRange;
   private readonly profileAscentsCategoriesKey =
     STORAGE_KEYS.profileAscentsCategories;
+  private readonly profileAscentsTypesKey = STORAGE_KEYS.profileAscentsTypes;
   private readonly profileAscentsShowIndoorKey =
     STORAGE_KEYS.profileAscentsShowIndoor;
   private readonly profileAscentsShowOutdoorKey =
@@ -82,6 +85,7 @@ export class FilterStateService {
     ORDERED_GRADE_VALUES.length - 1,
   ]);
   profileAscentsCategories: WritableSignal<number[]> = signal([]);
+  profileAscentsTypes: WritableSignal<AscentType[]> = signal([]);
   profileAscentsShowIndoor: WritableSignal<boolean> = signal(false);
   profileAscentsShowOutdoor: WritableSignal<boolean> = signal(true);
 
@@ -211,6 +215,12 @@ export class FilterStateService {
     });
     effect(() => {
       this.localStorage.setItem(
+        this.feedAscentTypesKey,
+        JSON.stringify(this.feedAscentTypes()),
+      );
+    });
+    effect(() => {
+      this.localStorage.setItem(
         this.feedShowIndoorKey,
         String(this.feedShowIndoor()),
       );
@@ -243,6 +253,14 @@ export class FilterStateService {
       this.localStorage.setItem(
         this.profileAscentsCategoriesKey,
         JSON.stringify(categories),
+      );
+    });
+    effect(() => {
+      const ascentTypes = this.profileAscentsTypes();
+      if (!this.isOwnProfile()) return;
+      this.localStorage.setItem(
+        this.profileAscentsTypesKey,
+        JSON.stringify(ascentTypes),
       );
     });
     effect(() => {
@@ -420,6 +438,13 @@ export class FilterStateService {
         this.feedCategories.set(JSON.parse(rawFeedCategories));
       }
 
+      const rawFeedAscentTypes = this.localStorage.getItem(
+        this.feedAscentTypesKey,
+      );
+      if (rawFeedAscentTypes) {
+        this.feedAscentTypes.set(JSON.parse(rawFeedAscentTypes));
+      }
+
       const rawFeedIndoor =
         this.localStorage.getItem(this.feedShowIndoorKey) ??
         this.localStorage.getItem(this.feedShowIndoorLegacyKey);
@@ -589,6 +614,10 @@ export class FilterStateService {
         JSON.stringify(this.profileAscentsCategories()),
       );
       this.localStorage.setItem(
+        this.profileAscentsTypesKey,
+        JSON.stringify(this.profileAscentsTypes()),
+      );
+      this.localStorage.setItem(
         this.profileAscentsShowIndoorKey,
         String(this.profileAscentsShowIndoor()),
       );
@@ -629,6 +658,15 @@ export class FilterStateService {
         this.profileAscentsCategories.set([]);
       }
 
+      const rawProfileAscentTypes = this.localStorage.getItem(
+        this.profileAscentsTypesKey,
+      );
+      if (rawProfileAscentTypes) {
+        this.profileAscentsTypes.set(JSON.parse(rawProfileAscentTypes));
+      } else {
+        this.profileAscentsTypes.set([]);
+      }
+
       const rawProfileIndoor = this.localStorage.getItem(
         this.profileAscentsShowIndoorKey,
       );
@@ -661,6 +699,7 @@ export class FilterStateService {
   resetProfileFilters(): void {
     this.profileAscentsGradeRange.set([0, ORDERED_GRADE_VALUES.length - 1]);
     this.profileAscentsCategories.set([]);
+    this.profileAscentsTypes.set([]);
     this.profileAscentsShowIndoor.set(false);
     this.profileAscentsShowOutdoor.set(true);
   }

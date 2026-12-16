@@ -6,7 +6,7 @@ import { POLYMORPHEUS_CONTEXT } from '@taiga-ui/polymorpheus';
 import { TranslateModule } from '@ngx-translate/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ORDERED_GRADE_VALUES } from '../../models';
+import { AscentTypes, ORDERED_GRADE_VALUES } from '../../models';
 
 import { FilterDialog, FilterDialogComponent } from './filter-dialog';
 
@@ -157,6 +157,50 @@ describe('FilterDialogComponent', () => {
       expect.objectContaining({
         showClimbed: true,
         showClimbedValue: true,
+      }),
+    );
+  });
+
+  it('supports showAscentTypes filter submit and reset on clear', async () => {
+    const fixture = await setup({
+      categories: [],
+      ascentTypes: [AscentTypes.OS, AscentTypes.F],
+      gradeRange: [0, 10],
+      showCategories: false,
+      showAscentTypes: true,
+      showGradeRange: false,
+      showShade: false,
+    });
+
+    const el: HTMLElement = fixture.nativeElement;
+    const ascentTypesFilter = el.querySelector(
+      'tui-filter[formControlName="ascentTypes"]',
+    );
+    expect(ascentTypesFilter).not.toBeNull();
+
+    const form = el.querySelector<HTMLFormElement>('form.lw-form-sheet');
+    form!.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+
+    expect(completeWith).toHaveBeenCalledWith(
+      expect.objectContaining({
+        showAscentTypes: true,
+        ascentTypes: [AscentTypes.OS, AscentTypes.F],
+      }),
+    );
+
+    const clearBtn = el.querySelector<HTMLButtonElement>(
+      '.lw-form-sheet-footer button[type="button"]',
+    );
+    clearBtn!.click();
+    fixture.detectChanges();
+
+    expect(completeWith).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        showAscentTypes: true,
+        ascentTypes: [],
       }),
     );
   });

@@ -487,4 +487,61 @@ describe('AscentsService', () => {
       );
     });
   });
+
+  describe('getUserRouteAttemptCount', () => {
+    function mockAttemptsQuery(
+      data: { attempts: number | null }[] | null,
+      error: unknown = null,
+    ) {
+      const thirdEq = vi.fn().mockResolvedValue({ data, error });
+      const secondEq = vi.fn().mockReturnValue({ eq: thirdEq });
+      const firstEq = vi.fn().mockReturnValue({ eq: secondEq });
+      const select = vi.fn().mockReturnValue({ eq: firstEq });
+      const fromSpy = vi
+        .spyOn(mockSupabase.client, 'from')
+        .mockReturnValue({ select } as never);
+      return { fromSpy, select, firstEq, secondEq, thirdEq };
+    }
+
+    it('sums attempts from outdoor attempt ascents for the route and user', async () => {
+      const { fromSpy, firstEq, secondEq, thirdEq } = mockAttemptsQuery([
+        { attempts: 2 },
+        { attempts: 3 },
+        { attempts: null },
+      ]);
+
+      const total = await service.getUserRouteAttemptCount(42, 'user-1', false);
+
+      expect(total).toBe(5);
+      expect(fromSpy).toHaveBeenCalledWith('route_ascents');
+      expect(firstEq).toHaveBeenCalledWith('route_id', 42);
+      expect(secondEq).toHaveBeenCalledWith('user_id', 'user-1');
+      expect(thirdEq).toHaveBeenCalledWith('type', 'attempt');
+    });
+
+    it('sums attempts from indoor attempt ascents for indoor routes', async () => {
+      const { fromSpy, firstEq } = mockAttemptsQuery([
+        { attempts: 1 },
+        { attempts: 4 },
+      ]);
+
+      const total = await service.getUserRouteAttemptCount(
+        'indoor-uuid',
+        'user-1',
+        true,
+      );
+
+      expect(total).toBe(5);
+      expect(fromSpy).toHaveBeenCalledWith('indoor_ascents');
+      expect(firstEq).toHaveBeenCalledWith('route_id', 'indoor-uuid');
+    });
+
+    it('returns 0 when the query errors', async () => {
+      mockAttemptsQuery(null, { message: 'boom' });
+
+      const total = await service.getUserRouteAttemptCount(42, 'user-1', false);
+
+      expect(total).toBe(0);
+    });
+  });
 });

@@ -618,6 +618,7 @@
   "errors.database.unique_violation": "Aquest element ja existeix.",
   "errors.insufficientPrivilege": "No tens permís per realitzar esta acció.",
   "errors.invalidCredentials": "Credencials invàlides",
+  "errors.minValue": "El valor mínim és {{min}}",
   "errors.network": "Sense connexió a Internet. Mostrant dades en memòria cau.",
   "errors.networkTitle": "Sense connexió",
   "errors.passwordMismatch": "Les contrasenyes no coincideixen",

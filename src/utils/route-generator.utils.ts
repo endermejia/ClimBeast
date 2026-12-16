@@ -13,15 +13,29 @@ import { calculateRouteMoves, getRouteColor } from './topo-styles.utils';
 import { getEffectiveHoldDifficulty } from './yolo-holds.utils';
 
 const DEFAULT_ASPECT_RATIO = 1;
-/** Distance from the topmost hold (in image-height units) still considered "top". */
+/** Standard bouldering wall height in meters (typical gym range: 3.5–4.5 m). */
+export const DEFAULT_WALL_HEIGHT_METERS = 4.0;
+const MIN_WALL_HEIGHT_METERS = 3.0;
+const MAX_WALL_HEIGHT_METERS = 5.5;
+/** Holds typically occupy ~88% of a panel's physical height (pad + top lip margin). */
+const HOLD_TO_WALL_HEIGHT_FILL = 0.88;
+/** Distance from the local wall top (in local wall-height units) still considered "top". */
 const TOP_BAND_TOLERANCE = 0.09;
 /**
- * A dedicated foot hold closer than this (edge-to-edge) to an already-used hand
- * hold is skipped: the hand hold itself can be reused as a foot later.
+ * A dedicated foot hold closer than this (edge-to-edge, canonical 4m units)
+ * to an already-used hand hold is skipped: the hand hold itself can be reused.
  */
 const FOOT_HAND_CLEARANCE = 0.08;
-/** Minimum center-to-center distance (image-height units) between any two hand holds. */
+/** Minimum center-to-center distance (canonical 4m units) between any two hand holds. */
 const MIN_HAND_CENTER_CLEARANCE = 0.038;
+
+/** Physical stance bounds (in meters) for boulder start feet. */
+export const START_FOOT_MIN_HAND_DIST_METERS = 0.72;
+export const START_FOOT_MIN_PAIR_METERS = 0.42;
+export const START_FOOT_IDEAL_PAIR_METERS = 0.68;
+export const START_FOOT_MAX_PAIR_METERS = 1.05;
+const START_FOOT_MIN_DX_METERS = 0.28;
+const START_FOOT_MAX_DY_METERS = 0.45;
 
 type BoulderFlowStyle =
   'diagonal-right' | 'diagonal-left' | 's-curve' | 'athletic-alternating';
@@ -52,6 +66,287 @@ function resolveAspectRatio(aspect?: number): number {
     return DEFAULT_ASPECT_RATIO;
   }
   return clamp(aspect, 0.35, 5);
+}
+
+function resolveWallHeightMeters(wallHeightMeters?: number): number {
+  if (
+    !wallHeightMeters ||
+    !Number.isFinite(wallHeightMeters) ||
+    wallHeightMeters <= 0
+  ) {
+    return DEFAULT_WALL_HEIGHT_METERS;
+  }
+  return clamp(
+    wallHeightMeters,
+    MIN_WALL_HEIGHT_METERS,
+    MAX_WALL_HEIGHT_METERS,
+  );
+}
+
+function quantile(sortedAsc: number[], q: number): number {
+  if (sortedAsc.length === 0) return 0;
+  if (sortedAsc.length === 1) return sortedAsc[0];
+  const idx = clamp(q, 0, 1) * (sortedAsc.length - 1);
+  const lo = Math.floor(idx);
+  const hi = Math.ceil(idx);
+  const frac = idx - lo;
+  return sortedAsc[lo] * (1 - frac) + sortedAsc[hi] * frac;
+}
+
+function holdVisualSize(hold: DetectedHold, aspect: number): number {
+  const wH = Math.max(0.004, (hold.w || 0) * aspect);
+  const hH = Math.max(0.004, hold.h || 0);
+  return Math.sqrt(wH * hH);
+}
+
+export interface WallZoneMetrics {
+  centerX: number;
+  topY: number;
+  bottomY: number;
+  spanY: number;
+  metersPerY: number;
+  medianHoldSize: number;
+}
+
+/**
+ * Per-zone perspective & height model of a climbing wall photo.
+ * Delimits local top/bottom panel edges and estimates real-world meters per
+ * normalized image-height unit across horizontal zones (and gentle vertical
+ * foreshortening), calibrated to a standard 3.5–4.5 m bouldering wall.
+ */
+export interface WallGeometry {
+  wallHeightMeters: number;
+  aspect: number;
+  zones: WallZoneMetrics[];
+  topYAt(x: number): number;
+  bottomYAt(x: number): number;
+  spanYAt(x: number): number;
+  relativeYAt(x: number, y: number): number;
+  metersPerYAt(x: number, y?: number): number;
+  scaleFactorAt(x: number, y?: number): number;
+}
+
+function smoothSeries(values: number[]): number[] {
+  if (values.length <= 2) return [...values];
+  return values.map((v, i) => {
+    const prev = values[Math.max(0, i - 1)];
+    const next = values[Math.min(values.length - 1, i + 1)];
+    return prev * 0.25 + v * 0.5 + next * 0.25;
+  });
+}
+
+function interpolateZoneField(
+  zones: WallZoneMetrics[],
+  x: number,
+  getter: (z: WallZoneMetrics) => number,
+): number {
+  if (zones.length === 0) return 0;
+  if (zones.length === 1 || x <= zones[0].centerX) return getter(zones[0]);
+  const last = zones[zones.length - 1];
+  if (x >= last.centerX) return getter(last);
+  for (let i = 0; i < zones.length - 1; i++) {
+    const a = zones[i];
+    const b = zones[i + 1];
+    if (x >= a.centerX && x <= b.centerX) {
+      const span = Math.max(1e-6, b.centerX - a.centerX);
+      const t = (x - a.centerX) / span;
+      return getter(a) * (1 - t) + getter(b) * t;
+    }
+  }
+  return getter(last);
+}
+
+/**
+ * Estimates per-zone wall height, vertical bounds, and perspective depth scale
+ * (meters per normalized image-height unit) directly from the detected holds.
+ */
+export function estimateWallGeometry(
+  holds: DetectedHold[],
+  aspectRatio?: number,
+  wallHeightMeters?: number,
+): WallGeometry {
+  const aspect = resolveAspectRatio(aspectRatio);
+  const heightM = resolveWallHeightMeters(wallHeightMeters);
+
+  if (holds.length < 4) {
+    const fallbackZone: WallZoneMetrics = {
+      centerX: 0.5,
+      topY: 0.05,
+      bottomY: 0.95,
+      spanY: 0.9,
+      metersPerY: heightM,
+      medianHoldSize: 0.03,
+    };
+    return {
+      wallHeightMeters: heightM,
+      aspect,
+      zones: [fallbackZone],
+      topYAt: () => fallbackZone.topY,
+      bottomYAt: () => fallbackZone.bottomY,
+      spanYAt: () => fallbackZone.spanY,
+      relativeYAt: (_x, y) =>
+        clamp((y - fallbackZone.topY) / fallbackZone.spanY, 0, 1),
+      metersPerYAt: () => heightM,
+      scaleFactorAt: () => heightM / DEFAULT_WALL_HEIGHT_METERS,
+    };
+  }
+
+  const allYs = holds.map((h) => h.y).sort((a, b) => a - b);
+  const allXs = holds.map((h) => h.x).sort((a, b) => a - b);
+  const allSizes = holds
+    .map((h) => holdVisualSize(h, aspect))
+    .sort((a, b) => a - b);
+
+  const globalTopY = quantile(allYs, 0.02);
+  const globalBottomY = quantile(allYs, 0.98);
+  const globalSpanY = clamp(globalBottomY - globalTopY, 0.28, 1.0);
+  const globalWallSpanY = clamp(
+    globalSpanY / HOLD_TO_WALL_HEIGHT_FILL,
+    0.28,
+    1.0,
+  );
+  const globalMetersPerY = heightM / globalWallSpanY;
+  const globalMedianSize = Math.max(0.008, quantile(allSizes, 0.5));
+
+  const minX = allXs[0];
+  const maxX = allXs[allXs.length - 1];
+  const xRange = Math.max(0.15, maxX - minX);
+  const targetZoneCount =
+    holds.length < 14
+      ? 1
+      : clamp(
+          Math.round(aspect * 3),
+          3,
+          Math.min(9, Math.floor(holds.length / 5)),
+        );
+
+  const rawZones: WallZoneMetrics[] = [];
+  const halfWindow = (xRange / Math.max(1, targetZoneCount)) * 0.85;
+
+  for (let i = 0; i < targetZoneCount; i++) {
+    const centerX =
+      targetZoneCount === 1
+        ? (minX + maxX) * 0.5
+        : minX + ((i + 0.5) / targetZoneCount) * xRange;
+    const localHolds = holds.filter(
+      (h) => Math.abs(h.x - centerX) <= halfWindow,
+    );
+
+    if (localHolds.length < 4) {
+      rawZones.push({
+        centerX,
+        topY: globalTopY,
+        bottomY: globalBottomY,
+        spanY: globalSpanY,
+        metersPerY: globalMetersPerY,
+        medianHoldSize: globalMedianSize,
+      });
+      continue;
+    }
+
+    const localYs = localHolds.map((h) => h.y).sort((a, b) => a - b);
+    const localSizes = localHolds
+      .map((h) => holdVisualSize(h, aspect))
+      .sort((a, b) => a - b);
+
+    const topY = quantile(localYs, 0.03);
+    const bottomY = quantile(localYs, 0.97);
+    const spanY = clamp(bottomY - topY, 0.25, 1.0);
+    const wallSpanY = clamp(spanY / HOLD_TO_WALL_HEIGHT_FILL, 0.28, 1.0);
+    const spanMetersPerY = heightM / wallSpanY;
+
+    const medianHoldSize = Math.max(0.008, quantile(localSizes, 0.5));
+    // Perspective depth cue: smaller holds in a zone indicate greater camera distance.
+    const sizeDepthRatio = clamp(globalMedianSize / medianHoldSize, 0.72, 1.45);
+    const sizeAdjustedMetersPerY = globalMetersPerY * sizeDepthRatio;
+
+    // Blend vertical wall-span cue (dominant) with hold-size depth cue (especially
+    // valuable when close side panels are cropped at the top/bottom frame edges).
+    const blendedMetersPerY = clamp(
+      spanMetersPerY * 0.65 + sizeAdjustedMetersPerY * 0.35,
+      globalMetersPerY * 0.65,
+      globalMetersPerY * 1.65,
+    );
+
+    rawZones.push({
+      centerX,
+      topY,
+      bottomY,
+      spanY,
+      metersPerY: blendedMetersPerY,
+      medianHoldSize,
+    });
+  }
+
+  const smoothTop = smoothSeries(rawZones.map((z) => z.topY));
+  const smoothBottom = smoothSeries(rawZones.map((z) => z.bottomY));
+  const smoothMeters = smoothSeries(rawZones.map((z) => z.metersPerY));
+  const zones: WallZoneMetrics[] = rawZones.map((z, i) => ({
+    ...z,
+    topY: smoothTop[i],
+    bottomY: smoothBottom[i],
+    spanY: clamp(smoothBottom[i] - smoothTop[i], 0.25, 1.0),
+    metersPerY: smoothMeters[i],
+  }));
+
+  // Gentle vertical perspective foreshortening (camera tilted upward from floor):
+  // compare median hold size in the upper third vs lower third of the wall.
+  let verticalPerspectiveSlope = 0;
+  if (holds.length >= 16) {
+    const upperThird = holds
+      .filter((h) => h.y <= globalTopY + globalSpanY * 0.35)
+      .map((h) => holdVisualSize(h, aspect))
+      .sort((a, b) => a - b);
+    const lowerThird = holds
+      .filter((h) => h.y >= globalTopY + globalSpanY * 0.65)
+      .map((h) => holdVisualSize(h, aspect))
+      .sort((a, b) => a - b);
+    if (upperThird.length >= 4 && lowerThird.length >= 4) {
+      const upperMed = quantile(upperThird, 0.5);
+      const lowerMed = quantile(lowerThird, 0.5);
+      if (upperMed > 0.005 && lowerMed > 0.005) {
+        // Positive slope means upper holds look smaller (further from camera).
+        const ratio = clamp(lowerMed / upperMed, 0.85, 1.3);
+        verticalPerspectiveSlope = clamp(ratio - 1, -0.12, 0.22);
+      }
+    }
+  }
+
+  const topYAt = (x: number): number =>
+    interpolateZoneField(zones, x, (z) => z.topY);
+  const bottomYAt = (x: number): number =>
+    interpolateZoneField(zones, x, (z) => z.bottomY);
+  const spanYAt = (x: number): number =>
+    clamp(bottomYAt(x) - topYAt(x), 0.25, 1.0);
+  const relativeYAt = (x: number, y: number): number =>
+    clamp((y - topYAt(x)) / spanYAt(x), 0, 1);
+  const metersPerYAt = (x: number, y?: number): number => {
+    const base = interpolateZoneField(zones, x, (z) => z.metersPerY);
+    if (y === undefined || Math.abs(verticalPerspectiveSlope) < 0.02) {
+      return base;
+    }
+    const relY = relativeYAt(x, y); // 0 = top, 1 = bottom
+    const vFactor = clamp(
+      1 + (0.5 - relY) * verticalPerspectiveSlope,
+      0.88,
+      1.18,
+    );
+    return base * vFactor;
+  };
+  const scaleFactorAt = (x: number, y?: number): number =>
+    metersPerYAt(x, y) / DEFAULT_WALL_HEIGHT_METERS;
+
+  return {
+    wallHeightMeters: heightM,
+    aspect,
+    zones,
+    topYAt,
+    bottomYAt,
+    spanYAt,
+    relativeYAt,
+    metersPerYAt,
+    scaleFactorAt,
+  };
 }
 
 function difficultyIntensity(targetDifficulty: number): number {
@@ -88,12 +383,20 @@ export function maxHandReach(targetDifficulty: number): number {
 }
 
 interface HoldReach {
-  /** Signed horizontal delta in image-height units (positive = right). */
+  /** Signed horizontal delta in canonical 4m wall-height units (positive = right). */
   dxH: number;
-  /** Signed vertical delta in image-height units (positive = down). */
+  /** Signed vertical delta in canonical 4m wall-height units (positive = down). */
   dyH: number;
   centerDist: number;
   edgeDist: number;
+  /** Signed horizontal delta in real meters (positive = right). */
+  dxM: number;
+  /** Signed vertical delta in real meters (positive = down). */
+  dyM: number;
+  /** Center-to-center distance in real meters. */
+  centerDistM: number;
+  /** Edge-to-edge distance in real meters. */
+  edgeDistM: number;
 }
 
 function holdRadiusAlong(
@@ -108,40 +411,66 @@ function holdRadiusAlong(
 }
 
 /**
- * Measures the distance between two holds in aspect-corrected image-height
- * units. `edgeDist` subtracts the hold radii along the connecting direction so
- * larger holds effectively reach further.
+ * Measures the distance between two holds in aspect- and perspective-corrected
+ * canonical wall-height units (1.0 = 4.0 m) as well as physical meters.
+ * `edgeDist` subtracts the hold radii along the connecting direction so larger
+ * holds effectively reach further.
  */
 function measureReach(
   from: DetectedHold,
   to: DetectedHold,
   aspect: number,
+  geometry?: WallGeometry,
 ): HoldReach {
-  const dxH = (to.x - from.x) * aspect;
-  const dyH = to.y - from.y;
-  const centerDist = Math.hypot(dxH, dyH);
-  if (centerDist < 1e-6) {
-    return { dxH: 0, dyH: 0, centerDist: 0, edgeDist: 0 };
+  const rawDxH = (to.x - from.x) * aspect;
+  const rawDyH = to.y - from.y;
+  const rawCenterDist = Math.hypot(rawDxH, rawDyH);
+  if (rawCenterDist < 1e-6) {
+    return {
+      dxH: 0,
+      dyH: 0,
+      centerDist: 0,
+      edgeDist: 0,
+      dxM: 0,
+      dyM: 0,
+      centerDistM: 0,
+      edgeDistM: 0,
+    };
   }
-  const ux = dxH / centerDist;
-  const uy = dyH / centerDist;
+  const ux = rawDxH / rawCenterDist;
+  const uy = rawDyH / rawCenterDist;
   const radii =
     holdRadiusAlong(from, aspect, ux, uy) + holdRadiusAlong(to, aspect, ux, uy);
+  const rawEdgeDist = Math.max(0, rawCenterDist - radii);
+
+  const midX = (from.x + to.x) * 0.5;
+  const midY = (from.y + to.y) * 0.5;
+  const metersPerY = geometry
+    ? geometry.metersPerYAt(midX, midY)
+    : DEFAULT_WALL_HEIGHT_METERS;
+  const scale = metersPerY / DEFAULT_WALL_HEIGHT_METERS;
+
   return {
-    dxH,
-    dyH,
-    centerDist,
-    edgeDist: Math.max(0, centerDist - radii),
+    dxH: rawDxH * scale,
+    dyH: rawDyH * scale,
+    centerDist: rawCenterDist * scale,
+    edgeDist: rawEdgeDist * scale,
+    dxM: rawDxH * metersPerY,
+    dyM: rawDyH * metersPerY,
+    centerDistM: rawCenterDist * metersPerY,
+    edgeDistM: rawEdgeDist * metersPerY,
   };
 }
 
-/** Edge-to-edge distance between two holds in image-height units. */
+/** Edge-to-edge distance between two holds in canonical wall-height units. */
 export function edgeReachBetween(
   from: DetectedHold,
   to: DetectedHold,
   aspectRatio?: number,
+  geometry?: WallGeometry,
 ): number {
-  return measureReach(from, to, resolveAspectRatio(aspectRatio)).edgeDist;
+  return measureReach(from, to, resolveAspectRatio(aspectRatio), geometry)
+    .edgeDist;
 }
 
 /** Maps a VERTICAL_LIFE_GRADES integer (10=5a .. 29=8a) onto 1..5 difficulty. */
@@ -263,6 +592,7 @@ function selectFootHolds(
   isTraverse = false,
   aspect = DEFAULT_ASPECT_RATIO,
   startCount = 1,
+  geometry?: WallGeometry,
 ): DetectedHold[] {
   if (handHolds.length === 0) return [];
   const intensity = difficultyIntensity(targetDifficulty);
@@ -278,11 +608,12 @@ function selectFootHolds(
 
   const handIds = new Set(handHolds.map((h) => h.id));
   const isNearUsedHand = (hold: DetectedHold): boolean =>
-    handHolds.some(
-      (hand) =>
-        hand.id !== hold.id &&
-        measureReach(hand, hold, aspect).edgeDist < FOOT_HAND_CLEARANCE,
-    );
+    handHolds.some((hand) => {
+      if (hand.id === hold.id) return false;
+      const scaled = measureReach(hand, hold, aspect, geometry).edgeDist;
+      const raw = measureReach(hand, hold, aspect).edgeDist;
+      return Math.min(scaled, raw) < FOOT_HAND_CLEARANCE;
+    });
   const usedIds = new Set<string>();
   const handXsH = handHolds.map((h) => h.x * aspect);
   const lowestHandY = Math.max(...handHolds.map((h) => h.y));
@@ -292,8 +623,8 @@ function selectFootHolds(
   if (isTraverse) {
     // Divide the traverse horizontally into even buckets so feet are spread
     // across the start, middle, and end instead of bunching at the edges.
-    // Every foot must stay within realistic reach of the local hand hold(s)
-    // above it, never stranded far below at the floor or off to the side.
+    // Every foot must stay within realistic physical reach (in meters) of the
+    // local hand hold(s) above it, adjusted for perspective/depth.
     const spanH = Math.max(0.12, maxHandXH - minHandXH);
     const footDensity = 0.62 - intensity * 0.28;
     const bucketCount = Math.max(
@@ -307,10 +638,10 @@ function selectFootHolds(
       bMinXH: number,
       bMaxXH: number,
       bCenterXH: number,
-      minGlobalDy: number,
-      minLocalDy: number,
-      maxLocalDy: number,
-      maxLocalDxH: number,
+      minGlobalDyM: number,
+      minLocalDyM: number,
+      maxLocalDyM: number,
+      maxLocalDxM: number,
     ): { item: DetectedHold; score: number }[] => {
       const bucketCandidates: { item: DetectedHold; score: number }[] = [];
       for (const hold of allHolds) {
@@ -318,26 +649,32 @@ function selectFootHolds(
         if (!handIds.has(hold.id) && isNearUsedHand(hold)) continue;
         const xH = hold.x * aspect;
         if (xH < bMinXH || xH > bMaxXH) continue;
-        // Traverse feet must sit clearly below the entire hand line so there is
+        const localMetersPerY = geometry
+          ? geometry.metersPerYAt(hold.x, hold.y)
+          : DEFAULT_WALL_HEIGHT_METERS;
+        // Traverse feet must sit clearly below the hand line so there is
         // comfortable vertical room for the climber's torso and legs.
-        const globalDy = hold.y - lowestHandY;
-        if (globalDy < minGlobalDy || globalDy > 0.42) continue;
+        const globalDyM = (hold.y - lowestHandY) * localMetersPerY;
+        if (globalDyM < minGlobalDyM || globalDyM > 1.75) continue;
         if (
-          picked.some((p) => measureReach(p, hold, aspect).centerDist <= 0.06)
+          picked.some(
+            (p) => measureReach(p, hold, aspect, geometry).centerDistM <= 0.3,
+          )
         ) {
           continue;
         }
 
         // Measure stance relative to the closest hand hold positioned above
-        // this foot: horizontally close underneath, vertically ~0.28 below.
+        // this foot: horizontally close underneath, vertically ~1.10 m below.
         let bestLocalProximity = -Infinity;
         for (const hand of handHolds) {
-          const localDy = hold.y - hand.y;
-          if (localDy < minLocalDy || localDy > maxLocalDy) continue;
-          const localDxH = Math.abs((hold.x - hand.x) * aspect);
-          if (localDxH > maxLocalDxH) continue;
-          const verticalFit = 1 - Math.abs(localDy - 0.28) / 0.18;
-          const horizontalFit = 1 - localDxH / Math.max(0.1, maxLocalDxH);
+          const reach = measureReach(hand, hold, aspect, geometry);
+          const localDyM = reach.dyM;
+          if (localDyM < minLocalDyM || localDyM > maxLocalDyM) continue;
+          const localDxM = Math.abs(reach.dxM);
+          if (localDxM > maxLocalDxM) continue;
+          const verticalFit = 1 - Math.abs(localDyM - 1.1) / 0.72;
+          const horizontalFit = 1 - localDxM / Math.max(0.4, maxLocalDxM);
           const proximity = verticalFit * 0.95 + horizontalFit * 0.7;
           if (proximity > bestLocalProximity) bestLocalProximity = proximity;
         }
@@ -374,20 +711,20 @@ function selectFootHolds(
         bMinXH,
         bMaxXH,
         bCenterXH,
-        0.12,
-        0.18,
-        0.42,
-        0.18,
+        0.48,
+        0.72,
+        1.68,
+        0.75,
       );
       if (bucketCandidates.length === 0) {
         bucketCandidates = collectBucketCandidates(
           bMinXH,
           bMaxXH,
           bCenterXH,
-          0.08,
-          0.14,
-          0.48,
-          0.24,
+          0.32,
+          0.56,
+          1.92,
+          1.0,
         );
       }
 
@@ -400,17 +737,35 @@ function selectFootHolds(
     return picked;
   }
 
-  // Boulder foot holds belong directly beneath/beside the start hand hold(s),
-  // below every hand hold so they never cover the climbing line or float far
-  // away under upper moves of a diagonal boulder.
+  // Boulder start feet must leave enough physical room for a climber's body
+  // between the start hand(s) and start feet (>= ~0.72 m). When the start hand
+  // is high enough off the floor, feet sit well below it (~0.95 m drop). When
+  // the start hand is very low (sit-start), feet drop near the bottom edge
+  // and/or shift out to the side so the climber can start laterally.
   const startHands = handHolds.slice(0, safeStartCount);
+  const startCenterX =
+    startHands.reduce((sum, h) => sum + h.x, 0) / startHands.length;
+  const lowestStartHand = startHands.reduce((lowest, h) =>
+    h.y > lowest.y ? h : lowest,
+  );
+  const localBottomY = geometry ? geometry.bottomYAt(lowestStartHand.x) : 0.95;
+  const localMetersPerY = geometry
+    ? geometry.metersPerYAt(lowestStartHand.x, lowestStartHand.y)
+    : DEFAULT_WALL_HEIGHT_METERS;
+  const availableDropM = Math.max(
+    0,
+    (localBottomY - lowestStartHand.y) * localMetersPerY,
+  );
+  const isLowStart = availableDropM < 0.85;
   const footDesiredDiff = clamp(targetDifficulty - 0.2, 1, 5);
 
   const collectStartFootCandidates = (
     anchorHands: DetectedHold[],
-    maxDxH: number,
-    maxDy: number,
-    maxCenterDist: number,
+    minHandDistM: number,
+    minDyM: number,
+    maxDxM: number,
+    maxDyM: number,
+    maxCenterDistM: number,
   ): { item: DetectedHold; score: number }[] => {
     const result: { item: DetectedHold; score: number }[] = [];
     for (const hold of allHolds) {
@@ -418,20 +773,48 @@ function selectFootHolds(
       if (!handIds.has(hold.id) && isNearUsedHand(hold)) continue;
       if (hold.y < lowestHandY - 0.01) continue;
 
+      // Never scrunch a start foot right next to ANY start hand: a climber's
+      // body must physically fit between hands and feet.
+      let minDistToStartM = Number.POSITIVE_INFINITY;
       let bestStartScore = -Infinity;
       for (const hand of anchorHands) {
-        const dy = hold.y - hand.y;
-        const dxH = Math.abs((hold.x - hand.x) * aspect);
-        if (dy < -0.01 || dy > maxDy || dxH > maxDxH) continue;
-        const reach = measureReach(hand, hold, aspect);
-        if (reach.centerDist > maxCenterDist) continue;
-        const proximity =
-          1 -
-          Math.abs(dy - 0.14) / Math.max(0.14, maxDy) -
-          (dxH / Math.max(0.1, maxDxH)) * 0.6 -
-          (reach.centerDist / Math.max(0.2, maxCenterDist)) * 0.35;
+        const reach = measureReach(hand, hold, aspect, geometry);
+        if (reach.centerDistM < minDistToStartM) {
+          minDistToStartM = reach.centerDistM;
+        }
+        const dyM = reach.dyM;
+        const dxM = Math.abs(reach.dxM);
+        if (dyM < -0.02 || dyM > maxDyM || dxM > maxDxM) continue;
+        if (reach.centerDistM > maxCenterDistM) continue;
+
+        // Require either sufficient vertical drop or a genuine sideways start
+        // stance so the climber's torso/legs fit comfortably.
+        const hasVerticalRoom = dyM >= minDyM;
+        const hasSidewaysRoom = dxM >= 0.62 && dyM >= (isLowStart ? 0.0 : 0.25);
+        if (!hasVerticalRoom && !hasSidewaysRoom) continue;
+
+        let proximity: number;
+        if (isLowStart) {
+          // Very low start: reward holds near the floor and/or laterally offset
+          // (~0.70–0.95 m total distance) for a realistic sit/sideways start.
+          const footRelY = geometry
+            ? geometry.relativeYAt(hold.x, hold.y)
+            : hold.y;
+          const lowFloorBonus =
+            footRelY >= 0.82 ? 0.45 : footRelY >= 0.74 ? 0.2 : -0.2;
+          const distFit = 1 - Math.abs(reach.centerDistM - 0.92) / 0.55;
+          const lateralFit = 1 - Math.abs(dxM - 0.72) / Math.max(0.5, maxDxM);
+          proximity = distFit * 0.85 + lateralFit * 0.45 + lowFloorBonus;
+        } else {
+          // Normal start: ideal ~0.95 m drop below the start hand (~1.00 m total).
+          const verticalFit = 1 - Math.abs(dyM - 0.95) / Math.max(0.55, maxDyM);
+          const distFit = 1 - Math.abs(reach.centerDistM - 1.02) / 0.58;
+          const horizontalPenalty = (dxM / Math.max(0.5, maxDxM)) * 0.35;
+          proximity = verticalFit * 0.85 + distFit * 0.55 - horizontalPenalty;
+        }
         if (proximity > bestStartScore) bestStartScore = proximity;
       }
+      if (minDistToStartM < minHandDistM) continue;
       if (bestStartScore === -Infinity) continue;
 
       const roleBonus = hold.role === 'foot' ? 0.5 : 0;
@@ -453,34 +836,97 @@ function selectFootHolds(
     return result;
   };
 
-  let candidates = collectStartFootCandidates(startHands, 0.17, 0.26, 0.29);
+  let candidates = isLowStart
+    ? collectStartFootCandidates(
+        startHands,
+        START_FOOT_MIN_HAND_DIST_METERS,
+        0.12,
+        1.15,
+        1.15,
+        1.45,
+      )
+    : collectStartFootCandidates(startHands, 0.76, 0.58, 0.75, 1.4, 1.5);
   if (candidates.length === 0) {
-    candidates = collectStartFootCandidates(startHands, 0.23, 0.34, 0.38);
+    candidates = isLowStart
+      ? collectStartFootCandidates(startHands, 0.68, 0.0, 1.25, 1.3, 1.55)
+      : collectStartFootCandidates(
+          startHands,
+          START_FOOT_MIN_HAND_DIST_METERS,
+          0.42,
+          1.08,
+          1.55,
+          1.62,
+        );
   }
   if (candidates.length === 0 && handHolds.length > safeStartCount) {
     candidates = collectStartFootCandidates(
       handHolds.slice(0, Math.min(2, handHolds.length)),
-      0.23,
-      0.34,
-      0.38,
+      0.68,
+      isLowStart ? 0.0 : 0.38,
+      1.18,
+      1.55,
+      1.62,
     );
   }
 
   candidates.sort((a, b) => b.score - a.score);
-  const picked: DetectedHold[] = [];
+  if (candidates.length === 0) return [];
+
   // Easy grades favor two comfortable start feet; harder grades more often
   // force a single technical foothold at the base.
   const twoFeetChance = clamp(0.75 - intensity * 0.45, 0.25, 0.8);
-  const maxStartFeet = rng() < twoFeetChance ? 2 : 1;
-  for (const cand of candidates) {
-    if (
-      picked.every((p) => measureReach(p, cand.item, aspect).centerDist > 0.06)
-    ) {
-      picked.push(cand.item);
-      if (picked.length >= maxStartFeet) break;
+  const wantTwoFeet = rng() < twoFeetChance && candidates.length >= 2;
+  if (!wantTwoFeet) {
+    return [candidates[0].item];
+  }
+
+  // Jointly score valid pairs of start feet so the two feet are always spaced
+  // within [START_FOOT_MIN_PAIR_METERS, START_FOOT_MAX_PAIR_METERS], with real
+  // horizontal spread (not stacked) and similar height, preferring a balanced
+  // left/right stance around the start hand(s).
+  const topPool = candidates.slice(0, Math.min(16, candidates.length));
+  let bestPair: [DetectedHold, DetectedHold] | null = null;
+  let bestPairScore = -Infinity;
+
+  for (let i = 0; i < topPool.length; i++) {
+    for (let j = i + 1; j < topPool.length; j++) {
+      const a = topPool[i];
+      const b = topPool[j];
+      const pairReach = measureReach(a.item, b.item, aspect, geometry);
+      if (
+        pairReach.centerDistM < START_FOOT_MIN_PAIR_METERS ||
+        pairReach.centerDistM > START_FOOT_MAX_PAIR_METERS
+      ) {
+        continue;
+      }
+      if (Math.abs(pairReach.dxM) < START_FOOT_MIN_DX_METERS) continue;
+      if (Math.abs(pairReach.dyM) > START_FOOT_MAX_DY_METERS) continue;
+
+      const spanHalfRange =
+        (START_FOOT_MAX_PAIR_METERS - START_FOOT_MIN_PAIR_METERS) * 0.5;
+      const distFit =
+        1 -
+        Math.abs(pairReach.centerDistM - START_FOOT_IDEAL_PAIR_METERS) /
+          Math.max(0.2, spanHalfRange);
+      const heightBalance =
+        1 - Math.abs(pairReach.dyM) / START_FOOT_MAX_DY_METERS;
+      const straddlesStart =
+        (a.item.x - startCenterX) * (b.item.x - startCenterX) <= 0 ? 0.55 : 0;
+
+      const pairScore =
+        a.score +
+        b.score +
+        distFit * 1.45 +
+        heightBalance * 0.5 +
+        straddlesStart;
+      if (pairScore > bestPairScore) {
+        bestPairScore = pairScore;
+        bestPair = [a.item, b.item];
+      }
     }
   }
-  return picked;
+
+  return bestPair ?? [candidates[0].item];
 }
 
 interface SequenceCandidateResult {
@@ -500,6 +946,7 @@ function scoreCompleteSequence(
   targetMoves: number,
   isTraverse: boolean,
   aspect: number,
+  geometry?: WallGeometry,
 ): number {
   if (sequence.length < 2) return -100;
   const intensity = difficultyIntensity(targetDiff);
@@ -531,7 +978,7 @@ function scoreCompleteSequence(
   for (let i = firstMoveIdx; i < sequence.length; i++) {
     const from = sequence[i - 1];
     const to = sequence[i];
-    const reach = measureReach(from, to, aspect);
+    const reach = measureReach(from, to, aspect, geometry);
     moveEdgeDists.push(reach.edgeDist);
     if (reach.edgeDist < minReach * 0.92) crampedMoves++;
 
@@ -546,7 +993,7 @@ function scoreCompleteSequence(
 
     if (i >= firstMoveIdx + 1) {
       const prevPrev = sequence[i - 2];
-      const backDist = measureReach(prevPrev, to, aspect).edgeDist;
+      const backDist = measureReach(prevPrev, to, aspect, geometry).edgeDist;
       if (backDist < minReach * 0.8) {
         backtrackingMoves++;
       }
@@ -570,7 +1017,12 @@ function scoreCompleteSequence(
   for (let i = 0; i < sequence.length; i++) {
     for (let j = i + 1; j < sequence.length; j++) {
       if (i === 0 && j === 1 && startCount === 2) continue;
-      const eDist = measureReach(sequence[i], sequence[j], aspect).edgeDist;
+      const eDist = measureReach(
+        sequence[i],
+        sequence[j],
+        aspect,
+        geometry,
+      ).edgeDist;
       if (eDist < minClearanceTarget) {
         closePairs++;
       }
@@ -619,7 +1071,7 @@ function scoreCompleteSequence(
       for (let j = 0; j < i; j++) {
         const prev = sequence[j];
         if (prev.y >= hold.y + 0.03) {
-          const dxH = Math.abs((hold.x - prev.x) * aspect);
+          const dxH = Math.abs(measureReach(prev, hold, aspect, geometry).dxH);
           if (dxH < minLowerDxH) minLowerDxH = dxH;
         }
       }
@@ -671,6 +1123,7 @@ function buildBoulderSequence(
   usageCount: Map<string, number>,
   rng: () => number,
   aspect = DEFAULT_ASPECT_RATIO,
+  geometry?: WallGeometry,
 ): SequenceCandidateResult | null {
   if (handHolds.length < 3) return null;
 
@@ -681,9 +1134,16 @@ function buildBoulderSequence(
   const maxReach = maxHandReach(targetDiff);
   const seqClearance = minReach * 0.85;
 
-  const topY = Math.min(...handHolds.map((h) => h.y));
-  const topBandY = topY + TOP_BAND_TOLERANCE;
-  const topTargetY = topY + 0.05;
+  const globalTopY = Math.min(...handHolds.map((h) => h.y));
+  const topBandYAt = (x: number): number =>
+    geometry
+      ? geometry.topYAt(x) + TOP_BAND_TOLERANCE * geometry.spanYAt(x)
+      : globalTopY + TOP_BAND_TOLERANCE;
+  const topTargetYAt = (x: number): number =>
+    geometry
+      ? geometry.topYAt(x) + 0.05 * geometry.spanYAt(x)
+      : globalTopY + 0.05;
+  const isInTopBand = (h: DetectedHold): boolean => h.y <= topBandYAt(h.x);
   const minCompletedDepth = Math.min(3, targetMoves);
   const minDesiredBeforeTop = Math.min(
     Math.max(minCompletedDepth, targetMoves - 1),
@@ -700,14 +1160,14 @@ function buildBoulderSequence(
     ) / handHolds.length;
   const maxCenterStepY = maxReach + avgVerticalRadius * 2 + 0.005;
 
-  // Precompute minimum hops to reach the top band via a single reverse BFS.
+  // Precompute minimum hops to reach the local top band via a single reverse BFS.
   // Checking reachability in the inner candidate loop becomes O(1) instead of
   // running a fresh BFS per candidate hold.
   const computeMinHopsToTop = (reachLimit: number): Map<string, number> => {
     const hops = new Map<string, number>();
     let frontier: DetectedHold[] = [];
     for (const h of handHolds) {
-      if (h.y <= topBandY) {
+      if (isInTopBand(h)) {
         hops.set(h.id, 0);
         frontier.push(h);
       }
@@ -719,8 +1179,8 @@ function buildBoulderSequence(
       for (const to of frontier) {
         for (const from of handHolds) {
           if (hops.has(from.id)) continue;
-          if (from.y - to.y < -0.045) continue;
-          const reach = measureReach(from, to, aspect);
+          const reach = measureReach(from, to, aspect, geometry);
+          if (-reach.dyH < -0.045) continue;
           if (reach.edgeDist > reachLimit) continue;
           hops.set(from.id, distHops);
           nextFrontier.push(from);
@@ -752,17 +1212,21 @@ function buildBoulderSequence(
           : -1;
 
   const sortedByY = [...handHolds].sort((a, b) => b.y - a.y);
-  const lowerPool = sortedByY.filter((h) => h.y >= 0.52);
+  const relY = (h: DetectedHold): number =>
+    geometry ? geometry.relativeYAt(h.x, h.y) : h.y;
+  const lowerPool = sortedByY.filter((h) => relY(h) >= 0.52);
   const startPool =
     lowerPool.length >= 2
       ? lowerPool
       : sortedByY.slice(0, Math.max(2, Math.ceil(sortedByY.length * 0.4)));
 
-  // Starts too high on the wall cannot reach the top within the move budget.
+  // Starts too low on the wall cannot reach the local top within the move budget.
   const reachableStartPool = startPool.filter((h) => {
     const hops = minHopsStrict.get(h.id);
+    const localScale = geometry ? geometry.scaleFactorAt(h.x, h.y) : 1;
+    const distToTopCanonical = (h.y - topBandYAt(h.x)) * localScale;
     return (
-      h.y - topBandY <= maxSteps * maxCenterStepY + 1e-6 &&
+      distToTopCanonical <= maxSteps * maxCenterStepY + 1e-6 &&
       hops !== undefined &&
       hops <= maxSteps
     );
@@ -781,13 +1245,14 @@ function buildBoulderSequence(
     } else {
       roomBonus = h.x >= 0.2 && h.x <= 0.8 ? 0.25 : 0;
     }
+    const hRelY = relY(h);
     return {
       item: h,
       score:
         scoreHoldDifficulty(getEffectiveHoldDifficulty(h), startTargetDiff) *
           1.7 -
         (usageCount.get(h.id) ?? 0) * 0.3 +
-        (h.y >= 0.6 && h.y <= 0.86 ? 0.35 : 0) +
+        (hRelY >= 0.56 && hRelY <= 0.78 ? 0.4 : 0) +
         roomBonus +
         rng() * 0.28,
     };
@@ -807,16 +1272,16 @@ function buildBoulderSequence(
         if (h.id === firstStart.id) return false;
         // Keep raw spread <= 0.115 so two-hand starts are always realistic
         if (dist(firstStart, h) > 0.115) return false;
-        const reach = measureReach(firstStart, h, aspect);
+        const reach = measureReach(firstStart, h, aspect, geometry);
         if (reach.centerDist < MIN_HAND_CENTER_CLEARANCE) return false;
         if (reach.edgeDist < 0.015 || reach.edgeDist > maxReach) return false;
-        if (Math.abs(reach.dxH) < 0.025 || Math.abs(reach.dxH) > 0.11) {
+        if (Math.abs(reach.dxH) < 0.025 || Math.abs(reach.dxH) > 0.13) {
           return false;
         }
-        return Math.abs(reach.dyH) <= 0.06;
+        return Math.abs(reach.dyH) <= 0.075;
       })
       .map((h) => {
-        const reach = measureReach(firstStart, h, aspect);
+        const reach = measureReach(firstStart, h, aspect, geometry);
         const idealStartSpan = 0.055 + intensity * 0.035;
         const spanFit = 1 - Math.abs(reach.centerDist - idealStartSpan) / 0.06;
         return {
@@ -837,26 +1302,31 @@ function buildBoulderSequence(
       sequence.push(partner);
       usedIds.add(partner.id);
       startCount = 2;
-      lastDxH = (partner.x - firstStart.x) * aspect;
+      lastDxH = measureReach(firstStart, partner, aspect, geometry).dxH;
     }
   }
 
   let flowDir = initialFlowDir;
   let sCurveFlipped = false;
-  const startCenterXH =
-    sequence.reduce((sum, h) => sum + h.x * aspect, 0) / sequence.length;
+  const startCenterX =
+    sequence.reduce((sum, h) => sum + h.x, 0) / sequence.length;
   const maxCorridorHalfW = 0.17 + intensity * 0.23;
   const maxFootSupportDxH = 0.18 + intensity * 0.14;
 
   while (sequence.length - startCount < maxSteps) {
     const movesDone = sequence.length - startCount;
     const cur = sequence[sequence.length - 1];
-    if (movesDone >= minCompletedDepth && cur.y <= topBandY) {
+    if (movesDone >= minCompletedDepth && isInTopBand(cur)) {
       break;
     }
     const stepsLeft = maxSteps - movesDone;
     const remainingIdeal = Math.max(1, targetMoves - movesDone);
-    const idealStepDy = Math.max(0.02, (cur.y - topTargetY) / remainingIdeal);
+    const curScale = geometry ? geometry.scaleFactorAt(cur.x, cur.y) : 1;
+    const curTopTargetY = topTargetYAt(cur.x);
+    const idealStepDy = Math.max(
+      0.02,
+      ((cur.y - curTopTargetY) * curScale) / remainingIdeal,
+    );
     const progress = movesDone / Math.max(1, targetMoves);
     const isCruxZone = progress >= 0.3 && progress <= 0.78;
 
@@ -897,7 +1367,7 @@ function buildBoulderSequence(
 
       for (const hold of handHolds) {
         if (usedIds.has(hold.id)) continue;
-        const reach = measureReach(cur, hold, aspect);
+        const reach = measureReach(cur, hold, aspect, geometry);
         if (reach.centerDist < MIN_HAND_CENTER_CLEARANCE) continue;
         if (reach.edgeDist > reachLimit) continue;
 
@@ -905,7 +1375,7 @@ function buildBoulderSequence(
         let minSeqCenterDist = reach.centerDist;
         let minSeqEdgeDist = reach.edgeDist;
         for (let i = 0; i < sequence.length - 1; i++) {
-          const prevReach = measureReach(sequence[i], hold, aspect);
+          const prevReach = measureReach(sequence[i], hold, aspect, geometry);
           if (prevReach.centerDist < minSeqCenterDist) {
             minSeqCenterDist = prevReach.centerDist;
           }
@@ -915,17 +1385,22 @@ function buildBoulderSequence(
         }
         if (minSeqCenterDist < MIN_HAND_CENTER_CLEARANCE) continue;
 
-        const dyUp = cur.y - hold.y;
+        const dyUp = -reach.dyH;
         // On easy grades, require steady upward progress so boulders never turn
         // into horizontal campus traverses without feet underneath.
         const minAllowedDyUp = intensity < 0.35 ? 0.015 : -0.045;
         if (dyUp < minAllowedDyUp) continue;
         if (dyUp < -0.015 && Math.abs(reach.dxH) < 0.06) continue;
 
+        const holdInTopBand = isInTopBand(hold);
         if (enforceTopReachable && hopsMap) {
+          const holdScale = geometry
+            ? geometry.scaleFactorAt(hold.x, hold.y)
+            : 1;
+          const holdDistToTop = (hold.y - topBandYAt(hold.x)) * holdScale;
           if (
             stepsLeft > 1 &&
-            hold.y - topBandY > (stepsLeft - 1) * maxCenterStepY + 1e-6
+            holdDistToTop > (stepsLeft - 1) * maxCenterStepY + 1e-6
           ) {
             continue;
           }
@@ -936,14 +1411,13 @@ function buildBoulderSequence(
           ) {
             continue;
           }
-          if (stepsLeft <= 1 && hold.y > topBandY) continue;
+          if (stepsLeft <= 1 && !holdInTopBand) continue;
         }
 
         const holdDiff = getEffectiveHoldDifficulty(hold);
-        const stepTargetDiff =
-          hold.y <= topBandY
-            ? clamp(targetDiff - (0.2 - intensity * 0.15), 1, 5)
-            : desiredStepDiff;
+        const stepTargetDiff = holdInTopBand
+          ? clamp(targetDiff - (0.2 - intensity * 0.15), 1, 5)
+          : desiredStepDiff;
         const diffScore = scoreHoldDifficulty(holdDiff, stepTargetDiff);
         const reachScore = scoreMoveReach(
           reach.edgeDist,
@@ -962,7 +1436,12 @@ function buildBoulderSequence(
         // Prevent pointless bouncing right back over the previous hand
         let backtrackPenalty = 0;
         if (prevHold) {
-          const distToPrev = measureReach(prevHold, hold, aspect).edgeDist;
+          const distToPrev = measureReach(
+            prevHold,
+            hold,
+            aspect,
+            geometry,
+          ).edgeDist;
           if (distToPrev < stepMinReach * 0.85) {
             backtrackPenalty =
               -1.15 * (1 - distToPrev / Math.max(0.01, stepMinReach * 0.85));
@@ -1017,7 +1496,7 @@ function buildBoulderSequence(
         let minLowerSupportDxH = Number.POSITIVE_INFINITY;
         for (const prev of sequence) {
           if (prev.y >= hold.y + 0.03) {
-            const dH = Math.abs((hold.x - prev.x) * aspect);
+            const dH = Math.abs(measureReach(prev, hold, aspect, geometry).dxH);
             if (dH < minLowerSupportDxH) minLowerSupportDxH = dH;
           }
         }
@@ -1028,7 +1507,11 @@ function buildBoulderSequence(
             : 0;
 
         // Keep boulders from drifting endlessly to one side of their base feet.
-        const corridorOffset = Math.abs(hold.x * aspect - startCenterXH);
+        const holdScaleForCorridor = geometry
+          ? geometry.scaleFactorAt((hold.x + startCenterX) * 0.5, hold.y)
+          : 1;
+        const corridorOffset =
+          Math.abs(hold.x - startCenterX) * aspect * holdScaleForCorridor;
         const corridorPenalty =
           corridorOffset > maxCorridorHalfW
             ? -(2.4 - intensity * 0.9) *
@@ -1044,7 +1527,7 @@ function buildBoulderSequence(
         // Top-out timing: avoid ending way too early on tiny 3-move shortcuts,
         // and finish cleanly when near targetMoves.
         let topScore = 0;
-        if (hold.y <= topBandY) {
+        if (holdInTopBand) {
           if (movesDone + 1 < minDesiredBeforeTop) {
             topScore = -0.95;
           } else if (movesDone + 1 >= targetMoves - 1) {
@@ -1053,10 +1536,10 @@ function buildBoulderSequence(
             topScore = 0.25;
           }
         }
-        const urgencyBonus = stepsLeft <= 2 && hold.y <= topBandY ? 0.9 : 0;
+        const urgencyBonus = stepsLeft <= 2 && holdInTopBand ? 0.9 : 0;
         const behindSchedule =
-          hold.y > topBandY &&
-          cur.y - topTargetY > Math.max(1, stepsLeft) * 0.045;
+          !holdInTopBand &&
+          (cur.y - curTopTargetY) * curScale > Math.max(1, stepsLeft) * 0.045;
         const urgency =
           behindSchedule && dyUp < 0.025
             ? -Math.min(0.65, (0.025 - dyUp) * 9)
@@ -1102,7 +1585,7 @@ function buildBoulderSequence(
     if (!next) break;
     sequence.push(next);
     usedIds.add(next.id);
-    lastDxH = (next.x - cur.x) * aspect;
+    lastDxH = measureReach(cur, next, aspect, geometry).dxH;
   }
 
   if (sequence.length < minCompletedDepth) return null;
@@ -1114,6 +1597,7 @@ function buildBoulderSequence(
     targetMoves,
     false,
     aspect,
+    geometry,
   );
 
   const feet = selectFootHolds(
@@ -1124,6 +1608,7 @@ function buildBoulderSequence(
     false,
     aspect,
     startCount,
+    geometry,
   );
   const points: TopoPoint[] = sequence.map((h, idx) => ({
     x: h.x,
@@ -1149,6 +1634,7 @@ function buildTraverseSequence(
   usageCount: Map<string, number>,
   rng: () => number,
   aspect = DEFAULT_ASPECT_RATIO,
+  geometry?: WallGeometry,
 ): SequenceCandidateResult | null {
   if (handHolds.length < 5) return null;
 
@@ -1160,11 +1646,15 @@ function buildTraverseSequence(
   const seqClearance = minReach * 0.8;
   const dir = rng() < 0.5 ? 1 : -1; // +1 = left-to-right, -1 = right-to-left
 
-  // Keep traverse hands high enough on the wall so a climber's body and feet
-  // fit comfortably below them without scraping the floor. Traverses move
-  // left/right with a directional preference, but can also go up and down.
-  const upperBand = handHolds.filter((h) => h.y >= 0.16 && h.y <= 0.56);
-  const relaxedBand = handHolds.filter((h) => h.y >= 0.16 && h.y <= 0.68);
+  const relY = (h: DetectedHold): number =>
+    geometry ? geometry.relativeYAt(h.x, h.y) : h.y;
+
+  // Keep traverse hands high enough on the local wall so a climber's body and
+  // feet fit comfortably below them without scraping the floor.
+  const upperBand = handHolds.filter((h) => relY(h) >= 0.16 && relY(h) <= 0.56);
+  const relaxedBand = handHolds.filter(
+    (h) => relY(h) >= 0.16 && relY(h) <= 0.68,
+  );
   const usable =
     upperBand.length >= 5
       ? upperBand
@@ -1173,11 +1663,13 @@ function buildTraverseSequence(
         : handHolds;
 
   // Traverse start must be reachable from the ground/mid-wall, never on the ceiling.
-  const reachableStarts = usable.filter((h) => h.y >= 0.34 && h.y <= 0.62);
+  const reachableStarts = usable.filter(
+    (h) => relY(h) >= 0.34 && relY(h) <= 0.62,
+  );
   const startCandidates =
     reachableStarts.length >= 2
       ? reachableStarts
-      : usable.filter((h) => h.y >= 0.28);
+      : usable.filter((h) => relY(h) >= 0.28);
   const sortedByX = [
     ...(startCandidates.length > 0 ? startCandidates : usable),
   ].sort((a, b) => (dir === 1 ? a.x - b.x : b.x - a.x));
@@ -1250,7 +1742,7 @@ function buildTraverseSequence(
       const result: { item: DetectedHold; score: number }[] = [];
       for (const h of usable) {
         if (usedIds.has(h.id)) continue;
-        const reach = measureReach(cur, h, aspect);
+        const reach = measureReach(cur, h, aspect, geometry);
         if (reach.centerDist < MIN_HAND_CENTER_CLEARANCE) continue;
         if (reach.edgeDist > reachLimit) continue;
 
@@ -1260,7 +1752,7 @@ function buildTraverseSequence(
         let minSeqCenterDist = reach.centerDist;
         let minSeqEdgeDist = reach.edgeDist;
         for (let i = 0; i < sequence.length - 1; i++) {
-          const prevReach = measureReach(sequence[i], h, aspect);
+          const prevReach = measureReach(sequence[i], h, aspect, geometry);
           if (prevReach.centerDist < minSeqCenterDist) {
             minSeqCenterDist = prevReach.centerDist;
           }
@@ -1271,7 +1763,7 @@ function buildTraverseSequence(
         if (minSeqCenterDist < MIN_HAND_CENTER_CLEARANCE) continue;
 
         const lateral = reach.dxH * currentDir;
-        const dyUp = cur.y - h.y; // positive = moving up
+        const dyUp = -reach.dyH; // positive = moving up
         if (lateral < -0.04) continue;
         if (Math.abs(dyUp) > maxVerticalDelta) continue;
         if (Math.abs(lateral) < 0.02 && Math.abs(dyUp) < 0.025) continue;
@@ -1357,6 +1849,7 @@ function buildTraverseSequence(
     targetMoves,
     true,
     aspect,
+    geometry,
   );
 
   const feet = selectFootHolds(
@@ -1366,6 +1859,8 @@ function buildTraverseSequence(
     rng,
     true,
     aspect,
+    1,
+    geometry,
   );
   const points: TopoPoint[] = sequence.map((h, idx) => ({
     x: h.x,
@@ -1394,6 +1889,7 @@ export function generateSprayWallRoutes(
     ...partialConfig,
   };
   const aspect = resolveAspectRatio(config.aspectRatio);
+  const geometry = estimateWallGeometry(holds, aspect, config.wallHeightMeters);
 
   if (holds.length < 4 || config.totalCount <= 0) return [];
 
@@ -1473,6 +1969,7 @@ export function generateSprayWallRoutes(
             usageCount,
             rng,
             aspect,
+            geometry,
           )
         : buildBoulderSequence(
             usableHands,
@@ -1482,6 +1979,7 @@ export function generateSprayWallRoutes(
             usageCount,
             rng,
             aspect,
+            geometry,
           );
 
       if (!candidate) continue;
@@ -1561,6 +2059,8 @@ export interface SingleRouteGenerationOptions {
   pathType?: 'circle' | 'line';
   /** Topo image width/height ratio for realistic reach. */
   aspectRatio?: number;
+  /** Physical wall height in meters (typical gym range: 3.5–4.5 m, default 4.0). */
+  wallHeightMeters?: number;
 }
 
 /**
@@ -1576,6 +2076,11 @@ export function generateSingleSprayWallRoute(
   if (holds.length < 4) return null;
 
   const aspect = resolveAspectRatio(options.aspectRatio);
+  const geometry = estimateWallGeometry(
+    holds,
+    aspect,
+    options.wallHeightMeters,
+  );
   const rng = createSeededRandom(
     seed ?? Math.floor(Math.random() * 1_000_000) ^ (holds.length * 1337),
   );
@@ -1608,6 +2113,7 @@ export function generateSingleSprayWallRoute(
           usageCount,
           rng,
           aspect,
+          geometry,
         )
       : buildBoulderSequence(
           handHolds,
@@ -1617,6 +2123,7 @@ export function generateSingleSprayWallRoute(
           usageCount,
           rng,
           aspect,
+          geometry,
         );
     if (!candidate) continue;
 

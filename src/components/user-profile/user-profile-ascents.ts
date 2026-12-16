@@ -111,16 +111,23 @@ export class UserProfileAscentsComponent {
     this.filterState.profileAscentsGradeRange;
   protected readonly selectedCategories =
     this.filterState.profileAscentsCategories;
+  protected readonly selectedAscentTypes = this.filterState.profileAscentsTypes;
   protected readonly showIndoor = this.filterState.profileAscentsShowIndoor;
   protected readonly showOutdoor = this.filterState.profileAscentsShowOutdoor;
 
   protected readonly hasActiveFilters = computed(() => {
     const gradeActive = isGradeRangeActive(this.selectedGradeRange());
     const categoriesActive = this.selectedCategories().length > 0;
+    const ascentTypesActive = this.selectedAscentTypes().length > 0;
     const indoor = this.showIndoor();
     const outdoor = this.showOutdoor();
     const indoorOutdoorActive = indoor || !outdoor;
-    return gradeActive || categoriesActive || indoorOutdoorActive;
+    return (
+      gradeActive ||
+      categoriesActive ||
+      ascentTypesActive ||
+      indoorOutdoorActive
+    );
   });
 
   protected readonly accumulatedAscents = signal<FeedItem[]>([]);
