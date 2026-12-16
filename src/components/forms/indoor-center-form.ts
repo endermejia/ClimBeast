@@ -152,116 +152,143 @@ import {
         <div [class.pt-4]="isEdit()">
           @switch (activeTabIndex()) {
             @case (0) {
-              <div class="grid gap-4">
+              <div class="flex flex-col gap-4">
+                <!-- Identity Row: Avatar + Name & City side-by-side on desktop -->
                 <div
-                  class="flex flex-wrap items-center gap-4 rounded-2xl bg-(--tui-background-neutral-1) p-4"
+                  class="flex flex-col md:flex-row md:items-center gap-4 rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-neutral-1)/50 p-4"
                 >
-                  <div
-                    class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-(--tui-border-normal) bg-(--tui-background-base)"
-                  >
-                    @if (avatarPreviewUrl(); as avatarUrl) {
-                      <img
-                        [src]="avatarUrl"
-                        [alt]="model().name || ('indoor.avatar' | translate)"
-                        class="size-full object-cover"
-                      />
-                    } @else {
-                      <tui-icon icon="@tui.image" class="text-2xl opacity-50" />
-                    }
-                  </div>
-                  <div class="flex min-w-0 flex-col gap-2">
-                    <h3 class="font-bold text-lg">
-                      {{ 'indoor.avatar' | translate }}
-                    </h3>
-                    <label tuiInputFiles>
-                      <input
-                        accept="image/*"
-                        type="file"
-                        tuiInputFiles
-                        [ngModel]="null"
-                        [ngModelOptions]="{ standalone: true }"
-                        (change)="onAvatarFileChange($event)"
-                      />
-                      <button
-                        tuiButton
-                        type="button"
-                        appearance="secondary-grayscale"
-                        size="s"
-                        iconStart="@tui.pencil"
+                  <div class="flex items-center gap-3 shrink-0">
+                    <div
+                      class="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-(--tui-border-normal) bg-(--tui-background-base)"
+                    >
+                      @if (avatarPreviewUrl(); as avatarUrl) {
+                        <img
+                          [src]="avatarUrl"
+                          [alt]="model().name || ('indoor.avatar' | translate)"
+                          class="size-full object-cover"
+                        />
+                      } @else {
+                        <tui-icon
+                          icon="@tui.image"
+                          class="text-2xl opacity-50"
+                        />
+                      }
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                      <span
+                        class="text-xs font-semibold uppercase tracking-wider opacity-65"
                       >
-                        {{ 'indoor.changeAvatar' | translate }}
-                      </button>
-                    </label>
+                        {{ 'indoor.avatar' | translate }}
+                      </span>
+                      <label tuiInputFiles>
+                        <input
+                          accept="image/*"
+                          type="file"
+                          tuiInputFiles
+                          [ngModel]="null"
+                          [ngModelOptions]="{ standalone: true }"
+                          (change)="onAvatarFileChange($event)"
+                        />
+                        <button
+                          tuiButton
+                          type="button"
+                          appearance="secondary-grayscale"
+                          size="s"
+                          iconStart="@tui.pencil"
+                        >
+                          {{ 'indoor.changeAvatar' | translate }}
+                        </button>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div
+                    class="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-3 md:border-l md:border-(--tui-border-normal) md:pl-4"
+                  >
+                    <div class="flex flex-col gap-1">
+                      <tui-textfield class="block">
+                        <label tuiLabel for="center-name">{{
+                          'name' | translate
+                        }}</label>
+                        <input
+                          tuiInput
+                          id="center-name"
+                          [formField]="centerForm.name"
+                          type="text"
+                          autocomplete="off"
+                        />
+                      </tui-textfield>
+                      @if (
+                        centerForm.name().invalid() &&
+                        centerForm.name().touched()
+                      ) {
+                        <tui-error [error]="'errors.required' | translate" />
+                      }
+                    </div>
+
+                    <tui-textfield class="block">
+                      <label tuiLabel for="center-city">{{
+                        'city' | translate
+                      }}</label>
+                      <input
+                        tuiInput
+                        id="center-city"
+                        [formField]="centerForm.city"
+                        type="text"
+                        autocomplete="off"
+                      />
+                    </tui-textfield>
                   </div>
                 </div>
 
-                <tui-textfield class="block">
-                  <label tuiLabel for="center-name">{{
-                    'name' | translate
-                  }}</label>
-                  <input
-                    tuiInput
-                    id="center-name"
-                    [formField]="centerForm.name"
-                    type="text"
-                    autocomplete="off"
+                <!-- Texts Row: Description + Warning side-by-side on desktop -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <tui-textfield class="block">
+                    <label tuiLabel for="center-desc">{{
+                      'description' | translate
+                    }}</label>
+                    <textarea
+                      tuiTextarea
+                      id="center-desc"
+                      rows="4"
+                      [ngModel]="model().description"
+                      (ngModelChange)="onDescriptionChange($event)"
+                      name="description"
+                    ></textarea>
+                  </tui-textfield>
+
+                  <tui-textfield class="block">
+                    <label tuiLabel for="center-warning">{{
+                      'indoor.warning' | translate
+                    }}</label>
+                    <textarea
+                      tuiTextarea
+                      id="center-warning"
+                      rows="4"
+                      [ngModel]="model().warning"
+                      (ngModelChange)="onWarningChange($event)"
+                      name="warning"
+                    ></textarea>
+                  </tui-textfield>
+                </div>
+
+                <!-- Location Card -->
+                <div
+                  class="rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-neutral-1)/40 p-4"
+                >
+                  <app-coordinates-fields
+                    [latitude]="model().latitude"
+                    [longitude]="model().longitude"
+                    (coordinatesChange)="onCoordinatesChange($event)"
                   />
-                </tui-textfield>
-                @if (
-                  centerForm.name().invalid() && centerForm.name().touched()
-                ) {
-                  <tui-error [error]="'errors.required' | translate" />
-                }
+                </div>
 
-                <tui-textfield class="block">
-                  <label tuiLabel for="center-city">{{
-                    'city' | translate
-                  }}</label>
-                  <input
-                    tuiInput
-                    id="center-city"
-                    [formField]="centerForm.city"
-                    type="text"
-                    autocomplete="off"
-                  />
-                </tui-textfield>
-
-                <tui-textfield class="block">
-                  <label tuiLabel for="center-desc">{{
-                    'description' | translate
-                  }}</label>
-                  <textarea
-                    tuiTextarea
-                    id="center-desc"
-                    [ngModel]="model().description"
-                    (ngModelChange)="onDescriptionChange($event)"
-                    name="description"
-                  ></textarea>
-                </tui-textfield>
-
-                <tui-textfield class="block">
-                  <label tuiLabel for="center-warning">{{
-                    'indoor.warning' | translate
-                  }}</label>
-                  <textarea
-                    tuiTextarea
-                    id="center-warning"
-                    [ngModel]="model().warning"
-                    (ngModelChange)="onWarningChange($event)"
-                    name="warning"
-                  ></textarea>
-                </tui-textfield>
-
-                <app-coordinates-fields
-                  [latitude]="model().latitude"
-                  [longitude]="model().longitude"
-                  (coordinatesChange)="onCoordinatesChange($event)"
-                />
-
-                <!-- Gallery -->
-                <div class="flex flex-col gap-3">
-                  <div class="flex items-center justify-between px-1">
-                    <h3 class="font-bold text-lg">
+                <!-- Gallery Card -->
+                <div
+                  class="flex flex-col gap-3 rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-neutral-1)/40 p-4"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 class="font-bold text-base m-0">
                       {{ 'merchandising.items.gallery' | translate }}
                     </h3>
                     <label tuiInputFiles>
@@ -286,72 +313,74 @@ import {
                     </label>
                   </div>
 
-                  <div
-                    class="grid grid-cols-2 sm:grid-cols-4 gap-3"
-                    cdkDropList
-                    cdkDropListOrientation="mixed"
-                    (cdkDropListDropped)="dropImage($event)"
-                  >
-                    @for (img of galleryUrls(); track img) {
-                      <div
-                        cdkDrag
-                        class="relative aspect-square rounded-xl overflow-hidden border border-(--tui-border-normal) group cursor-grab active:cursor-grabbing"
-                      >
-                        <img
-                          [src]="img"
-                          class="w-full h-full object-cover"
-                          alt="Gallery image"
-                        />
+                  @if (galleryUrls().length > 0 || newPhotos().length > 0) {
+                    <div
+                      class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-3"
+                      cdkDropList
+                      cdkDropListOrientation="mixed"
+                      (cdkDropListDropped)="dropImage($event)"
+                    >
+                      @for (img of galleryUrls(); track img) {
                         <div
-                          class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                          cdkDrag
+                          class="relative aspect-square rounded-xl overflow-hidden border border-(--tui-border-normal) group cursor-grab active:cursor-grabbing"
                         >
+                          <img
+                            [src]="img"
+                            class="w-full h-full object-cover"
+                            alt="Gallery image"
+                          />
                           <div
-                            class="bg-(--tui-background-base) rounded-xl p-0.5"
+                            class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                           >
-                            <button
-                              tuiButton
-                              type="button"
-                              appearance="destructive"
-                              size="s"
-                              (click)="removeExistingImage(img)"
+                            <div
+                              class="bg-(--tui-background-base) rounded-xl p-0.5"
                             >
-                              <tui-icon icon="@tui.trash" />
-                            </button>
+                              <button
+                                tuiButton
+                                type="button"
+                                appearance="destructive"
+                                size="s"
+                                (click)="removeExistingImage(img)"
+                              >
+                                <tui-icon icon="@tui.trash" />
+                              </button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    }
+                      }
 
-                    @for (item of newPhotos(); track item.id) {
-                      <div
-                        cdkDrag
-                        class="relative aspect-square rounded-xl overflow-hidden border border-accent border-dashed group cursor-grab active:cursor-grabbing"
-                      >
-                        <img
-                          [src]="item.preview"
-                          class="w-full h-full object-cover"
-                          alt="New photo"
-                        />
+                      @for (item of newPhotos(); track item.id) {
                         <div
-                          class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                          cdkDrag
+                          class="relative aspect-square rounded-xl overflow-hidden border border-accent border-dashed group cursor-grab active:cursor-grabbing"
                         >
+                          <img
+                            [src]="item.preview"
+                            class="w-full h-full object-cover"
+                            alt="New photo"
+                          />
                           <div
-                            class="bg-(--tui-background-base) rounded-xl p-0.5"
+                            class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
                           >
-                            <button
-                              tuiButton
-                              type="button"
-                              appearance="destructive"
-                              size="s"
-                              (click)="removeNewPhoto(item.id)"
+                            <div
+                              class="bg-(--tui-background-base) rounded-xl p-0.5"
                             >
-                              <tui-icon icon="@tui.trash" />
-                            </button>
+                              <button
+                                tuiButton
+                                type="button"
+                                appearance="destructive"
+                                size="s"
+                                (click)="removeNewPhoto(item.id)"
+                              >
+                                <tui-icon icon="@tui.trash" />
+                              </button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    }
-                  </div>
+                      }
+                    </div>
+                  }
                 </div>
               </div>
             }
