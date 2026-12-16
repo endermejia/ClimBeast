@@ -246,6 +246,53 @@ export function getPointsString(
     .join(' ');
 }
 
+export interface CircleToCircleSegment {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+/**
+ * Computes line segments connecting consecutive non-foot points from the
+ * perimeter of one hold circle to the perimeter of the next, so the connecting
+ * line never crosses over the hold photo inside the circle.
+ */
+export function computeCircleToCircleSegments(
+  points: readonly { x: number; y: number; state?: string }[],
+  scaleX: number,
+  scaleY: number,
+  circleRadius: number,
+): CircleToCircleSegment[] {
+  const handPoints = points.filter((p) => p.state !== 'foot');
+  if (handPoints.length < 2) return [];
+
+  const r = Math.max(0, circleRadius);
+  const segments: CircleToCircleSegment[] = [];
+
+  for (let i = 0; i < handPoints.length - 1; i++) {
+    const ax = handPoints[i].x * scaleX;
+    const ay = handPoints[i].y * scaleY;
+    const bx = handPoints[i + 1].x * scaleX;
+    const by = handPoints[i + 1].y * scaleY;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= r * 2 + 1e-3) continue;
+
+    const ux = dx / dist;
+    const uy = dy / dist;
+    segments.push({
+      x1: ax + ux * r,
+      y1: ay + uy * r,
+      x2: bx - ux * r,
+      y2: by - uy * r,
+    });
+  }
+
+  return segments;
+}
+
 /**
  * Check whether a route has a non-empty path in the given paths map.
  */

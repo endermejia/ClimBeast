@@ -258,17 +258,20 @@ function selectFootHolds(
   rng: () => number,
   isTraverse = false,
   aspect = DEFAULT_ASPECT_RATIO,
+  startCount = 1,
 ): DetectedHold[] {
   if (handHolds.length === 0) return [];
   const intensity = difficultyIntensity(targetDifficulty);
+  const safeStartCount = clamp(startCount, 1, handHolds.length);
   // Hand holds (including holds already used by the hands earlier in the
-  // route) can also be valid foot holds later on. Only the start/top markers
-  // stay reserved so the route's start and end remain visually distinct.
+  // route) can also be valid foot holds later on. Start and top markers stay
+  // reserved so the route's start and end remain visually distinct.
   const reservedIds = new Set<string>();
-  if (handHolds.length > 0) {
-    reservedIds.add(handHolds[0].id);
-    reservedIds.add(handHolds[handHolds.length - 1].id);
+  for (let i = 0; i < safeStartCount; i++) {
+    reservedIds.add(handHolds[i].id);
   }
+  reservedIds.add(handHolds[handHolds.length - 1].id);
+
   const handIds = new Set(handHolds.map((h) => h.id));
   const isNearUsedHand = (hold: DetectedHold): boolean =>
     handHolds.some(
@@ -285,7 +288,8 @@ function selectFootHolds(
   if (isTraverse) {
     // Divide the traverse horizontally into even buckets so feet are spread
     // across the start, middle, and end instead of bunching at the edges.
-    // Harder grades get noticeably fewer and trickier feet.
+    // Every foot must stay within realistic reach of the local hand hold(s)
+    // above it, never stranded far below at the floor or off to the side.
     const spanH = Math.max(0.12, maxHandXH - minHandXH);
     const footDensity = 0.62 - intensity * 0.28;
     const bucketCount = Math.max(
@@ -295,31 +299,49 @@ function selectFootHolds(
     const bucketWH = spanH / bucketCount;
     const picked: DetectedHold[] = [];
 
-    for (let b = 0; b < bucketCount; b++) {
-      const bMinXH = minHandXH + b * bucketWH - 0.04;
-      const bMaxXH = minHandXH + (b + 1) * bucketWH + 0.04;
-      const bCenterXH = minHandXH + (b + 0.5) * bucketWH;
-
+    const collectBucketCandidates = (
+      bMinXH: number,
+      bMaxXH: number,
+      bCenterXH: number,
+      minGlobalDy: number,
+      minLocalDy: number,
+      maxLocalDy: number,
+      maxLocalDxH: number,
+    ): { item: DetectedHold; score: number }[] => {
       const bucketCandidates: { item: DetectedHold; score: number }[] = [];
       for (const hold of allHolds) {
         if (usedIds.has(hold.id) || reservedIds.has(hold.id)) continue;
         if (!handIds.has(hold.id) && isNearUsedHand(hold)) continue;
         const xH = hold.x * aspect;
         if (xH < bMinXH || xH > bMaxXH) continue;
-        // Traverse feet must sit clearly below every hand hold; otherwise they
-        // end up too high/close to the hands and the moves become impossible.
-        const dy = hold.y - lowestHandY;
-        if (dy < 0.08 || dy > 0.42) continue;
+        // Traverse feet must sit clearly below the entire hand line so there is
+        // comfortable vertical room for the climber's torso and legs.
+        const globalDy = hold.y - lowestHandY;
+        if (globalDy < minGlobalDy || globalDy > 0.42) continue;
         if (
           picked.some((p) => measureReach(p, hold, aspect).centerDist <= 0.06)
         ) {
           continue;
         }
 
+        // Measure stance relative to the closest hand hold positioned above
+        // this foot: horizontally close underneath, vertically ~0.28 below.
+        let bestLocalProximity = -Infinity;
+        for (const hand of handHolds) {
+          const localDy = hold.y - hand.y;
+          if (localDy < minLocalDy || localDy > maxLocalDy) continue;
+          const localDxH = Math.abs((hold.x - hand.x) * aspect);
+          if (localDxH > maxLocalDxH) continue;
+          const verticalFit = 1 - Math.abs(localDy - 0.28) / 0.18;
+          const horizontalFit = 1 - localDxH / Math.max(0.1, maxLocalDxH);
+          const proximity = verticalFit * 0.95 + horizontalFit * 0.7;
+          if (proximity > bestLocalProximity) bestLocalProximity = proximity;
+        }
+        if (bestLocalProximity === -Infinity) continue;
+
         const centerFit = 1 - Math.abs(xH - bCenterXH) / (bucketWH + 0.05);
-        const verticalFit = 1 - Math.abs(dy - 0.24) / 0.2;
-        const roleBonus = hold.role === 'foot' ? 0.55 : 0;
-        const reuseBonus = handIds.has(hold.id) ? 0.35 : 0;
+        const roleBonus = hold.role === 'foot' ? 0.45 : 0;
+        const reuseBonus = handIds.has(hold.id) ? 0.3 : 0;
         const diffScore = scoreHoldDifficulty(
           getEffectiveHoldDifficulty(hold),
           targetDifficulty,
@@ -328,16 +350,44 @@ function selectFootHolds(
         bucketCandidates.push({
           item: hold,
           score:
-            centerFit * 0.7 +
-            verticalFit * 0.8 +
+            bestLocalProximity * 1.4 +
+            centerFit * 0.65 +
             roleBonus +
             reuseBonus +
-            diffScore * 0.75 +
-            rng() * 0.1,
+            diffScore * 0.45 +
+            rng() * 0.08,
         });
       }
+      return bucketCandidates;
+    };
 
-      const best = pickWeightedTop(bucketCandidates, rng, 2, 0.28);
+    for (let b = 0; b < bucketCount; b++) {
+      const bMinXH = minHandXH + b * bucketWH - 0.04;
+      const bMaxXH = minHandXH + (b + 1) * bucketWH + 0.04;
+      const bCenterXH = minHandXH + (b + 0.5) * bucketWH;
+
+      let bucketCandidates = collectBucketCandidates(
+        bMinXH,
+        bMaxXH,
+        bCenterXH,
+        0.12,
+        0.18,
+        0.42,
+        0.18,
+      );
+      if (bucketCandidates.length === 0) {
+        bucketCandidates = collectBucketCandidates(
+          bMinXH,
+          bMaxXH,
+          bCenterXH,
+          0.08,
+          0.14,
+          0.48,
+          0.24,
+        );
+      }
+
+      const best = pickWeightedTop(bucketCandidates, rng, 2, 0.25);
       if (best) {
         picked.push(best);
         usedIds.add(best.id);
@@ -346,43 +396,70 @@ function selectFootHolds(
     return picked;
   }
 
-  // Boulder foot holds belong at the base of the route, below every hand hold.
-  // Never place foot markers higher up where they cover the climbing line.
-  const candidates: { item: DetectedHold; score: number }[] = [];
-  const marginH = 0.16;
+  // Boulder foot holds belong directly beneath/beside the start hand hold(s),
+  // below every hand hold so they never cover the climbing line or float far
+  // away under upper moves of a diagonal boulder.
+  const startHands = handHolds.slice(0, safeStartCount);
   const footDesiredDiff = clamp(targetDifficulty - 0.2, 1, 5);
-  for (const hold of allHolds) {
-    if (usedIds.has(hold.id) || reservedIds.has(hold.id)) continue;
-    if (!handIds.has(hold.id) && isNearUsedHand(hold)) continue;
-    if (hold.y < lowestHandY - 0.01) continue;
-    const xH = hold.x * aspect;
-    if (xH < minHandXH - marginH || xH > maxHandXH + marginH) continue;
 
-    let bestStartScore = -1;
-    for (const hand of handHolds) {
-      const dy = hold.y - hand.y;
-      const dxH = Math.abs((hold.x - hand.x) * aspect);
-      if (dy < 0.02 || dy > 0.34 || dxH > 0.22) continue;
-      const proximity = 1 - Math.abs(dy - 0.14) / 0.2 - dxH / 0.28;
-      if (proximity > bestStartScore) bestStartScore = proximity;
+  const collectStartFootCandidates = (
+    anchorHands: DetectedHold[],
+    maxDxH: number,
+    maxDy: number,
+    maxCenterDist: number,
+  ): { item: DetectedHold; score: number }[] => {
+    const result: { item: DetectedHold; score: number }[] = [];
+    for (const hold of allHolds) {
+      if (usedIds.has(hold.id) || reservedIds.has(hold.id)) continue;
+      if (!handIds.has(hold.id) && isNearUsedHand(hold)) continue;
+      if (hold.y < lowestHandY - 0.01) continue;
+
+      let bestStartScore = -Infinity;
+      for (const hand of anchorHands) {
+        const dy = hold.y - hand.y;
+        const dxH = Math.abs((hold.x - hand.x) * aspect);
+        if (dy < -0.01 || dy > maxDy || dxH > maxDxH) continue;
+        const reach = measureReach(hand, hold, aspect);
+        if (reach.centerDist > maxCenterDist) continue;
+        const proximity =
+          1 -
+          Math.abs(dy - 0.14) / Math.max(0.14, maxDy) -
+          (dxH / Math.max(0.1, maxDxH)) * 0.6 -
+          (reach.centerDist / Math.max(0.2, maxCenterDist)) * 0.35;
+        if (proximity > bestStartScore) bestStartScore = proximity;
+      }
+      if (bestStartScore === -Infinity) continue;
+
+      const roleBonus = hold.role === 'foot' ? 0.5 : 0;
+      const reuseBonus = handIds.has(hold.id) ? 0.25 : 0;
+      const diffScore = scoreHoldDifficulty(
+        getEffectiveHoldDifficulty(hold),
+        footDesiredDiff,
+      );
+      result.push({
+        item: hold,
+        score:
+          bestStartScore * 2.1 +
+          roleBonus +
+          reuseBonus +
+          diffScore * 0.42 +
+          rng() * 0.08,
+      });
     }
-    if (bestStartScore <= 0) continue;
+    return result;
+  };
 
-    const roleBonus = hold.role === 'foot' ? 0.6 : 0;
-    const reuseBonus = handIds.has(hold.id) ? 0.35 : 0;
-    const diffScore = scoreHoldDifficulty(
-      getEffectiveHoldDifficulty(hold),
-      footDesiredDiff,
+  let candidates = collectStartFootCandidates(startHands, 0.17, 0.26, 0.29);
+  if (candidates.length === 0) {
+    candidates = collectStartFootCandidates(startHands, 0.23, 0.34, 0.38);
+  }
+  if (candidates.length === 0 && handHolds.length > safeStartCount) {
+    candidates = collectStartFootCandidates(
+      handHolds.slice(0, Math.min(2, handHolds.length)),
+      0.23,
+      0.34,
+      0.38,
     );
-    candidates.push({
-      item: hold,
-      score:
-        bestStartScore +
-        roleBonus +
-        reuseBonus +
-        diffScore * 0.75 +
-        rng() * 0.1,
-    });
   }
 
   candidates.sort((a, b) => b.score - a.score);
@@ -524,6 +601,32 @@ function scoreCompleteSequence(
   const flowScore =
     lateralRatio * 0.7 - consecutiveVertical * 0.55 - backtrackingMoves * 0.5;
 
+  // In boulders (where only 1-2 base footholds are marked), climbing upward
+  // relies on reusing earlier hand holds as feet. Penalize moves that drift
+  // horizontally past any lower hold in the sequence (forcing campus/barn-door
+  // moves), especially on lower grades.
+  let unsupportedPenalty = 0;
+  if (!isTraverse) {
+    const maxSupportDxH = 0.18 + intensity * 0.14;
+    let unsupportedMoves = 0;
+    for (let i = firstMoveIdx; i < sequence.length; i++) {
+      const hold = sequence[i];
+      let minLowerDxH = Number.POSITIVE_INFINITY;
+      for (let j = 0; j < i; j++) {
+        const prev = sequence[j];
+        if (prev.y >= hold.y + 0.03) {
+          const dxH = Math.abs((hold.x - prev.x) * aspect);
+          if (dxH < minLowerDxH) minLowerDxH = dxH;
+        }
+      }
+      if (minLowerDxH > maxSupportDxH) {
+        unsupportedMoves++;
+      }
+    }
+    const perMoveWeight = 2.6 - intensity * 1.0;
+    unsupportedPenalty = unsupportedMoves * perMoveWeight;
+  }
+
   return (
     avgDiffScore * 2.6 -
     mismatchPenalty +
@@ -534,15 +637,25 @@ function scoreCompleteSequence(
     cruxMoveBonus +
     moveCountFit * 0.8 +
     spanBonus +
-    flowScore
+    flowScore -
+    unsupportedPenalty
   );
 }
 
-function pickBoulderFlowStyle(rng: () => number): BoulderFlowStyle {
+function pickBoulderFlowStyle(
+  rng: () => number,
+  intensity: number,
+): BoulderFlowStyle {
   const r = rng();
-  if (r < 0.27) return 'diagonal-right';
-  if (r < 0.54) return 'diagonal-left';
-  if (r < 0.8) return 's-curve';
+  // On easy grades, keep boulders inside a well-supported climbing corridor
+  // (alternating left/right or gentle S-curve) instead of long one-way
+  // horizontal drifts that leave the climber without feet underneath.
+  if (intensity < 0.35) {
+    return r < 0.65 ? 'athletic-alternating' : 's-curve';
+  }
+  if (r < 0.25) return 'diagonal-right';
+  if (r < 0.5) return 'diagonal-left';
+  if (r < 0.78) return 's-curve';
   return 'athletic-alternating';
 }
 
@@ -624,7 +737,7 @@ function buildBoulderSequence(
     return minHopsFallback;
   };
 
-  const flowStyle = pickBoulderFlowStyle(rng);
+  const flowStyle = pickBoulderFlowStyle(rng, intensity);
   const initialFlowDir =
     flowStyle === 'diagonal-right'
       ? 1
@@ -726,6 +839,10 @@ function buildBoulderSequence(
 
   let flowDir = initialFlowDir;
   let sCurveFlipped = false;
+  const startCenterXH =
+    sequence.reduce((sum, h) => sum + h.x * aspect, 0) / sequence.length;
+  const maxCorridorHalfW = 0.17 + intensity * 0.23;
+  const maxFootSupportDxH = 0.18 + intensity * 0.14;
 
   while (sequence.length - startCount < maxSteps) {
     const movesDone = sequence.length - startCount;
@@ -795,8 +912,10 @@ function buildBoulderSequence(
         if (minSeqCenterDist < MIN_HAND_CENTER_CLEARANCE) continue;
 
         const dyUp = cur.y - hold.y;
-        // Mostly upward or lateral moves; slight drop only when moving wide sideways
-        if (dyUp < -0.045) continue;
+        // On easy grades, require steady upward progress so boulders never turn
+        // into horizontal campus traverses without feet underneath.
+        const minAllowedDyUp = intensity < 0.35 ? 0.015 : -0.045;
+        if (dyUp < minAllowedDyUp) continue;
         if (dyUp < -0.015 && Math.abs(reach.dxH) < 0.06) continue;
 
         if (enforceTopReachable && hopsMap) {
@@ -889,6 +1008,35 @@ function buildBoulderSequence(
         ).length;
         const columnPenalty = Math.min(0.65, columnRevisits * 0.14);
 
+        // Foot-support check: ensure there is at least one earlier hold below
+        // this move that the climber can stand on without barn-dooring/campusing.
+        let minLowerSupportDxH = Number.POSITIVE_INFINITY;
+        for (const prev of sequence) {
+          if (prev.y >= hold.y + 0.03) {
+            const dH = Math.abs((hold.x - prev.x) * aspect);
+            if (dH < minLowerSupportDxH) minLowerSupportDxH = dH;
+          }
+        }
+        const footSupportPenalty =
+          minLowerSupportDxH > maxFootSupportDxH
+            ? -(3.2 - intensity * 1.2) *
+              Math.min(1.5, (minLowerSupportDxH - maxFootSupportDxH) / 0.1)
+            : 0;
+
+        // Keep boulders from drifting endlessly to one side of their base feet.
+        const corridorOffset = Math.abs(hold.x * aspect - startCenterXH);
+        const corridorPenalty =
+          corridorOffset > maxCorridorHalfW
+            ? -(2.4 - intensity * 0.9) *
+              Math.min(1.5, (corridorOffset - maxCorridorHalfW) / 0.12)
+            : 0;
+
+        // Avoid consecutive same-direction horizontal drift with little upward gain.
+        const consecutiveSideDriftPenalty =
+          dxH * lastDxH > 0 && Math.abs(dxH) >= 0.06 && dyUp < 0.045
+            ? -(1.1 - intensity * 0.45)
+            : 0;
+
         // Top-out timing: avoid ending way too early on tiny 3-move shortcuts,
         // and finish cleanly when near targetMoves.
         let topScore = 0;
@@ -922,7 +1070,10 @@ function buildBoulderSequence(
             clumpPenalty +
             backtrackPenalty +
             stackedPenalty +
-            flowBonus -
+            flowBonus +
+            footSupportPenalty +
+            corridorPenalty +
+            consecutiveSideDriftPenalty -
             columnPenalty +
             topScore +
             urgencyBonus +
@@ -968,6 +1119,7 @@ function buildBoulderSequence(
     rng,
     false,
     aspect,
+    startCount,
   );
   const points: TopoPoint[] = sequence.map((h, idx) => ({
     x: h.x,
@@ -1387,7 +1539,7 @@ export function generateSprayWallRoutes(
       color,
       path: {
         points,
-        type: 'circle',
+        type: job.isTraverse ? 'line' : 'circle',
         width: pathWidth,
         isTraverse: job.isTraverse,
         color,
@@ -1402,7 +1554,7 @@ export interface SingleRouteGenerationOptions {
   grade: number;
   movesCount: number;
   isTraverse: boolean;
-  pathType: 'circle' | 'line';
+  pathType?: 'circle' | 'line';
   /** Topo image width/height ratio for realistic reach. */
   aspectRatio?: number;
 }
@@ -1484,12 +1636,7 @@ export function generateSingleSprayWallRoute(
   if (!chosen) return null;
   const points = chosen.points;
 
-  const finalPoints =
-    options.pathType === 'line'
-      ? points.filter((p) => p.state !== 'foot')
-      : points;
-
-  const matchedHolds = finalPoints
+  const matchedHolds = points
     .map((pt) => holds.find((h) => dist(h, pt) < 0.005))
     .filter((h): h is DetectedHold => Boolean(h));
 
@@ -1499,14 +1646,11 @@ export function generateSingleSprayWallRoute(
         matchedHolds.length
       : 0.035;
 
-  const pathWidth =
-    options.pathType === 'line'
-      ? 0.005
-      : Number(clamp(avgHoldDiameter / 7, 0.003, 0.012).toFixed(4));
+  const pathWidth = Number(clamp(avgHoldDiameter / 7, 0.003, 0.012).toFixed(4));
 
   return {
-    points: finalPoints,
-    type: options.pathType,
+    points,
+    type: options.isTraverse ? 'line' : 'circle',
     width: pathWidth,
     isTraverse: options.isTraverse,
     color: getRouteColor(options.grade),

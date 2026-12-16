@@ -64,7 +64,7 @@ describe('route-generator.utils', () => {
       expect(
         GRADE_NUMBER_TO_LABEL[p.grade as VERTICAL_LIFE_GRADES],
       ).toBeDefined();
-      expect(p.path.type).toBe('circle');
+      expect(p.path.type).toBe(p.isTraverse ? 'line' : 'circle');
       const starts = p.path.points.filter((pt) => pt.state === 'start');
       expect(starts.length).toBeGreaterThanOrEqual(1);
       // Start holds must be reachable, never on the ceiling
@@ -331,5 +331,92 @@ describe('route-generator.utils', () => {
       easyTraverse.avgReach * 1.4,
     );
     expect(hardTraverse.avgMinSep).toBeGreaterThan(easyTraverse.avgMinSep);
+  });
+
+  it('keeps boulder start feet close to start hands and traverse feet close to local hands', () => {
+    const holds = createDenseSprayWallHolds();
+    for (const aspect of [0.8, 1, 2.8]) {
+      const proposals = generateSprayWallRoutes(
+        holds,
+        { totalCount: 16, includeTraverses: true, aspectRatio: aspect },
+        [],
+        77,
+      );
+
+      expect(proposals.length).toBeGreaterThanOrEqual(12);
+      for (const proposal of proposals) {
+        const hands = proposal.path.points.filter((pt) => pt.state !== 'foot');
+        const starts = proposal.path.points.filter(
+          (pt) => pt.state === 'start',
+        );
+        const feet = proposal.path.points.filter((pt) => pt.state === 'foot');
+
+        if (!proposal.isTraverse) {
+          for (const foot of feet) {
+            const minDistToStart = Math.min(
+              ...starts.map((s) =>
+                Math.hypot((foot.x - s.x) * aspect, foot.y - s.y),
+              ),
+            );
+            const minDxToStart = Math.min(
+              ...starts.map((s) => Math.abs((foot.x - s.x) * aspect)),
+            );
+            expect(minDistToStart).toBeLessThanOrEqual(0.38 + 1e-6);
+            expect(minDxToStart).toBeLessThanOrEqual(0.23 + 1e-6);
+          }
+        } else {
+          const lowestHandY = Math.max(...hands.map((h) => h.y));
+          for (const foot of feet) {
+            // Feet should leave real vertical room below the traverse hands
+            expect(foot.y - lowestHandY).toBeGreaterThanOrEqual(0.08 - 1e-6);
+            // Yet stay horizontally underneath and vertically reachable from a local hand
+            const hasReachableLocalHand = hands.some(
+              (h) =>
+                Math.abs((foot.x - h.x) * aspect) <= 0.24 + 1e-6 &&
+                foot.y - h.y >= 0.14 - 1e-6 &&
+                foot.y - h.y <= 0.48 + 1e-6,
+            );
+            expect(hasReachableLocalHand).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('keeps low-grade boulders foot-supported without horizontal campus drifts', () => {
+    const holds = createDenseSprayWallHolds();
+    const aspect = 1.6;
+    for (let s = 1; s <= 12; s++) {
+      const path = generateSingleSprayWallRoute(
+        holds,
+        {
+          grade: 10, // 5a
+          movesCount: 7,
+          isTraverse: false,
+          pathType: 'circle',
+          aspectRatio: aspect,
+        },
+        [],
+        s * 409,
+      );
+      expect(path).not.toBeNull();
+      if (!path) continue;
+
+      const hands = path.points.filter((pt) => pt.state !== 'foot');
+      const starts = hands.filter((pt) => pt.state === 'start').length;
+      for (let i = Math.max(1, starts); i < hands.length; i++) {
+        const cur = hands[i];
+        // Every upward move in a 5a boulder must have an earlier hold below it
+        // within comfortable standing offset (no unsupported lateral campus).
+        const hasLowerSupport = hands
+          .slice(0, i)
+          .some(
+            (prev) =>
+              prev.y >= cur.y + 0.03 &&
+              Math.abs((cur.x - prev.x) * aspect) <= 0.22 + 1e-6,
+          );
+        expect(hasLowerSupport).toBe(true);
+      }
+    }
   });
 });

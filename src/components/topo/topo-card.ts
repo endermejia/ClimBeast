@@ -48,17 +48,28 @@ import { ChartRoutesByGradeComponent } from '../charts/chart-routes-by-grade';
       <div class="flex flex-col min-w-0 grow gap-2">
         <header tuiHeader>
           <h2 tuiTitle>
-            {{ item.name }}
-            @if (legacy()) {
-              <span
-                tuiBadge
-                size="s"
-                appearance="neutral"
-                class="uppercase text-[10px] shrink-0"
-              >
-                {{ 'indoor.legacy' | translate }}
-              </span>
-            }
+            <span class="flex items-center gap-2 min-w-0">
+              <span class="truncate">{{ item.name }}</span>
+              @if (hasAiHolds()) {
+                <tui-icon
+                  icon="@tui.sparkles"
+                  class="text-xl text-(--tui-background-accent-1) shrink-0"
+                  [title]="'autoRoutes.quickTitle' | translate"
+                  [attr.aria-label]="'autoRoutes.quickTitle' | translate"
+                  data-ai-badge
+                />
+              }
+              @if (legacy()) {
+                <span
+                  tuiBadge
+                  size="s"
+                  appearance="neutral"
+                  class="uppercase text-[10px] shrink-0"
+                >
+                  {{ 'indoor.legacy' | translate }}
+                </span>
+              }
+            </span>
           </h2>
         </header>
         <section class="flex flex-col gap-2">
@@ -173,6 +184,11 @@ export class TopoCardComponent {
   protected readonly legacy = computed(() => {
     const item = this.topo();
     return 'legacy' in item && !!item.legacy;
+  });
+
+  protected readonly hasAiHolds = computed(() => {
+    const item = this.topo();
+    return 'has_ai_holds' in item && !!item.has_ai_holds;
   });
 
   protected readonly allCompleted = computed(

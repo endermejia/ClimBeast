@@ -53,6 +53,7 @@ import {
 } from '../../models';
 
 import {
+  computeCircleToCircleSegments,
   computeRouteRenderMetrics,
   computeTopoPointPillRect,
   generateSprayWallRoutes,
@@ -601,6 +602,18 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
                     class="absolute inset-0 w-full h-full pointer-events-none"
                     [attr.viewBox]="svgViewBox()"
                   >
+                    @for (seg of previewSegments(); track $index) {
+                      <line
+                        [attr.x1]="seg.x1"
+                        [attr.y1]="seg.y1"
+                        [attr.x2]="seg.x2"
+                        [attr.y2]="seg.y2"
+                        stroke="#000000"
+                        stroke-opacity="0.55"
+                        [attr.stroke-width]="seg.haloW"
+                        stroke-linecap="butt"
+                      />
+                    }
                     @for (pt of previewPoints(); track $index) {
                       <circle
                         [attr.cx]="pt.cx"
@@ -611,6 +624,19 @@ const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
                         [attr.stroke-width]="pt.haloW"
                         fill="transparent"
                       />
+                    }
+                    @for (seg of previewSegments(); track $index) {
+                      <line
+                        [attr.x1]="seg.x1"
+                        [attr.y1]="seg.y1"
+                        [attr.x2]="seg.x2"
+                        [attr.y2]="seg.y2"
+                        [attr.stroke]="seg.color"
+                        [attr.stroke-width]="seg.strokeW"
+                        stroke-linecap="butt"
+                      />
+                    }
+                    @for (pt of previewPoints(); track $index) {
                       <circle
                         [attr.cx]="pt.cx"
                         [attr.cy]="pt.cy"
@@ -1089,6 +1115,29 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         numFontSize: Math.max(12, Math.round(circleR * 0.85)),
       };
     });
+  });
+
+  protected readonly previewSegments = computed(() => {
+    const activeId = this.activeProposalId();
+    const proposal =
+      this.proposals().find((p) => p.id === activeId) ?? this.proposals()[0];
+    if (!proposal || !proposal.isTraverse) return [];
+    const vw = this.svgViewBoxWidth;
+    const vh = this.svgViewBoxHeight();
+    const widthFactor = proposal.path.width ?? 0.005;
+    const circleR = widthFactor * 3500;
+    const metrics = computeRouteRenderMetrics(widthFactor, false, vw);
+    return computeCircleToCircleSegments(
+      proposal.path.points,
+      vw,
+      vh,
+      circleR,
+    ).map((seg) => ({
+      ...seg,
+      color: proposal.color,
+      strokeW: metrics.strokeW,
+      haloW: metrics.haloW,
+    }));
   });
 
   async ngOnInit(): Promise<void> {

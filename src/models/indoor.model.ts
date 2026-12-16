@@ -251,6 +251,7 @@ export interface IndoorTopoQueryRow extends IndoorTopoDto {
       ascents: { id: string; user_id: string | null }[];
     } | null;
   }[];
+  indoor_topo_holds?: { count: number }[];
 }
 
 /** Row returned by getRouteAscents / getCenterAscents queries */
@@ -287,6 +288,7 @@ export interface IndoorTopoListItem extends IndoorTopoDto {
   grades: Record<number, number>;
   total_routes: number;
   own_ascents_count: number;
+  has_ai_holds?: boolean;
   slug: string;
   shade_afternoon: boolean;
   shade_change_hour: string | null;

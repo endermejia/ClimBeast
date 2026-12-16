@@ -132,6 +132,7 @@ import { TopoPageBase } from '../area/topo-page-base';
                 [hideUnselected]="true"
                 [requireRouteSelection]="true"
                 [hasAccess]="true"
+                [isIndoor]="true"
                 [selectedRouteId]="selectedRouteId()"
                 [hoveredRouteId]="hoveredRouteId()"
                 (selectedRouteIdChange)="selectedRouteId.set($event)"
@@ -139,12 +140,12 @@ import { TopoPageBase } from '../area/topo-page-base';
                 (imageRatioChange)="imageRatio.set($event)"
               />
               @if (hasAiHolds()) {
-                <div class="absolute left-4 top-4 z-10 pointer-events-none">
+                <div class="absolute right-4 bottom-4 z-10 pointer-events-none">
                   <button
                     tuiButton
                     type="button"
                     size="s"
-                    appearance="primary-grayscale"
+                    appearance="accent"
                     iconStart="@tui.sparkles"
                     class="pointer-events-auto"
                     (click.zoneless)="openQuickAiRoute(t)"

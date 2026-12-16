@@ -107,6 +107,7 @@ import {
               [hoveredRouteId]="hoveredRouteId()"
               [hasAccess]="hasAccess()"
               [isGlowActive]="false"
+              [isIndoor]="isIndoor()"
               (pathClick)="onPathClick($event.event, $event.route)"
               (hoverRoute)="onHoverRoute($event)"
               (unhoverRoute)="onUnhoverRoute()"
@@ -187,6 +188,7 @@ import {
               [hoveredRouteId]="hoveredRouteId()"
               [hasAccess]="hasAccess()"
               [isGlowActive]="true"
+              [isIndoor]="isIndoor()"
               (pathClick)="onPathClick($event.event, $event.route)"
               (hoverRoute)="onHoverRoute($event)"
               (unhoverRoute)="onUnhoverRoute()"
@@ -314,6 +316,7 @@ export class TopoViewerComponent {
   readonly hasAccess = input(false);
   readonly selectedRouteId = input<string | number | null>(null);
   readonly hoveredRouteId = input<string | number | null>(null);
+  readonly isIndoor = input(false);
 
   protected readonly displayedRoutes = computed(() => {
     const routes = this.renderedRoutes();

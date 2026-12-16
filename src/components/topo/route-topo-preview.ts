@@ -49,6 +49,7 @@ const CONTAINER_ASPECT = 16 / 10;
               class="pointer-events-none"
               [renderedRoutes]="renderedRoutes()"
               [hasAccess]="true"
+              [isIndoor]="isIndoor()"
               [imageRatio]="imageRatio()"
               [selectedRouteId]="route().id"
             />

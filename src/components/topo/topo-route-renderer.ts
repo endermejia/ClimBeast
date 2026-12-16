@@ -11,6 +11,7 @@ import {
   TopoPointStateLabelPipe,
 } from '../../pipes';
 import {
+  computeCircleToCircleSegments,
   computeRouteRenderMetrics,
   findNearestPolylineItem,
   isRouteClimbed,
@@ -44,7 +45,24 @@ export interface RenderedRoute extends TopoRouteWithRoute {
         <!-- Clickable transparent overlay for paths -->
         @for (tr of routesWithMetrics(); track tr.route_id) {
           @if (tr.path && tr.path.points.length > 0) {
-            @if (tr.path.type === 'circle') {
+            @if (tr.showHoldCircles) {
+              @for (seg of tr.circleSegments; track $index) {
+                <line
+                  class="pointer-events-auto cursor-pointer"
+                  (click)="
+                    onPathClick($event, tr, true); $event.stopPropagation()
+                  "
+                  (mouseenter)="hoverRoute.emit(tr.route_id)"
+                  (mouseleave)="unhoverRoute.emit()"
+                  [attr.x1]="seg.x1"
+                  [attr.y1]="seg.y1"
+                  [attr.x2]="seg.x2"
+                  [attr.y2]="seg.y2"
+                  stroke="transparent"
+                  [attr.stroke-width]="tr.hitW"
+                  stroke-linecap="butt"
+                />
+              }
               @for (pt of tr.path.points; track $index) {
                 <circle
                   class="pointer-events-auto cursor-pointer"
@@ -90,12 +108,24 @@ export interface RenderedRoute extends TopoRouteWithRoute {
               [style.opacity]="tr.style.opacity"
               class="transition-opacity duration-300"
             >
-              @if (tr.path.type === 'circle') {
-                @for (pt of tr.path.points; track $index) {
-                  @let ptColor =
-                    pt.state | topoPointStateColor: tr.style.stroke;
-                  @let badge = pt.state | topoPointStateBadge;
-                  @if (tr.climbed) {
+              @if (tr.showHoldCircles) {
+                @if (tr.climbed) {
+                  @for (seg of tr.circleSegments; track $index) {
+                    <line
+                      data-climbed-glow
+                      [attr.x1]="seg.x1"
+                      [attr.y1]="seg.y1"
+                      [attr.x2]="seg.x2"
+                      [attr.y2]="seg.y2"
+                      stroke="#4ADE80"
+                      stroke-opacity="0.45"
+                      [attr.stroke-width]="tr.climbedGlowW"
+                      [attr.stroke-dasharray]="tr.lineDash"
+                      stroke-linecap="butt"
+                      class="transition-opacity duration-200"
+                    />
+                  }
+                  @for (pt of tr.path.points; track $index) {
                     <circle
                       data-climbed-glow
                       [attr.cx]="pt.x * 1000"
@@ -111,6 +141,22 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                       class="transition-opacity duration-200"
                     />
                   }
+                }
+                @for (seg of tr.circleSegments; track $index) {
+                  <line
+                    [attr.x1]="seg.x1"
+                    [attr.y1]="seg.y1"
+                    [attr.x2]="seg.x2"
+                    [attr.y2]="seg.y2"
+                    [attr.stroke]="tr.climbed ? '#22C55E' : 'white'"
+                    [style.opacity]="tr.climbed || tr.style.isDashed ? 1 : 0.7"
+                    [attr.stroke-width]="tr.haloW"
+                    [attr.stroke-dasharray]="tr.lineDash"
+                    stroke-linecap="butt"
+                    class="transition-opacity duration-200"
+                  />
+                }
+                @for (pt of tr.path.points; track $index) {
                   <circle
                     [attr.cx]="pt.x * 1000"
                     [attr.cy]="pt.y * hScale"
@@ -124,6 +170,27 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                     stroke-linecap="round"
                     class="transition-opacity duration-200"
                   />
+                }
+                @for (seg of tr.circleSegments; track $index) {
+                  <line
+                    data-circle-connector
+                    [attr.x1]="seg.x1"
+                    [attr.y1]="seg.y1"
+                    [attr.x2]="seg.x2"
+                    [attr.y2]="seg.y2"
+                    [attr.stroke]="tr.style.stroke"
+                    [style.color]="tr.style.stroke"
+                    [attr.stroke-width]="tr.strokeW"
+                    [attr.stroke-dasharray]="tr.lineDash"
+                    stroke-linecap="butt"
+                    class="transition-opacity duration-200"
+                    [class.selected-line-glow]="isGlowActive() && isSel"
+                  />
+                }
+                @for (pt of tr.path.points; track $index) {
+                  @let ptColor =
+                    pt.state | topoPointStateColor: tr.style.stroke;
+                  @let badge = pt.state | topoPointStateBadge;
                   <circle
                     [attr.cx]="pt.x * 1000"
                     [attr.cy]="pt.y * hScale"
@@ -503,6 +570,7 @@ export class TopoRouteRendererComponent {
   readonly hoveredRouteId = input<string | number | null>(null);
   readonly hasAccess = input<boolean>(false);
   readonly isGlowActive = input<boolean>(false);
+  readonly isIndoor = input<boolean>(false);
 
   readonly pathClick = output<{ event: Event; route: TopoRouteWithRoute }>();
   readonly hoverRoute = output<string | number>();
@@ -510,6 +578,7 @@ export class TopoRouteRendererComponent {
 
   protected readonly routesWithMetrics = computed(() => {
     const hScale = 1000 / this.imageRatio();
+    const indoor = this.isIndoor();
     return this.renderedRoutes().map((tr) => {
       const climbed = isRouteClimbed(tr.route);
       const first = tr.path?.points?.[0];
@@ -549,6 +618,11 @@ export class TopoRouteRendererComponent {
       }
       const lastLinePoint =
         lastLinePointIndex >= 0 ? points[lastLinePointIndex] : null;
+      const showHoldCircles = tr.path?.type === 'circle' || indoor;
+      const circleSegments =
+        indoor && !!tr.path?.isTraverse
+          ? computeCircleToCircleSegments(points, 1000, hScale, tr.width * 3500)
+          : [];
 
       return {
         ...tr,
@@ -557,6 +631,8 @@ export class TopoRouteRendererComponent {
         traverseNumbers,
         lastLinePointIndex,
         lastLinePoint,
+        showHoldCircles,
+        circleSegments,
         ...computeRouteRenderMetrics(tr.width, tr.style.isDashed, 1000),
       };
     });

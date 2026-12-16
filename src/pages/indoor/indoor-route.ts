@@ -175,7 +175,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                           </span>
                           <div class="flex items-center gap-2">
                             <span
-                              [tuiAvatar]="'@tui.footprints'"
+                              [tuiAvatar]="'@tui.hand'"
                               size="s"
                               appearance="secondary"
                             ></span>

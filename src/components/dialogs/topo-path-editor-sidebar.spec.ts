@@ -70,7 +70,6 @@ describe('TopoPathEditorSidebarComponent', () => {
     componentRef.setInput('canEditSelectedLine', true);
     componentRef.setInput('canClearAllPaths', true);
     componentRef.setInput('deletePointTipKey', 'topos.editor.deletePoint');
-    componentRef.setInput('selectedRoutePathType', 'line');
     componentRef.setInput('selectedRouteIsTraverse', false);
     componentRef.setInput('lineWidth', 2);
     fixture.detectChanges();
@@ -105,6 +104,7 @@ describe('TopoPathEditorSidebarComponent', () => {
     firstRow.click();
     expect(selectSpy).toHaveBeenCalledWith(route1);
 
+    componentRef.setInput('isIndoor', true);
     componentRef.setInput('selectedRoute', route1);
     fixture.detectChanges();
 
@@ -114,32 +114,14 @@ describe('TopoPathEditorSidebarComponent', () => {
     ).not.toBeNull();
   });
 
-  it('emits pathTypeChange, traverseToggle, toggleRouteSelector, and createNewRoute', () => {
-    const pathTypeSpy = vi.fn<(type: 'line' | 'circle') => void>();
-    const traverseSpy = vi.fn();
+  it('emits traverseChange from the Bloque/Travesía segmented control, plus toggleRouteSelector and createNewRoute', () => {
+    const traverseSpy = vi.fn<(isTraverse: boolean) => void>();
     const selectorSpy = vi.fn();
     const createSpy = vi.fn();
 
-    component.pathTypeChange.subscribe(pathTypeSpy);
-    component.traverseToggle.subscribe(traverseSpy);
+    component.traverseChange.subscribe(traverseSpy);
     component.toggleRouteSelector.subscribe(selectorSpy);
     component.createNewRoute.subscribe(createSpy);
-
-    componentRef.setInput('selectedRoute', route1);
-    fixture.detectChanges();
-
-    const pathButtons = Array.from(
-      fixture.nativeElement.querySelectorAll('.path-type-control button'),
-    ) as HTMLButtonElement[];
-    expect(pathButtons).toHaveLength(3);
-
-    pathButtons[0].click();
-    pathButtons[1].click();
-    pathButtons[2].click();
-
-    expect(pathTypeSpy).toHaveBeenNthCalledWith(1, 'line');
-    expect(pathTypeSpy).toHaveBeenNthCalledWith(2, 'circle');
-    expect(traverseSpy).toHaveBeenCalledTimes(1);
 
     const headerButtons = Array.from(
       fixture.nativeElement.querySelectorAll('aside > div:first-child button'),
@@ -149,6 +131,21 @@ describe('TopoPathEditorSidebarComponent', () => {
 
     expect(selectorSpy).toHaveBeenCalledTimes(1);
     expect(createSpy).toHaveBeenCalledTimes(1);
+
+    componentRef.setInput('isIndoor', true);
+    componentRef.setInput('selectedRoute', route1);
+    fixture.detectChanges();
+
+    const modeButtons = Array.from(
+      fixture.nativeElement.querySelectorAll('.path-type-control button'),
+    ) as HTMLButtonElement[];
+    expect(modeButtons).toHaveLength(2);
+
+    modeButtons[0].click();
+    modeButtons[1].click();
+
+    expect(traverseSpy).toHaveBeenNthCalledWith(1, false);
+    expect(traverseSpy).toHaveBeenNthCalledWith(2, true);
   });
 
   it('emits pathRemove and routeEdit for the selected route', () => {

@@ -167,6 +167,77 @@ describe('RouteTopoPreviewComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector('a'),
     ).toBeNull();
   });
+
+  it('draws hold circles, numbers, and circle-to-circle connectors for indoor traverses without connecting feet, and circles-only for indoor boulders', async () => {
+    await TestBed.configureTestingModule({
+      imports: [RouteTopoPreviewComponent],
+      providers: [provideRouter([])],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(RouteTopoPreviewComponent);
+    fixture.componentRef.setInput(
+      'imageUrl',
+      'https://example.com/indoor.webp',
+    );
+    fixture.componentRef.setInput('topoName', 'Fondo');
+    fixture.componentRef.setInput('topoId', 'topo-1');
+    fixture.componentRef.setInput('link', ['/indoor', 'gym', 'topo', 'topo-1']);
+    fixture.componentRef.setInput('isIndoor', true);
+    fixture.componentRef.setInput('route', {
+      ...mockRoute,
+      id: 'route-1',
+    });
+    fixture.componentRef.setInput('path', {
+      type: 'circle',
+      isTraverse: true,
+      width: 0.005,
+      points: [
+        { x: 0.2, y: 0.8, state: 'start' },
+        { x: 0.45, y: 0.5, state: 'neutral' },
+        { x: 0.7, y: 0.2, state: 'top' },
+        { x: 0.22, y: 0.92, state: 'foot' },
+      ],
+    });
+    fixture.detectChanges();
+
+    const hostEl = fixture.nativeElement as HTMLElement;
+    const img = hostEl.querySelector('img') as HTMLImageElement | null;
+    Object.defineProperty(img, 'naturalWidth', { value: 1000 });
+    Object.defineProperty(img, 'naturalHeight', { value: 1000 });
+    img?.dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+
+    // Indoor traverse: 3 non-foot holds -> 2 connecting segments from circle edge to circle edge
+    const connectors = hostEl.querySelectorAll(
+      'svg line[data-circle-connector]',
+    );
+    expect(connectors.length).toBe(2);
+    // All 4 holds (including the foot hold) get a visible hold circle ring
+    expect(
+      hostEl.querySelectorAll('svg circle[fill="rgba(0,0,0,0.05)"]').length,
+    ).toBe(4);
+    // No center-to-center polyline for indoor traverse mode
+    expect(hostEl.querySelectorAll('svg polyline').length).toBe(0);
+
+    // Indoor boulder (even with legacy type='line'): circles only, no connectors
+    fixture.componentRef.setInput('path', {
+      type: 'line',
+      isTraverse: false,
+      width: 0.005,
+      points: [
+        { x: 0.2, y: 0.8, state: 'start' },
+        { x: 0.45, y: 0.5, state: 'neutral' },
+        { x: 0.7, y: 0.2, state: 'top' },
+      ],
+    });
+    fixture.detectChanges();
+    expect(
+      hostEl.querySelectorAll('svg line[data-circle-connector]').length,
+    ).toBe(0);
+    expect(
+      hostEl.querySelectorAll('svg circle[fill="rgba(0,0,0,0.05)"]').length,
+    ).toBe(3);
+  });
 });
 
 describe('RouteTopoPreviewsComponent', () => {

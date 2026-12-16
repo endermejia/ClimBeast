@@ -344,7 +344,7 @@ export class IndoorService {
     let query = this.supabase.client
       .from('indoor_topos')
       .select(
-        '*, indoor_topo_routes ( route:indoor_routes ( id, grade, ascents:indoor_ascents(id, user_id) ) )',
+        '*, indoor_topo_routes ( route:indoor_routes ( id, grade, ascents:indoor_ascents(id, user_id) ) ), indoor_topo_holds ( count )',
       )
       .eq('center_id', centerId);
 
@@ -370,12 +370,14 @@ export class IndoorService {
           ownAscentsCount++;
         }
       }
+      const holdsCount = row.indoor_topo_holds?.[0]?.count ?? 0;
       return {
         ...row,
         photo: row.image_url,
         grades,
         total_routes: topoRoutes.length,
         own_ascents_count: ownAscentsCount,
+        has_ai_holds: holdsCount >= 4,
         slug: row.id,
         shade_afternoon: false,
         shade_change_hour: null,

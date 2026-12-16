@@ -390,8 +390,7 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
 
     const internal = component as unknown as {
       singleRouteStep: () => 'setup' | 'draw';
-      setSelectedRoutePathType: (type: 'line' | 'circle') => void;
-      toggleSelectedRouteTraverse: () => void;
+      setSelectedRouteIsTraverse: (isTraverse: boolean) => void;
       startSingleRouteDrawing: () => void;
       openSingleRouteSetup: () => void;
     };
@@ -406,9 +405,8 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
       component.pathsMap.get(component.topoRoutes[0].route_id)?.points,
     ).toEqual([]);
 
-    // Configure line + traverse during setup, then start drawing
-    internal.setSelectedRoutePathType('line');
-    internal.toggleSelectedRouteTraverse();
+    // Switch to traverse during setup (automatically maps to line), then start drawing
+    internal.setSelectedRouteIsTraverse(true);
     internal.startSingleRouteDrawing();
 
     expect(internal.singleRouteStep()).toBe('draw');

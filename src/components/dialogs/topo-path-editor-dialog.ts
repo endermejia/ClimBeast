@@ -15,7 +15,6 @@ import { FormsModule } from '@angular/forms';
 
 import {
   TuiButton,
-  TuiCheckbox,
   TuiDialogContext,
   TuiDropdown,
   TuiIcon,
@@ -169,7 +168,6 @@ function formatTodayDate(): string {
     TopoPathEditorSvgComponent,
     TranslateModule,
     TuiButton,
-    TuiCheckbox,
     TuiChevron,
     TuiDataListWrapper,
     TuiDropdown,
@@ -252,7 +250,6 @@ function formatTodayDate(): string {
             [canEditSelectedLine]="canEditSelectedLine()"
             [canClearAllPaths]="canClearAllPaths()"
             [deletePointTipKey]="deletePointTipKey()"
-            [selectedRoutePathType]="selectedRoutePathType()"
             [selectedRouteIsTraverse]="selectedRouteIsTraverse()"
             [lineWidth]="lineWidth()"
             (toggleRouteSelector)="toggleRouteSelector()"
@@ -264,8 +261,7 @@ function formatTodayDate(): string {
             (pathRemove)="removePath($event)"
             (clearAllPaths)="clearAllPaths()"
             (routeUnlink)="unlinkRoute($event.route, $event.event)"
-            (pathTypeChange)="setSelectedRoutePathType($event)"
-            (traverseToggle)="toggleSelectedRouteTraverse()"
+            (traverseChange)="setSelectedRouteIsTraverse($event)"
             (lineWidthChange)="lineWidth.set($event)"
           />
 
@@ -311,6 +307,7 @@ function formatTodayDate(): string {
               [routeStyleMap]="routeStyleMap()"
               [routeStrokeWidthMap]="routeStrokeWidthMap()"
               [pointsStringMap]="pointsStringMap()"
+              [isIndoor]="!!context.data.isIndoor"
               (routeSelect)="selectRoute($event)"
               (pointDragStart)="
                 startDragging($event.event, $event.routeId, $event.index)
@@ -356,46 +353,37 @@ function formatTodayDate(): string {
               (mousedown.zoneless)="$event.stopPropagation()"
               (touchstart.zoneless)="$event.stopPropagation()"
             >
-              <button
-                tuiIconButton
-                type="button"
-                size="xs"
-                iconStart="@tui.circle"
-                [appearance]="
-                  selectedRoutePathType() === 'circle' ? 'primary' : 'flat'
-                "
-                [title]="'topos.editor.pathTypeCircle' | translate"
-                [attr.aria-label]="'topos.editor.pathTypeCircle' | translate"
-                (click)="setSelectedRoutePathType('circle')"
-              >
-                {{ 'topos.editor.pathTypeCircle' | translate }}
-              </button>
-              <button
-                tuiIconButton
-                type="button"
-                size="xs"
-                iconStart="@tui.minus"
-                [appearance]="
-                  selectedRoutePathType() === 'line' ? 'primary' : 'flat'
-                "
-                [title]="'topos.editor.pathTypeLine' | translate"
-                [attr.aria-label]="'topos.editor.pathTypeLine' | translate"
-                (click)="setSelectedRoutePathType('line')"
-              >
-                {{ 'topos.editor.pathTypeLine' | translate }}
-              </button>
-              <button
-                tuiIconButton
-                type="button"
-                size="xs"
-                iconStart="@tui.arrow-right-left"
-                [appearance]="selectedRouteIsTraverse() ? 'primary' : 'flat'"
-                [title]="'topos.editor.traverse' | translate"
-                [attr.aria-label]="'topos.editor.traverse' | translate"
-                (click)="toggleSelectedRouteTraverse()"
-              >
-                {{ 'topos.editor.traverse' | translate }}
-              </button>
+              @if (context.data.isIndoor) {
+                <tui-segmented
+                  size="s"
+                  [activeItemIndex]="selectedRouteIsTraverse() ? 1 : 0"
+                >
+                  <button
+                    type="button"
+                    class="flex items-center gap-1"
+                    [title]="'autoRoutes.boulderLabel' | translate"
+                    [attr.aria-label]="'autoRoutes.boulderLabel' | translate"
+                    (click)="setSelectedRouteIsTraverse(false)"
+                  >
+                    <tui-icon icon="@tui.circle" class="text-xs" />
+                    <span class="hidden sm:inline">{{
+                      'autoRoutes.boulderLabel' | translate
+                    }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="flex items-center gap-1"
+                    [title]="'topos.editor.traverse' | translate"
+                    [attr.aria-label]="'topos.editor.traverse' | translate"
+                    (click)="setSelectedRouteIsTraverse(true)"
+                  >
+                    <tui-icon icon="@tui.arrow-right-left" class="text-xs" />
+                    <span class="hidden sm:inline">{{
+                      'topos.editor.traverse' | translate
+                    }}</span>
+                  </button>
+                </tui-segmented>
+              }
               @if (!isQuickAiMode() && canUseAiRouteGenerator()) {
                 <button
                   tuiIconButton
@@ -562,31 +550,28 @@ function formatTodayDate(): string {
                 </tui-textfield>
               </div>
 
-              <div class="flex items-center justify-between gap-2">
-                <label class="flex items-center gap-2 cursor-pointer text-xs">
-                  <input
-                    tuiCheckbox
-                    type="checkbox"
-                    [ngModel]="aiIsTraverse()"
-                    (ngModelChange)="onAiTraverseChange($event)"
-                  />
-                  <span>{{ 'topos.editor.traverse' | translate }}</span>
-                </label>
-
-                <tui-segmented
-                  size="s"
-                  [activeItemIndex]="aiPathType() === 'circle' ? 0 : 1"
+              <tui-segmented
+                size="s"
+                class="w-full"
+                [activeItemIndex]="aiIsTraverse() ? 1 : 0"
+              >
+                <button
+                  type="button"
+                  class="flex-1 flex items-center justify-center gap-1.5"
+                  (click)="onAiTraverseChange(false)"
                 >
-                  <button type="button" (click)="aiPathType.set('circle')">
-                    <tui-icon icon="@tui.circle" class="text-xs mr-1" />
-                    {{ 'topos.editor.pathTypeCircle' | translate }}
-                  </button>
-                  <button type="button" (click)="aiPathType.set('line')">
-                    <tui-icon icon="@tui.minus" class="text-xs mr-1" />
-                    {{ 'topos.editor.pathTypeLine' | translate }}
-                  </button>
-                </tui-segmented>
-              </div>
+                  <tui-icon icon="@tui.circle" class="text-xs" />
+                  <span>{{ 'autoRoutes.boulderLabel' | translate }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="flex-1 flex items-center justify-center gap-1.5"
+                  (click)="onAiTraverseChange(true)"
+                >
+                  <tui-icon icon="@tui.arrow-right-left" class="text-xs" />
+                  <span>{{ 'topos.editor.traverse' | translate }}</span>
+                </button>
+              </tui-segmented>
 
               <button
                 tuiButton
@@ -620,61 +605,44 @@ function formatTodayDate(): string {
                   <span>{{ 'topos.addRoute' | translate }}</span>
                 </h2>
 
-                <!-- Path type & traverse selectors -->
-                <div class="flex flex-col gap-2.5">
-                  <span
-                    class="text-xs font-semibold uppercase tracking-wider text-(--tui-text-tertiary)"
-                  >
-                    {{ 'topos.editor.pathType' | translate }}
-                  </span>
-                  <div class="grid grid-cols-2 gap-2">
-                    <button
-                      tuiButton
-                      type="button"
-                      size="s"
-                      iconStart="@tui.circle"
-                      [appearance]="
-                        selectedRoutePathType() === 'circle'
-                          ? 'primary'
-                          : 'secondary'
-                      "
-                      (click)="setSelectedRoutePathType('circle')"
+                <!-- Boulder / Traverse selector -->
+                @if (context.data.isIndoor) {
+                  <div class="flex flex-col gap-2">
+                    <span
+                      class="text-xs font-semibold uppercase tracking-wider text-(--tui-text-tertiary)"
                     >
-                      {{ 'topos.editor.pathTypeCircle' | translate }}
-                    </button>
-                    <button
-                      tuiButton
-                      type="button"
-                      size="s"
-                      iconStart="@tui.minus"
-                      [appearance]="
-                        selectedRoutePathType() === 'line'
-                          ? 'primary'
-                          : 'secondary'
-                      "
-                      (click)="setSelectedRoutePathType('line')"
+                      {{ 'topos.editor.pathType' | translate }}
+                    </span>
+                    <tui-segmented
+                      size="m"
+                      class="w-full"
+                      [activeItemIndex]="selectedRouteIsTraverse() ? 1 : 0"
                     >
-                      {{ 'topos.editor.pathTypeLine' | translate }}
-                    </button>
+                      <button
+                        type="button"
+                        class="flex-1 flex items-center justify-center gap-1.5"
+                        (click)="setSelectedRouteIsTraverse(false)"
+                      >
+                        <tui-icon icon="@tui.circle" class="text-sm" />
+                        <span>{{ 'autoRoutes.boulderLabel' | translate }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="flex-1 flex items-center justify-center gap-1.5"
+                        (click)="setSelectedRouteIsTraverse(true)"
+                      >
+                        <tui-icon
+                          icon="@tui.arrow-right-left"
+                          class="text-sm"
+                        />
+                        <span>{{ 'topos.editor.traverse' | translate }}</span>
+                      </button>
+                    </tui-segmented>
+                    <p class="text-[11px] text-(--tui-text-tertiary) m-0">
+                      {{ 'topos.editor.traverseHint' | translate }}
+                    </p>
                   </div>
-
-                  <button
-                    tuiButton
-                    type="button"
-                    size="s"
-                    iconStart="@tui.arrow-right-left"
-                    [appearance]="
-                      selectedRouteIsTraverse() ? 'primary' : 'secondary'
-                    "
-                    class="w-full"
-                    (click)="toggleSelectedRouteTraverse()"
-                  >
-                    {{ 'topos.editor.traverse' | translate }}
-                  </button>
-                  <p class="text-[11px] text-(--tui-text-tertiary) m-0 -mt-1">
-                    {{ 'topos.editor.traverseHint' | translate }}
-                  </p>
-                </div>
+                }
 
                 <!-- Drawing instructions -->
                 <div
@@ -1215,15 +1183,6 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     return buildRoutePathsMeta(this.pathsMap);
   });
 
-  protected readonly selectedRoutePathType = computed<'line' | 'circle'>(() => {
-    this.pathsVersion();
-    const selected = this.selectedRoute();
-    const defaultType = this.context.data.isIndoor ? 'circle' : 'line';
-    if (!selected) return defaultType;
-    const path = this.pathsMap.get(selected.route_id);
-    return (path?.type as 'line' | 'circle') || defaultType;
-  });
-
   protected readonly effectiveCragId = computed<number | undefined>(() => {
     if (this.context.data.cragId) {
       return Number(this.context.data.cragId);
@@ -1429,7 +1388,6 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   protected readonly aiGrade = signal<number>(16);
   protected readonly aiMovesCount = signal<number>(7);
   protected readonly aiIsTraverse = signal<boolean>(false);
-  protected readonly aiPathType = signal<'circle' | 'line'>('circle');
   private hasManualEditsSinceRoll = false;
   private aiRollCounter = 1;
   private recentAiRolledPaths: TopoPath[] = [];
@@ -1479,7 +1437,6 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
 
   protected toggleAiPanel(): void {
     if (!this.showAiPanel()) {
-      this.aiPathType.set(this.selectedRoutePathType());
       this.aiIsTraverse.set(this.selectedRouteIsTraverse());
       const currentGrade = this.selectedRoute()?.route?.grade;
       if (
@@ -1541,9 +1498,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     const isTraverse = this.isQuickAiMode()
       ? this.selectedRouteIsTraverse()
       : this.aiIsTraverse();
-    const pathType = this.isQuickAiMode()
-      ? this.selectedRoutePathType()
-      : this.aiPathType();
+    const pathType: 'circle' | 'line' = isTraverse ? 'line' : 'circle';
 
     const seed =
       Date.now() ^ (this.aiRollCounter++ * 2654435761) ^ (this.aiGrade() * 97);
@@ -1613,57 +1568,35 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     this.cdr.markForCheck();
   }
 
-  protected setSelectedRoutePathType(type: 'line' | 'circle'): void {
+  protected setSelectedRouteIsTraverse(isTraverse: boolean): void {
     const selected = this.selectedRoute();
     if (!selected) return;
-    this.aiPathType.set(type);
+    const pathType: 'line' | 'circle' = this.context.data.isIndoor
+      ? isTraverse
+        ? 'line'
+        : 'circle'
+      : 'line';
     const current = this.pathsMap.get(selected.route_id);
+    const prevTraverse = !!current?.isTraverse;
+    const prevType = current?.type;
     if (current) {
-      current.type = type;
+      current.isTraverse = isTraverse;
+      current.type = pathType;
     } else {
       this.pathsMap.set(selected.route_id, {
         points: [],
-        type,
+        type: pathType,
+        isTraverse,
         _ref: selected,
       });
     }
-    if (selected.path) {
-      selected.path.type = type;
-    }
-    const matchingTopoRoute = this.topoRoutes.find(
-      (r) => r.route_id === selected.route_id,
-    );
-    if (matchingTopoRoute?.path) {
-      matchingTopoRoute.path.type = type;
-    }
-    this.recordHistory();
-    this.pathsVersion.update((v) => v + 1);
-    this.cdr.markForCheck();
-  }
-
-  protected toggleSelectedRouteTraverse(): void {
-    const selected = this.selectedRoute();
-    if (!selected) return;
-    const current = this.pathsMap.get(selected.route_id);
-    let nextVal = false;
-    if (current) {
-      current.isTraverse = !current.isTraverse;
-      nextVal = current.isTraverse;
-    } else {
-      nextVal = true;
-      this.pathsMap.set(selected.route_id, {
-        points: [],
-        type: 'circle',
-        isTraverse: true,
-        _ref: selected,
-      });
-    }
-    this.aiIsTraverse.set(nextVal);
-    if (nextVal && this.aiMovesCount() < 5) {
+    this.aiIsTraverse.set(isTraverse);
+    if (isTraverse && this.aiMovesCount() < 5) {
       this.aiMovesCount.set(8);
     }
     if (selected.path) {
-      selected.path.isTraverse = nextVal;
+      selected.path.isTraverse = isTraverse;
+      selected.path.type = pathType;
     }
     const matchingTopoRoute = this.topoRoutes.find(
       (r) => r.route_id === selected.route_id,
@@ -1672,19 +1605,26 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       if (!matchingTopoRoute.path) {
         matchingTopoRoute.path = {
           points: [],
-          type: current?.type || 'circle',
-          isTraverse: nextVal,
+          type: pathType,
+          isTraverse,
         };
       } else {
-        matchingTopoRoute.path.isTraverse = nextVal;
+        matchingTopoRoute.path.isTraverse = isTraverse;
+        matchingTopoRoute.path.type = pathType;
       }
     }
-    if (this.isQuickAiMode() && !this.hasManualEditsSinceRoll) {
+    if (
+      this.isQuickAiMode() &&
+      !this.hasManualEditsSinceRoll &&
+      prevTraverse !== isTraverse
+    ) {
       this.pathsVersion.update((v) => v + 1);
       this.generateAiRoute();
       return;
     }
-    this.recordHistory();
+    if (prevTraverse !== isTraverse || prevType !== pathType) {
+      this.recordHistory();
+    }
     this.pathsVersion.update((v) => v + 1);
     this.cdr.markForCheck();
   }

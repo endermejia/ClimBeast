@@ -35,7 +35,7 @@ import {
   TuiSlider,
   TuiTitle,
 } from '@taiga-ui/core';
-import { TuiChevron, TuiInputChip } from '@taiga-ui/kit';
+import { TuiChevron, TuiInputChip, TuiSegmented } from '@taiga-ui/kit';
 
 import { TranslateModule } from '@ngx-translate/core';
 
@@ -73,6 +73,7 @@ import { RoutePathMeta } from './topo-path-editor.utils';
     TuiLabel,
     TuiOptGroup,
     TuiScrollbar,
+    TuiSegmented,
     TuiSlider,
     TuiTitle,
   ],
@@ -355,55 +356,36 @@ import { RoutePathMeta } from './topo-path-editor.utils';
 
       <!-- Compact Fixed Bottom Controls -->
       <div class="sidebar-controls">
-        <!-- Path Type Selector & Traverse Toggle -->
-        @if (selectedRoute()) {
+        <!-- Boulder / Traverse Selector -->
+        @if (selectedRoute() && isIndoor()) {
           <div class="path-type-control">
             <div class="control-header">
               <span class="control-label">{{
                 'topos.editor.pathType' | translate
               }}</span>
             </div>
-            <div class="flex gap-2">
-              <button
-                tuiButton
-                type="button"
-                size="s"
-                iconStart="@tui.minus"
-                [appearance]="
-                  selectedRoutePathType() === 'line' ? 'primary' : 'secondary'
-                "
-                class="flex-1"
-                (click)="pathTypeChange.emit('line')"
-              >
-                {{ 'topos.editor.pathTypeLine' | translate }}
-              </button>
-              <button
-                tuiButton
-                type="button"
-                size="s"
-                iconStart="@tui.circle"
-                [appearance]="
-                  selectedRoutePathType() === 'circle' ? 'primary' : 'secondary'
-                "
-                class="flex-1"
-                (click)="pathTypeChange.emit('circle')"
-              >
-                {{ 'topos.editor.pathTypeCircle' | translate }}
-              </button>
-            </div>
-
-            <!-- Traverse toggle -->
-            <button
-              tuiButton
-              type="button"
+            <tui-segmented
               size="s"
-              iconStart="@tui.arrow-right-left"
-              [appearance]="selectedRouteIsTraverse() ? 'primary' : 'secondary'"
-              class="w-full mt-2"
-              (click)="traverseToggle.emit()"
+              class="w-full"
+              [activeItemIndex]="selectedRouteIsTraverse() ? 1 : 0"
             >
-              {{ 'topos.editor.traverse' | translate }}
-            </button>
+              <button
+                type="button"
+                class="flex-1 flex items-center justify-center gap-1.5"
+                (click)="traverseChange.emit(false)"
+              >
+                <tui-icon icon="@tui.circle" class="text-xs" />
+                <span>{{ 'autoRoutes.boulderLabel' | translate }}</span>
+              </button>
+              <button
+                type="button"
+                class="flex-1 flex items-center justify-center gap-1.5"
+                (click)="traverseChange.emit(true)"
+              >
+                <tui-icon icon="@tui.arrow-right-left" class="text-xs" />
+                <span>{{ 'topos.editor.traverse' | translate }}</span>
+              </button>
+            </tui-segmented>
           </div>
         }
 
@@ -736,7 +718,6 @@ export class TopoPathEditorSidebarComponent {
   readonly canEditSelectedLine = input<boolean>(false);
   readonly canClearAllPaths = input<boolean>(false);
   readonly deletePointTipKey = input.required<string>();
-  readonly selectedRoutePathType = input.required<'line' | 'circle'>();
   readonly selectedRouteIsTraverse = input.required<boolean>();
   readonly lineWidth = input.required<number>();
 
@@ -750,8 +731,7 @@ export class TopoPathEditorSidebarComponent {
   readonly pathRemove = output<TopoRouteWithRoute>();
   readonly clearAllPaths = output<void>();
   readonly routeUnlink = output<{ route: TopoRouteWithRoute; event: Event }>();
-  readonly pathTypeChange = output<'line' | 'circle'>();
-  readonly traverseToggle = output<void>();
+  readonly traverseChange = output<boolean>();
   readonly lineWidthChange = output<number>();
 
   protected readonly hasAnyPath = computed(() => {

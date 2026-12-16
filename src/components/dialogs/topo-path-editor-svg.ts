@@ -11,6 +11,7 @@ import {
   TopoPointStateLabelPipe,
 } from '../../pipes';
 import {
+  computeCircleToCircleSegments,
   computeRouteRenderMetrics,
   findNearestPolylineItem,
   getRouteStyleProperties,
@@ -49,12 +50,22 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
           (click)="onPathSelect($event, routeId, pathData)"
           (touchstart)="onPathSelect($event, routeId, pathData)"
         >
-          @if (pathData.type === 'circle') {
+          @if (item.showHoldCircles) {
             @let circleR = strokeW * 3.5;
             @let isTraverse = pathData.isTraverse;
+            @for (seg of item.circleSegments; track $index) {
+              <!-- Connector hit area -->
+              <line
+                [attr.x1]="seg.x1"
+                [attr.y1]="seg.y1"
+                [attr.x2]="seg.x2"
+                [attr.y2]="seg.y2"
+                stroke="transparent"
+                [attr.stroke-width]="metrics.hitW"
+                stroke-linecap="butt"
+              />
+            }
             @for (pt of pathData.points; track $index) {
-              @let ptColor = pt.state | topoPointStateColor: style.stroke;
-              @let badge = pt.state | topoPointStateBadge;
               <!-- Hit area circle -->
               <circle
                 [attr.cx]="pt.x * width()"
@@ -62,6 +73,22 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                 [attr.r]="circleR + strokeW * 2"
                 fill="transparent"
               />
+            }
+            @for (seg of item.circleSegments; track $index) {
+              <!-- Connector halo -->
+              <line
+                [attr.x1]="seg.x1"
+                [attr.y1]="seg.y1"
+                [attr.x2]="seg.x2"
+                [attr.y2]="seg.y2"
+                stroke="white"
+                [style.opacity]="style.isDashed ? 1 : 0.7"
+                [attr.stroke-width]="metrics.haloW"
+                [attr.stroke-dasharray]="metrics.lineDash"
+                stroke-linecap="butt"
+              />
+            }
+            @for (pt of pathData.points; track $index) {
               <!-- Shadow circle -->
               <circle
                 [attr.cx]="pt.x * width()"
@@ -75,6 +102,26 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                 stroke-linejoin="round"
                 stroke-linecap="round"
               />
+            }
+            @for (seg of item.circleSegments; track $index) {
+              <!-- Connector main line -->
+              <line
+                data-circle-connector
+                [attr.x1]="seg.x1"
+                [attr.y1]="seg.y1"
+                [attr.x2]="seg.x2"
+                [attr.y2]="seg.y2"
+                [attr.stroke]="style.stroke"
+                [style.color]="style.stroke"
+                [style.opacity]="style.opacity"
+                [attr.stroke-width]="strokeW"
+                [attr.stroke-dasharray]="metrics.lineDash"
+                stroke-linecap="butt"
+              />
+            }
+            @for (pt of pathData.points; track $index) {
+              @let ptColor = pt.state | topoPointStateColor: style.stroke;
+              @let badge = pt.state | topoPointStateBadge;
               <!-- Main circle -->
               <circle
                 [attr.cx]="pt.x * width()"
@@ -332,7 +379,7 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                 pointStateCycle.emit({ event: $event, routeId, index: $index })
               "
             >
-              @if (pathData.type === 'circle') {
+              @if (item.showHoldCircles) {
                 @let circleR = strokeW * 3.5;
                 <!-- Keep only a transparent drag target; drawing a filled dot in
                      the center would cover the hold photo underneath. -->
@@ -476,6 +523,7 @@ export class TopoPathEditorSvgComponent {
   readonly routeStrokeWidthMap =
     input.required<Record<string, number | undefined>>();
   readonly pointsStringMap = input.required<Record<string, string>>();
+  readonly isIndoor = input<boolean>(false);
 
   readonly routeSelect = output<TopoRouteWithRoute>();
   readonly pointDragStart = output<{
@@ -506,6 +554,8 @@ export class TopoPathEditorSvgComponent {
     const pointsMap = this.pointsStringMap();
     const fallbackStrokeWidth = this.lineWidth() / 1000;
     const viewBoxW = this.width();
+    const viewBoxH = this.height();
+    const indoor = this.isIndoor();
 
     return this.visiblePathsEntries().map(([routeId, pathData]) => {
       const key = String(routeId);
@@ -537,6 +587,16 @@ export class TopoPathEditorSvgComponent {
       }
       const lastLinePoint =
         lastLinePointIndex >= 0 ? pathData.points[lastLinePointIndex] : null;
+      const showHoldCircles = pathData.type === 'circle' || indoor;
+      const circleSegments =
+        indoor && !!pathData.isTraverse
+          ? computeCircleToCircleSegments(
+              pathData.points,
+              viewBoxW,
+              viewBoxH,
+              metrics.strokeW * 3.5,
+            )
+          : [];
       return {
         routeId,
         pathData,
@@ -547,6 +607,8 @@ export class TopoPathEditorSvgComponent {
         traverseNumbers,
         lastLinePointIndex,
         lastLinePoint,
+        showHoldCircles,
+        circleSegments,
         pointsString: pointsMap[key] ?? '',
       };
     });
@@ -558,7 +620,7 @@ export class TopoPathEditorSvgComponent {
     pathData: EditorPathEntry,
   ): void {
     event.stopPropagation();
-    if (pathData.type !== 'circle') {
+    if (!this.isIndoor() && pathData.type !== 'circle') {
       const candidates = this.renderedPaths().map((item) => ({
         points:
           item.pathData.type === 'circle'

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 
 import {
   calculateRouteMoves,
+  computeCircleToCircleSegments,
   computeRouteRenderMetrics,
   computeTopoPointPillRect,
   cyclePointState,
@@ -77,6 +78,28 @@ describe('topo-styles.utils', () => {
         { x: 0.5, y: 0.8, state: 'top' },
       ];
       expect(getPointsString(points, 1000, 500)).toBe('100,100 500,400');
+    });
+  });
+
+  describe('computeCircleToCircleSegments', () => {
+    it('connects consecutive non-foot holds from circle edge to circle edge and skips foot holds', () => {
+      const points = [
+        { x: 0.1, y: 0.5, state: 'start' }, // (100, 500)
+        { x: 0.2, y: 0.9, state: 'foot' }, // excluded
+        { x: 0.5, y: 0.5, state: 'top' }, // (500, 500)
+      ];
+      const segments = computeCircleToCircleSegments(points, 1000, 1000, 20);
+      expect(segments).toEqual([{ x1: 120, y1: 500, x2: 480, y2: 500 }]);
+    });
+
+    it('skips segments when adjacent circles already touch or overlap', () => {
+      const points = [
+        { x: 0.1, y: 0.5, state: 'start' }, // (100, 500)
+        { x: 0.13, y: 0.5, state: 'neutral' }, // (130, 500), dist 30 <= 2*20
+        { x: 0.5, y: 0.5, state: 'top' }, // (500, 500)
+      ];
+      const segments = computeCircleToCircleSegments(points, 1000, 1000, 20);
+      expect(segments).toEqual([{ x1: 150, y1: 500, x2: 480, y2: 500 }]);
     });
   });
 
