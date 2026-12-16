@@ -1416,6 +1416,7 @@
   "topos.editor.hintDrawReady": "Tocca ora l'immagine per disegnare",
   "topos.editor.hintSelectRoute": "Seleziona una via dall'elenco",
   "topos.editor.hintSelectToDraw": "Seleziona una via dall'elenco per disegnare",
+  "topos.editor.indoorLineRequired": "Ogni via indoor deve avere una linea tracciata sul topo.",
   "topos.editor.instructions": "Istruzioni",
   "topos.editor.lineWidth": "Spessore linea",
   "topos.editor.movePoint": "Trascina per spostare",

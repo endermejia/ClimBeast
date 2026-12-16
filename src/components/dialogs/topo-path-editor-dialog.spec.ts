@@ -294,8 +294,8 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
   });
 
   it('persists route order in indoor standalone mode when reordered without drawing', async () => {
-    const tr1 = createRoute(1, false);
-    const tr2 = createRoute(2, false);
+    const tr1 = createRoute(1, true);
+    const tr2 = createRoute(2, true);
     const component = await setup({
       imageUrl: 'https://example.com/topo.jpg',
       topoRoutes: [tr1, tr2],
@@ -318,7 +318,6 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
         topo_id: 'topo-10',
         route_id: '2',
         number: 0,
-        path: null,
       }),
     );
     expect(mockUpsert).toHaveBeenNthCalledWith(
@@ -327,10 +326,30 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
         topo_id: 'topo-10',
         route_id: '1',
         number: 1,
-        path: null,
       }),
     );
     expect(completeWith).toHaveBeenCalledWith(true);
+  });
+
+  it('blocks saving an indoor route without a drawn line', async () => {
+    const tr1 = createRoute(1, false);
+    const component = await setup({
+      imageUrl: 'https://example.com/topo.jpg',
+      topoRoutes: [tr1],
+      topoId: 'topo-10',
+      standalone: true,
+      isIndoor: true,
+      centerId: 'center-1',
+    });
+
+    component.dropRoute({
+      previousIndex: 0,
+      currentIndex: 0,
+    } as CdkDragDrop<TopoRouteWithRoute[]>);
+    await component.saveAll();
+
+    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(completeWith).not.toHaveBeenCalled();
   });
 
   it('in singleRouteMode starts on setup without sidebar on both desktop and mobile', async () => {

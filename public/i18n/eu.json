@@ -1416,6 +1416,7 @@
   "topos.editor.hintDrawReady": "Orain ukatu irudia marrazteko",
   "topos.editor.hintSelectRoute": "Aukeratu bidea zerrendatik",
   "topos.editor.hintSelectToDraw": "Aukeratu bidea zerrendan marrazteko",
+  "topos.editor.indoorLineRequired": "Indoor bide guztiek krokisean marraztutako lerro bat izan behar dute.",
   "topos.editor.instructions": "Argibideak",
   "topos.editor.lineWidth": "Lerroaren lodiera",
   "topos.editor.movePoint": "Arrastatu mugitzeko",

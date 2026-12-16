@@ -1416,6 +1416,7 @@
   "topos.editor.hintDrawReady": "Ahora toca la imagen para dibujar",
   "topos.editor.hintSelectRoute": "Selecciona una vía de la lista",
   "topos.editor.hintSelectToDraw": "Selecciona una vía de la lista para dibujar",
+  "topos.editor.indoorLineRequired": "Todas las vías indoor deben tener una línea dibujada en el croquis.",
   "topos.editor.instructions": "Instrucciones",
   "topos.editor.lineWidth": "Grosor de línea",
   "topos.editor.movePoint": "Arrastra para mover",

@@ -1236,15 +1236,9 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
 
   protected readonly canClearAllPaths = computed<boolean>(() => {
     if (this.isSingleRouteMode()) return true;
-    if (!this.context.data.isIndoor) return true;
-    if (this.authState.isAdmin()) return true;
-    const center = this.effectiveCenter();
-    if (center) {
-      return this.topoRoutesList().every(
-        (tr) => !tr.path || this.authState.canEditIndoorLine(center, tr),
-      );
-    }
-    return this.authState.canEditIndoorInCenter(this.context.data.centerId);
+    // Indoor routes must always have a drawn line; prevent wiping all paths in bulk.
+    if (this.context.data.isIndoor) return false;
+    return true;
   });
 
   protected readonly selectedRouteIsTraverse = computed<boolean>(() => {
@@ -2581,6 +2575,20 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
             newlyLinkedRouteIds: this.newlyLinkedRouteIds,
           },
         );
+
+        // Enforce that every saved indoor route has a drawn line (matches DB constraint)
+        const routeMissingLine = routesToUpsert.find((tr) => {
+          const rawPath = pathsMap.get(String(tr.route_id));
+          return !rawPath?.points || rawPath.points.length === 0;
+        });
+        if (routeMissingLine) {
+          this.selectedRoute.set(routeMissingLine);
+          this.sidebarComponent()?.scrollRouteIntoView(
+            routeMissingLine.route_id,
+          );
+          this.toast.error('topos.editor.indoorLineRequired');
+          return;
+        }
 
         if (routesToUpsert.length > 0) {
           const upsertPromises = routesToUpsert.map((tr) => {

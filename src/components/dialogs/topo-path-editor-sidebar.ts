@@ -85,17 +85,19 @@ import { RoutePathMeta } from './topo-path-editor.utils';
           </p>
         </div>
         <div class="flex items-center gap-1">
-          <button
-            tuiButton
-            [appearance]="showRouteSelector() ? 'secondary' : 'flat'"
-            size="s"
-            iconStart="@tui.link"
-            class="rounded-full!"
-            [title]="'topos.manageRoutes' | translate"
-            (click)="toggleRouteSelector.emit()"
-          >
-            {{ 'link' | translate }}
-          </button>
+          @if (!isIndoor()) {
+            <button
+              tuiButton
+              [appearance]="showRouteSelector() ? 'secondary' : 'flat'"
+              size="s"
+              iconStart="@tui.link"
+              class="rounded-full!"
+              [title]="'topos.manageRoutes' | translate"
+              (click)="toggleRouteSelector.emit()"
+            >
+              {{ 'link' | translate }}
+            </button>
+          }
           @if (canCreateRoute()) {
             <button
               tuiButton
@@ -265,7 +267,7 @@ import { RoutePathMeta } from './topo-path-editor.utils';
                     <tui-icon icon="@tui.check" class="path-check" />
                   }
                 }
-                @if (!item.hasPath || item.isSelected) {
+                @if (!isIndoor() && (!item.hasPath || item.isSelected)) {
                   <button
                     tuiIconButton
                     appearance="flat"
