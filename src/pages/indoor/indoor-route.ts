@@ -32,6 +32,7 @@ import { OnlineStatusService } from '../../services/online-status.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
 import { TopoImageCacheService } from '../../services/topo-image-cache.service';
+import { ToposService } from '../../services/topos.service';
 
 import { AscentCardComponent } from '../../components/ascent/ascent-card';
 import { ChartAscentsByGradeComponent } from '../../components/charts/chart-ascents-by-grade';
@@ -363,6 +364,7 @@ export class IndoorRouteComponent {
   protected readonly toast = inject(ToastService);
   private readonly supabase = inject(SupabaseService);
   private readonly topoImageCache = inject(TopoImageCacheService);
+  private readonly toposService = inject(ToposService);
   private readonly translate = inject(TranslateService);
   private readonly router = inject(Router);
   private readonly isBrowser = inject(IS_BROWSER);
@@ -546,6 +548,17 @@ export class IndoorRouteComponent {
     return this.ascents().find((a) => a.user_id === userId) || null;
   });
 
+  protected readonly centerResource = resource({
+    params: () => {
+      const centerId = this.route()?.center_id;
+      return centerId && this.isBrowser ? String(centerId) : undefined;
+    },
+    loader: async ({ params: centerId }) => {
+      if (!centerId) return null;
+      return await this.indoor.getCenterById(centerId);
+    },
+  });
+
   protected readonly canEdit = computed(() => {
     const r = this.route();
     if (!r) return false;
@@ -564,6 +577,25 @@ export class IndoorRouteComponent {
       ? this.authState.isIndoorAdminOf(r.center_id)
       : false;
     const canEdit = isAdmin || isCenterAdmin;
+    const center = this.centerResource.value();
+    const canEditDrawing = center
+      ? this.authState.canEditIndoorLine(center, {
+          user_creator_id: r.user_creator_id,
+          route: { user_creator_id: r.user_creator_id },
+        })
+      : canEdit ||
+        (r.center_id
+          ? this.authState.canEditIndoorInCenter(r.center_id)
+          : false);
+
+    if (canEditDrawing && this.photoTopos().length > 0) {
+      actions.push({
+        label: 'editLine',
+        icon: '@tui.route',
+        appearance: 'neutral',
+        action: () => void this.openEditDrawing(),
+      });
+    }
 
     if (canEdit) {
       actions.push({
@@ -652,6 +684,54 @@ export class IndoorRouteComponent {
     const colorName = INDOOR_ROUTE_COLORS[color];
     return colorName ? this.translate.instant('colors.' + colorName) : color;
   });
+
+  async openEditDrawing(): Promise<void> {
+    if (!this.isBrowser) return;
+    const r = this.route();
+    const topo = this.photoTopos()[0];
+    if (!r || !topo?.id || !topo.image_url) return;
+
+    const imageUrl =
+      this.topoPreviewImagesResource.value()?.get(topo.id) ||
+      this.supabase.getPublicUrl('indoor-assets', topo.image_url);
+    if (!imageUrl) return;
+
+    const { data, error } = await this.supabase.client
+      .from('indoor_topo_routes')
+      .select('*, route:indoor_routes(*)')
+      .eq('topo_id', topo.id)
+      .order('number', { ascending: true });
+
+    if (error || !data) return;
+
+    const topoRoutes = data
+      .filter((row) => Boolean(row.route))
+      .map((row) => ({
+        topo_id: topo.id,
+        route_id: row.route_id,
+        number: row.number ?? 0,
+        user_creator_id: row.user_creator_id,
+        path: row.path as unknown as TopoPath,
+        route: row.route as unknown as RouteBasicWithOwnData,
+      }));
+
+    const center = this.centerResource.value();
+
+    await this.toposService.openTopoPathEditor({
+      imageUrl,
+      topoRoutes,
+      topoName: topo.name,
+      topoId: topo.id,
+      standalone: true,
+      isIndoor: true,
+      centerId: r.center_id ? String(r.center_id) : undefined,
+      center: center ?? undefined,
+      initialRouteId: r.id,
+    });
+
+    this.indoor.invalidateTopoCache(topo.id);
+    this.routeResource.reload();
+  }
 
   async openEditRoute(): Promise<void> {
     const r = this.route();

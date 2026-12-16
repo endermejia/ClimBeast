@@ -116,30 +116,17 @@ import { GradeComponent } from '../ui/avatar-grade';
     <form class="lw-form-sheet relative" (submit.zoneless)="onSubmit($event)">
       <tui-scrollbar class="lw-form-sheet-body">
         <div class="flex flex-col gap-5">
-          @if (isEdit()) {
-            <p class="text-sm opacity-70 m-0 -mt-1">
-              {{ 'topos.editSubtitle' | translate }}
-            </p>
-          }
-
           <!-- Section 1: Basic info & wall photo -->
           <section class="flex flex-col gap-4">
-            <div class="flex flex-col gap-1">
-              <tui-textfield>
-                <label tuiLabel for="name">{{
-                  'topos.name' | translate
-                }}</label>
-                <input
-                  tuiInput
-                  id="name"
-                  [formField]="topoForm.name"
-                  autocomplete="off"
-                />
-              </tui-textfield>
-              <p class="text-xs opacity-65 m-0 px-1">
-                {{ 'topos.nameHelper' | translate }}
-              </p>
-            </div>
+            <tui-textfield>
+              <label tuiLabel for="name">{{ 'topos.name' | translate }}</label>
+              <input
+                tuiInput
+                id="name"
+                [formField]="topoForm.name"
+                autocomplete="off"
+              />
+            </tui-textfield>
 
             @if (isIndoor() && !isEdit() && archiveSourceTopoId()) {
               <div class="flex items-center gap-2 px-1 text-xs opacity-75">
@@ -259,10 +246,11 @@ import { GradeComponent } from '../ui/avatar-grade';
                 <label tuiInputFiles>
                   <input
                     accept="image/*"
+                    type="file"
                     tuiInputFiles
-                    [ngModel]="model().photoControl"
-                    (ngModelChange)="onPhotoControlChange($event)"
-                    name="photoControl"
+                    [ngModel]="null"
+                    [ngModelOptions]="{ standalone: true }"
+                    (change)="onReplacePhotoSelected($event)"
                     autocomplete="off"
                   />
                 </label>

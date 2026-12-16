@@ -34,6 +34,7 @@ import { SeoService } from '../../services/seo.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
 import { TopoImageCacheService } from '../../services/topo-image-cache.service';
+import { ToposService } from '../../services/topos.service';
 
 import { AscentsFeedComponent } from '../../components/ascent/ascents-feed';
 import { ChartAscentsByGradeComponent } from '../../components/charts/chart-ascents-by-grade';
@@ -54,10 +55,12 @@ import {
 import {
   CLIMBING_ICONS,
   FeedItem,
-  RouteAscentWithExtras,
-  VERTICAL_LIFE_GRADES,
   GRADE_NUMBER_TO_LABEL,
   PROJECT_GRADE_LABEL,
+  RouteAscentWithExtras,
+  type RouteBasicWithOwnData,
+  type TopoPath,
+  VERTICAL_LIFE_GRADES,
 } from '../../models';
 
 import { handleErrorToast, reactToObservable } from '../../utils';
@@ -356,6 +359,7 @@ export class OutdoorRouteComponent {
   private readonly seo = inject(SeoService);
   private readonly supabase = inject(SupabaseService);
   private readonly topoImageCache = inject(TopoImageCacheService);
+  private readonly toposService = inject(ToposService);
 
   areaSlug: InputSignal<string> = input.required<string>();
   cragSlug: InputSignal<string> = input.required<string>();
@@ -607,6 +611,14 @@ export class OutdoorRouteComponent {
     const canEdit = this.authState.checkRouteEditPermissionDirect(r);
 
     if (canEdit) {
+      if (this.accessiblePhotoTopos().length > 0) {
+        actions.push({
+          label: 'editLine',
+          icon: '@tui.route',
+          appearance: 'neutral',
+          action: () => void this.openEditDrawing(),
+        });
+      }
       actions.push({
         label: 'edit',
         icon: '@tui.square-pen',
@@ -644,6 +656,52 @@ export class OutdoorRouteComponent {
 
   onViewAscent(ascent: RouteAscentWithExtras): void {
     this.ascentsService.viewAscent(ascent.id);
+  }
+
+  async openEditDrawing(): Promise<void> {
+    if (!this.isBrowser) return;
+    const r = this.route();
+    const topo = this.accessiblePhotoTopos()[0];
+    if (!r || !topo?.id || !topo.photo) return;
+
+    const imageUrl =
+      this.topoPreviewImagesResource.value()?.get(topo.id) ||
+      (await this.supabase.getTopoSignedUrl(
+        topo.photo,
+        this.outdoorData.topoPhotoVersion(),
+      ));
+    if (!imageUrl) return;
+
+    const { data, error } = await this.supabase.client
+      .from('topo_routes')
+      .select('*, route:routes(*)')
+      .eq('topo_id', topo.id)
+      .order('number', { ascending: true });
+
+    if (error || !data) return;
+
+    const topoRoutes = data
+      .filter((row) => Boolean(row.route))
+      .map((row) => ({
+        topo_id: topo.id,
+        route_id: row.route_id,
+        number: row.number ?? 0,
+        path: row.path as unknown as TopoPath,
+        route: row.route as unknown as RouteBasicWithOwnData,
+      }));
+
+    await this.toposService.openTopoPathEditor({
+      imageUrl,
+      topoRoutes,
+      topoName: topo.name,
+      topoId: topo.id,
+      cragId: r.crag_id,
+      standalone: true,
+      initialRouteId: r.id,
+    });
+
+    this.outdoorData.routeDetailResource.reload();
+    this.outdoorData.topoDetailResource.reload();
   }
 
   openEditRoute(): void {

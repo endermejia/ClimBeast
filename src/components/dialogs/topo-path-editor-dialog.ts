@@ -123,6 +123,8 @@ export interface TopoPathEditorConfig {
    * without showing existing routes, then prompts for route details on Next.
    */
   singleRouteMode?: boolean;
+  /** Optional route ID to pre-select when opening the editor. */
+  initialRouteId?: number | string;
   /**
    * Order index assigned to the new route in `indoor_topo_routes` when
    * `singleRouteMode` is active.
@@ -1549,6 +1551,18 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     this.historyState.set(
       createHistoryState(createPathsSnapshot(this.pathsMap)),
     );
+    if (
+      !this.context.data.singleRouteMode &&
+      this.context.data.initialRouteId !== undefined
+    ) {
+      const targetId = String(this.context.data.initialRouteId);
+      const match = this.topoRoutes.find(
+        (tr) => String(tr.route_id) === targetId,
+      );
+      if (match) {
+        this.selectedRoute.set(match);
+      }
+    }
   }
 
   protected startSingleRouteDrawing(): void {
