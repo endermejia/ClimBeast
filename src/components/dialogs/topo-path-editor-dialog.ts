@@ -188,13 +188,13 @@ function formatTodayDate(): string {
       <!-- ═════════════════════ QUICK AI CONTROLS BAR ═════════════════════ -->
       @if (isQuickAiMode()) {
         <div
-          class="shrink-0 grid grid-cols-2 gap-2 w-full px-3 py-2 border-b border-(--tui-border-normal) bg-(--tui-background-base)"
+          class="shrink-0 grid grid-cols-2 gap-2 w-full px-3 py-2 md:flex md:justify-center md:gap-3 border-b border-(--tui-border-normal) bg-(--tui-background-base)"
         >
           <tui-textfield
             tuiChevron
             [stringify]="aiGradeStringify"
             [content]="gradeOptionTpl"
-            class="w-full min-w-0"
+            class="w-full min-w-0 md:w-48"
           >
             <label tuiLabel for="quick-ai-grade">{{
               'autoRoutes.approxGrade' | translate
@@ -213,7 +213,7 @@ function formatTodayDate(): string {
             />
           </tui-textfield>
 
-          <tui-textfield class="w-full min-w-0">
+          <tui-textfield class="w-full min-w-0 md:w-48">
             <label tuiLabel for="quick-ai-moves">{{
               'autoRoutes.movesCount' | translate
             }}</label>
