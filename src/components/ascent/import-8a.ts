@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { TuiButton, TuiDialogContext, TuiScrollbar } from '@taiga-ui/core';
@@ -38,8 +39,7 @@ import { ToastService } from '../../services/toast.service';
 
 import { EightAnuAscent, Json } from '../../models';
 
-import { slugify, sectorSlug } from '../../utils';
-import { reactToObservable } from '../../utils';
+import { sectorSlug, slugify } from '../../utils';
 
 import {
   Import8aStepConfirmComponent,
@@ -262,9 +262,9 @@ export class Import8aComponent {
     }),
   );
 
-  constructor() {
-    reactToObservable(this.loadedFiles$, () => undefined);
-  }
+  protected readonly loadedFileSignal = toSignal(this.loadedFiles$, {
+    initialValue: null,
+  });
 
   protected onStep(step: number): void {
     this.direction = step - this.index;

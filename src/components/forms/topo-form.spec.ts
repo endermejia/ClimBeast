@@ -452,7 +452,7 @@ describe('TopoFormComponent - Indoor Permissions & Route Creation', () => {
     expect(drawBtn).not.toBeNull();
     expect(drawBtn?.getAttribute('data-size')).toBe('m');
     expect(drawBtn?.classList.contains('rounded-xl!')).toBe(false);
-    expect(drawBtn?.classList.contains('w-full')).toBe(true);
+    expect(drawBtn?.classList.contains('shrink-0')).toBe(true);
 
     (
       component as unknown as { isSubmitting: { set: (val: boolean) => void } }

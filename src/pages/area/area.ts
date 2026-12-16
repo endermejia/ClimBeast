@@ -89,9 +89,9 @@ import {
   ClimbingKinds,
   type CragListItem,
   type FeedItem,
+  isGradeRangeActive,
   isGradeRangeOverlap,
   normalizeRoutesByGrade,
-  ORDERED_GRADE_VALUES,
   type ParkingDto,
   type RouteItem,
   type SearchRouteItem,
@@ -116,6 +116,7 @@ import {
   matchesQuery,
   mergePaginatedItems,
   slugify,
+  stringifyUserName,
 } from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
@@ -1141,15 +1142,12 @@ export class AreaComponent {
   protected readonly allRoutes = this.cachedAllRoutes.signal;
   protected readonly allRoutesLoading = this.cachedAllRoutes.showSkeleton;
 
-  protected readonly hasActiveRouteFilters = computed(() => {
-    const [lo, hi] = this.selectedGradeRange();
-    const gradeActive = !(lo === 0 && hi === ORDERED_GRADE_VALUES.length - 1);
-    return (
-      gradeActive ||
+  protected readonly hasActiveRouteFilters = computed(
+    () =>
+      isGradeRangeActive(this.selectedGradeRange()) ||
       this.selectedCategories().length > 0 ||
-      !this.selectedShowClimbed()
-    );
-  });
+      !this.selectedShowClimbed(),
+  );
 
   protected readonly filteredAreaRoutes = computed(() => {
     const query = this.routeQuery();
@@ -1459,7 +1457,7 @@ export class AreaComponent {
   protected readonly areaParkingsResource = this.cachedAreaParkings.resource;
   protected readonly areaParkings = this.cachedAreaParkings.signal;
 
-  protected readonly stringifyUser = (u: UserProfileBasicDto) => u.name || '';
+  protected readonly stringifyUser = stringifyUserName;
 
   constructor() {
     effect(() => {

@@ -4,6 +4,7 @@ import {
   calculateRouteMoves,
   computeCircleToCircleSegments,
   computeRouteRenderMetrics,
+  computeTopoPathVisuals,
   computeTopoPointPillRect,
   cyclePointState,
   getPointStateBadge,
@@ -100,6 +101,55 @@ describe('topo-styles.utils', () => {
       ];
       const segments = computeCircleToCircleSegments(points, 1000, 1000, 20);
       expect(segments).toEqual([{ x1: 150, y1: 500, x2: 480, y2: 500 }]);
+    });
+  });
+
+  describe('computeTopoPathVisuals', () => {
+    const points = [
+      { x: 0.1, y: 0.8, state: 'start' },
+      { x: 0.2, y: 0.9, state: 'foot' },
+      { x: 0.5, y: 0.5, state: 'neutral' },
+      { x: 0.8, y: 0.2, state: 'top' },
+    ];
+
+    it('enables hold circles and circle-to-circle connectors for indoor traverses', () => {
+      const visuals = computeTopoPathVisuals(points, {
+        type: 'circle',
+        isTraverse: true,
+        isIndoor: true,
+        scaleX: 1000,
+        scaleY: 1000,
+        circleRadius: 20,
+      });
+      expect(visuals.showHoldCircles).toBe(true);
+      expect(visuals.traverseNumbers).toEqual([1, null, 2, 3]);
+      expect(visuals.lastLinePointIndex).toBe(3);
+      expect(visuals.lastLinePoint).toEqual(points[3]);
+      expect(visuals.circleSegments).toHaveLength(2);
+    });
+
+    it('disables connectors for indoor boulders and disables hold circles for outdoor lines', () => {
+      const indoorBoulder = computeTopoPathVisuals(points, {
+        type: 'line',
+        isTraverse: false,
+        isIndoor: true,
+        scaleX: 1000,
+        scaleY: 1000,
+        circleRadius: 20,
+      });
+      expect(indoorBoulder.showHoldCircles).toBe(true);
+      expect(indoorBoulder.circleSegments).toEqual([]);
+
+      const outdoorLine = computeTopoPathVisuals(points, {
+        type: 'line',
+        isTraverse: false,
+        isIndoor: false,
+        scaleX: 1000,
+        scaleY: 1000,
+        circleRadius: 20,
+      });
+      expect(outdoorLine.showHoldCircles).toBe(false);
+      expect(outdoorLine.circleSegments).toEqual([]);
     });
   });
 

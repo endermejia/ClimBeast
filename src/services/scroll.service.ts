@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import {
   NavigationCancel,
   NavigationEnd,
@@ -7,8 +7,6 @@ import {
   NavigationStart,
   Router,
 } from '@angular/router';
-
-import { Subject } from 'rxjs';
 
 import { IS_BROWSER } from '../app/is-browser';
 
@@ -30,8 +28,8 @@ function normalizePath(url: string): string {
   providedIn: 'root',
 })
 export class ScrollService {
-  private readonly scrollToTopTrigger$ = new Subject<void>();
-  readonly scrollToTop$ = this.scrollToTopTrigger$.asObservable();
+  private readonly _scrollToTopSeq = signal(0);
+  readonly scrollToTopSeq = this._scrollToTopSeq.asReadonly();
 
   private readonly isBrowser = inject(IS_BROWSER);
   private readonly doc = inject(DOCUMENT);
@@ -110,7 +108,7 @@ export class ScrollService {
         }
       }
     }
-    this.scrollToTopTrigger$.next();
+    this._scrollToTopSeq.update((v) => v + 1);
   }
 
   clearScroll(path?: string): void {

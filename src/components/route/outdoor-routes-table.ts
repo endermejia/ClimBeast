@@ -37,7 +37,7 @@ import {
 import {
   handleErrorToast,
   mapRouteToTableRow,
-  reactToObservable,
+  onSignalEvent,
 } from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
@@ -154,17 +154,17 @@ export class OutdoorRoutesTableComponent {
     });
 
     if (this.ascentsService.ascentCreated) {
-      reactToObservable(this.ascentsService.ascentCreated, () => {
+      onSignalEvent(this.ascentsService.ascentCreated, () => {
         this.routeUpdated.emit();
       });
     }
     if (this.ascentsService.ascentUpdated) {
-      reactToObservable(this.ascentsService.ascentUpdated, () => {
+      onSignalEvent(this.ascentsService.ascentUpdated, () => {
         this.routeUpdated.emit();
       });
     }
     if (this.ascentsService.ascentDeleted) {
-      reactToObservable(this.ascentsService.ascentDeleted, () => {
+      onSignalEvent(this.ascentsService.ascentDeleted, () => {
         this.routeUpdated.emit();
       });
     }

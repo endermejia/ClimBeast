@@ -2,7 +2,7 @@ import { effect, inject, Injectable, signal } from '@angular/core';
 
 import { FeedItem, NewsItem } from '../models';
 
-import { reactToObservable } from '../utils';
+import { onSignalEvent } from '../utils';
 
 import { AscentsService } from './ascents.service';
 import { FollowsService } from './follows.service';
@@ -44,12 +44,12 @@ export class HomeFeedStateService {
 
     // If the user logs a new ascent while on another page, invalidate the
     // snapshot so returning to /home shows their new ascent at the top.
-    reactToObservable(this.ascentsService.ascentCreated, () => {
+    onSignalEvent(this.ascentsService.ascentCreated, () => {
       this.clear();
     });
 
     // Keep cached snapshot consistent if an ascent is deleted from a detail page.
-    reactToObservable(this.ascentsService.ascentDeleted, (id) => {
+    onSignalEvent(this.ascentsService.ascentDeleted, (id) => {
       this._snapshot.update((snap) => {
         if (!snap) return null;
         return {
@@ -62,7 +62,7 @@ export class HomeFeedStateService {
     });
 
     // If an ascent is edited while away from /home, patch it in-place in the snapshot.
-    reactToObservable(this.ascentsService.ascentUpdated, ({ id, changes }) => {
+    onSignalEvent(this.ascentsService.ascentUpdated, ({ id, changes }) => {
       this._snapshot.update((snap) => {
         if (!snap) return null;
         return {

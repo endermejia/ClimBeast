@@ -3,7 +3,6 @@ import {
   Component,
   computed,
   ElementRef,
-  HostListener,
   inject,
   resource,
   signal,
@@ -47,6 +46,9 @@ export interface AscentCommentsDialogData {
 
 @Component({
   selector: 'app-ascent-comments-dialog',
+  host: {
+    '(click)': 'onClick($event)',
+  },
   imports: [
     AvatarUrlPipe,
     CommentLikesComponent,
@@ -593,7 +595,6 @@ export class AscentCommentsDialogComponent {
     }
   }
 
-  @HostListener('click', ['$event'])
   onClick(event: MouseEvent) {
     const target = event.target as HTMLElement;
     const link = target.closest('.mention-link');

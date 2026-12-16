@@ -7,7 +7,7 @@ import {
   type Event as RouterEvent,
 } from '@angular/router';
 
-import { lastValueFrom, Subject, take } from 'rxjs';
+import { Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { IS_BROWSER } from '../app/is-browser';
@@ -57,18 +57,17 @@ describe('ScrollService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should emit on scrollToTop$', async () => {
-    const emitted = lastValueFrom(service.scrollToTop$.pipe(take(1)));
+  it('should increment scrollToTopSeq on scrollToTop()', () => {
+    expect(service.scrollToTopSeq()).toBe(0);
     service.scrollToTop();
-    await expect(emitted).resolves.toBeUndefined();
+    expect(service.scrollToTopSeq()).toBe(1);
   });
 
-  it('should emit multiple times', async () => {
-    const emitted = lastValueFrom(service.scrollToTop$.pipe(take(3)));
+  it('should increment scrollToTopSeq multiple times', () => {
     service.scrollToTop();
     service.scrollToTop();
     service.scrollToTop();
-    await expect(emitted).resolves.toBeUndefined();
+    expect(service.scrollToTopSeq()).toBe(3);
   });
 
   it('should capture scroll on NavigationStart and restore on NavigationEnd', async () => {

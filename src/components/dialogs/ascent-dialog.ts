@@ -1,5 +1,4 @@
-import { Component, computed, effect, inject, resource } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, resource } from '@angular/core';
 
 import { TuiDialogContext, TuiScrollbar } from '@taiga-ui/core';
 import { injectContext } from '@taiga-ui/polymorpheus';
@@ -9,6 +8,8 @@ import { AscentsService } from '../../services/ascents.service';
 import { AscentCardComponent } from '../ascent/ascent-card';
 import { AscentCardSkeletonComponent } from '../ascent/ascent-card-skeleton';
 import { EmptyStateComponent } from '../ui/empty-state';
+
+import { onSignalEvent } from '../../utils';
 
 export interface AscentViewDialogData {
   ascentId: number | string;
@@ -46,10 +47,6 @@ export class AscentDialogComponent {
     injectContext<TuiDialogContext<void, AscentViewDialogData>>();
 
   private readonly ascentId = this.context.data?.ascentId ?? 0;
-  private readonly deletedAscentId = toSignal(
-    this.ascentsService.ascentDeleted,
-  );
-  private readonly updatedAscent = toSignal(this.ascentsService.ascentUpdated);
 
   protected readonly ascentResource = resource({
     params: () => {
@@ -66,19 +63,14 @@ export class AscentDialogComponent {
   protected readonly loading = computed(() => this.ascentResource.isLoading());
 
   constructor() {
-    effect(() => {
-      const deletedId = this.deletedAscentId();
-      if (
-        deletedId !== undefined &&
-        String(deletedId) === String(this.ascentId)
-      ) {
+    onSignalEvent(this.ascentsService.ascentDeleted, (deletedId) => {
+      if (String(deletedId) === String(this.ascentId)) {
         this.context.completeWith();
       }
     });
 
-    effect(() => {
-      const updated = this.updatedAscent();
-      if (updated && String(updated.id) === String(this.ascentId)) {
+    onSignalEvent(this.ascentsService.ascentUpdated, (updated) => {
+      if (String(updated.id) === String(this.ascentId)) {
         this.ascentResource.reload();
       }
     });

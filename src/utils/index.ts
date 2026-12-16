@@ -33,6 +33,7 @@ export * from './route-generator.utils';
 export * from './route-mapper';
 export * from './routes.utils';
 export * from './search-ranking.utils';
+export * from './signal-event.utils';
 export * from './slugify';
 export * from './stats.utils';
 export * from './theme-transition';

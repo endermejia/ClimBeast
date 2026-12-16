@@ -34,7 +34,7 @@ import {
   ClimbingKind,
   ClimbingKinds,
   CragDetail,
-  ORDERED_GRADE_VALUES,
+  isGradeRangeActive,
   RouteDto,
   SearchRouteItem,
 } from '../../models';
@@ -258,8 +258,7 @@ export class CragRoutesComponent {
   readonly canCreateRoute = computed(() => !!this.crag());
 
   readonly hasActiveFilters = computed(() => {
-    const [lo, hi] = this.selectedGradeRange();
-    const gradeActive = !(lo === 0 && hi === ORDERED_GRADE_VALUES.length - 1);
+    const gradeActive = isGradeRangeActive(this.selectedGradeRange());
     return (
       gradeActive ||
       this.selectedCategories().length > 0 ||

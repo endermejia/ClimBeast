@@ -26,7 +26,7 @@ import { FilterStateService } from '../../services/filter-state.service';
 import { LayoutService } from '../../services/layout.service';
 import { ProfileDataService } from '../../services/profile-data.service';
 
-import { ORDERED_GRADE_VALUES } from '../../models';
+import { isGradeRangeActive } from '../../models';
 
 import { getAscentDateFilterOptions } from '../../utils';
 
@@ -166,8 +166,7 @@ export class UserProfileFiltersComponent {
     this.filterState.profileAscentsCategories;
 
   protected readonly hasActiveFilters = computed(() => {
-    const [lo, hi] = this.selectedGradeRange();
-    const gradeActive = !(lo === 0 && hi === ORDERED_GRADE_VALUES.length - 1);
+    const gradeActive = isGradeRangeActive(this.selectedGradeRange());
     const categoriesActive = this.selectedCategories().length > 0;
     return gradeActive || categoriesActive;
   });

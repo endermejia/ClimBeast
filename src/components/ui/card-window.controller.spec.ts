@@ -1,8 +1,7 @@
-import { ElementRef, signal } from '@angular/core';
+import { ElementRef, signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 
-import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ScrollService } from '../../services/scroll.service';
@@ -13,16 +12,16 @@ import {
 } from './card-window.controller';
 
 describe('createCardWindowController', () => {
-  let scrollToTop$: Subject<void>;
-  let mockScrollService: Pick<ScrollService, 'scrollToTop$'>;
+  let scrollToTopSeq: WritableSignal<number>;
+  let mockScrollService: Pick<ScrollService, 'scrollToTopSeq'>;
   let mockRouter: { url: string };
   let scrollToSpy: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
-    scrollToTop$ = new Subject<void>();
+    scrollToTopSeq = signal(0);
     mockScrollService = {
-      scrollToTop$: scrollToTop$.asObservable(),
+      scrollToTopSeq: scrollToTopSeq.asReadonly(),
     };
     mockRouter = { url: '/area' };
     scrollToSpy = vi.fn();
@@ -137,13 +136,15 @@ describe('createCardWindowController', () => {
     expect(scrollToSpy).not.toHaveBeenCalled();
   });
 
-  it('scrolls to top when scrollService.scrollToTop$ emits', () => {
+  it('scrolls to top when scrollService.scrollToTopSeq increments', () => {
     const { visibleCount } = setup({
       initialVisibleCount: 48,
       windowSize: 24,
     });
 
-    scrollToTop$.next();
+    TestBed.tick();
+    scrollToTopSeq.update((v) => v + 1);
+    TestBed.tick();
 
     expect(visibleCount()).toBe(24);
     expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });

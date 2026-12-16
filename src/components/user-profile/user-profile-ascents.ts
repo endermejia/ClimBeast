@@ -19,14 +19,14 @@ import { UserProfilesService } from '../../services/user-profiles.service';
 
 import {
   FeedItem,
-  ORDERED_GRADE_VALUES,
+  isGradeRangeActive,
   RouteAscentWithExtras,
   UserProfileDto,
 } from '../../models';
 
 import {
+  onSignalEvent,
   processAscentsToFeed,
-  reactToObservable,
   safeResourceValue,
 } from '../../utils';
 
@@ -115,8 +115,7 @@ export class UserProfileAscentsComponent {
   protected readonly showOutdoor = this.filterState.profileAscentsShowOutdoor;
 
   protected readonly hasActiveFilters = computed(() => {
-    const [lo, hi] = this.selectedGradeRange();
-    const gradeActive = !(lo === 0 && hi === ORDERED_GRADE_VALUES.length - 1);
+    const gradeActive = isGradeRangeActive(this.selectedGradeRange());
     const categoriesActive = this.selectedCategories().length > 0;
     const indoor = this.showIndoor();
     const outdoor = this.showOutdoor();
@@ -144,13 +143,13 @@ export class UserProfileAscentsComponent {
   });
 
   constructor() {
-    reactToObservable(this.ascentsService.ascentDeleted, (id) => {
+    onSignalEvent(this.ascentsService.ascentDeleted, (id) => {
       this.accumulatedAscents.update((items) =>
         items.filter((item) => String(item.id) !== String(id)),
       );
     });
 
-    reactToObservable(
+    onSignalEvent(
       this.ascentsService.ascentUpdated,
       async ({ id, changes }) => {
         const updated = await this.ascentsService.getAscentById(id);
@@ -165,7 +164,7 @@ export class UserProfileAscentsComponent {
       },
     );
 
-    reactToObservable(this.ascentsService.ascentCreated, () => {
+    onSignalEvent(this.ascentsService.ascentCreated, () => {
       this.profileData.ascentsPage.set(0);
       this.profileData.userAscentsResource.reload();
       this.profileData.userTotalAscentsCountResource.reload();

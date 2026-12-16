@@ -6,7 +6,6 @@ import { TuiDay } from '@taiga-ui/cdk';
 import { TuiDialogService } from '@taiga-ui/core';
 
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AscentsService } from '../../services/ascents.service';
@@ -15,12 +14,14 @@ import { SupabaseService } from '../../services/supabase.service';
 
 import { FeedItem, RouteAscentWithExtras } from '../../models';
 
+import { createSignalEvent } from '../../utils';
+
 import { IS_BROWSER } from '../../app/is-browser';
 import { MockSupabaseService } from '../../testing';
 import { AscentsFeedComponent } from './ascents-feed';
 
 function createMockAscentsService() {
-  const ascentCommentsUpdate = new Subject<number>();
+  const ascentCommentsUpdateBus = createSignalEvent<number>();
   const ascentInfoSignal = signal({
     os: {
       icon: '@tui.eye',
@@ -60,7 +61,7 @@ function createMockAscentsService() {
   });
 
   return {
-    ascentCommentsUpdate,
+    ascentCommentsUpdate: ascentCommentsUpdateBus.signal,
     ascentInfo: ascentInfoSignal,
     getCommentsCount: vi.fn().mockResolvedValue(0),
     getLikesInfo: vi.fn().mockResolvedValue({ likes: [], user_liked: false }),

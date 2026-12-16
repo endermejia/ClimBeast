@@ -7,6 +7,7 @@ import {
 } from '../models';
 
 import {
+  AI_SELECTABLE_GRADES,
   edgeReachBetween,
   generateSingleSprayWallRoute,
   generateSprayWallRoutes,
@@ -224,6 +225,19 @@ describe('route-generator.utils', () => {
   it('returns empty array when wall has fewer than 4 holds', () => {
     const holds = createDenseSprayWallHolds().slice(0, 3);
     expect(generateSprayWallRoutes(holds, { totalCount: 25 })).toEqual([]);
+  });
+
+  it('exports sorted valid AI selectable grades from 5a (10) through 8a (29)', () => {
+    expect(AI_SELECTABLE_GRADES[0]).toBe(10);
+    expect(AI_SELECTABLE_GRADES[AI_SELECTABLE_GRADES.length - 1]).toBe(29);
+    expect(AI_SELECTABLE_GRADES).not.toContain(20);
+    for (let i = 0; i < AI_SELECTABLE_GRADES.length; i++) {
+      const g = AI_SELECTABLE_GRADES[i];
+      expect(GRADE_NUMBER_TO_LABEL[g as VERTICAL_LIFE_GRADES]).toBeDefined();
+      if (i > 0) {
+        expect(g).toBeGreaterThan(AI_SELECTABLE_GRADES[i - 1]);
+      }
+    }
   });
 
   it('scales target difficulty and reach envelope continuously from 5a up to 8a', () => {

@@ -11,8 +11,8 @@ import {
   TopoPointStateLabelPipe,
 } from '../../pipes';
 import {
-  computeCircleToCircleSegments,
   computeRouteRenderMetrics,
+  computeTopoPathVisuals,
   findNearestPolylineItem,
   getRouteStyleProperties,
 } from '../../utils';
@@ -574,29 +574,14 @@ export class TopoPathEditorSvgComponent {
         style.isDashed,
         viewBoxW,
       );
-      let moveIdx = 1;
-      const traverseNumbers = pathData.points.map((pt) =>
-        pt.state === 'foot' ? null : moveIdx++,
-      );
-      let lastLinePointIndex = -1;
-      for (let i = pathData.points.length - 1; i >= 0; i--) {
-        if (pathData.points[i].state !== 'foot') {
-          lastLinePointIndex = i;
-          break;
-        }
-      }
-      const lastLinePoint =
-        lastLinePointIndex >= 0 ? pathData.points[lastLinePointIndex] : null;
-      const showHoldCircles = pathData.type === 'circle' || indoor;
-      const circleSegments =
-        indoor && !!pathData.isTraverse
-          ? computeCircleToCircleSegments(
-              pathData.points,
-              viewBoxW,
-              viewBoxH,
-              metrics.strokeW * 3.5,
-            )
-          : [];
+      const visuals = computeTopoPathVisuals(pathData.points, {
+        type: pathData.type,
+        isTraverse: pathData.isTraverse,
+        isIndoor: indoor,
+        scaleX: viewBoxW,
+        scaleY: viewBoxH,
+        circleRadius: metrics.strokeW * 3.5,
+      });
       return {
         routeId,
         pathData,
@@ -604,11 +589,7 @@ export class TopoPathEditorSvgComponent {
         style,
         strokeWidthFactor,
         metrics,
-        traverseNumbers,
-        lastLinePointIndex,
-        lastLinePoint,
-        showHoldCircles,
-        circleSegments,
+        ...visuals,
         pointsString: pointsMap[key] ?? '',
       };
     });

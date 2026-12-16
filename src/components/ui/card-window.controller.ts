@@ -11,8 +11,6 @@ import { Router } from '@angular/router';
 
 import { ScrollService } from '../../services/scroll.service';
 
-import { reactToObservable } from '../../utils';
-
 /**
  * Default number of cards rendered per batch. Initial render builds only one
  * window (a few screens) and subsequent batches load as the user scrolls,
@@ -78,8 +76,13 @@ export function createCardWindowController<T>(
     }
   };
 
-  reactToObservable(scrollService.scrollToTop$, () => {
-    scrollToTop();
+  let lastScrollSeq = scrollService.scrollToTopSeq();
+  effect(() => {
+    const seq = scrollService.scrollToTopSeq();
+    if (seq !== lastScrollSeq) {
+      lastScrollSeq = seq;
+      untracked(() => scrollToTop());
+    }
   });
 
   // Skip the initial run so a persisted `visibleCount` survives back navigation;

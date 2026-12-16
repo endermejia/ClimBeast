@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppDialogsService } from '../../services/app-dialogs.service';
@@ -17,6 +16,8 @@ import { ToastService } from '../../services/toast.service';
 import { ToposService } from '../../services/topos.service';
 
 import { RouteItem, RoutesTableRow } from '../../models';
+
+import { createSignalEvent, SignalEventBus } from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
 import { OutdoorRoutesTableComponent } from './outdoor-routes-table';
@@ -47,17 +48,17 @@ function createMockRoute(id: number): RouteItem {
 }
 
 describe('OutdoorRoutesTableComponent ascent & project updates', () => {
-  let ascentCreated$: Subject<unknown>;
-  let ascentUpdated$: Subject<unknown>;
-  let ascentDeleted$: Subject<number | string>;
+  let ascentCreatedBus: SignalEventBus<unknown>;
+  let ascentUpdatedBus: SignalEventBus<unknown>;
+  let ascentDeletedBus: SignalEventBus<number | string>;
   let toggleRouteProjectMock: ReturnType<
     typeof vi.fn<() => Promise<boolean | null>>
   >;
 
   beforeEach(async () => {
-    ascentCreated$ = new Subject<unknown>();
-    ascentUpdated$ = new Subject<unknown>();
-    ascentDeleted$ = new Subject<number | string>();
+    ascentCreatedBus = createSignalEvent<unknown>();
+    ascentUpdatedBus = createSignalEvent<unknown>();
+    ascentDeletedBus = createSignalEvent<number | string>();
     toggleRouteProjectMock = vi
       .fn<() => Promise<boolean | null>>()
       .mockResolvedValue(true);
@@ -76,9 +77,9 @@ describe('OutdoorRoutesTableComponent ascent & project updates', () => {
           provide: AscentsService,
           useValue: {
             ascentInfo: signal({}),
-            ascentCreated: ascentCreated$.asObservable(),
-            ascentUpdated: ascentUpdated$.asObservable(),
-            ascentDeleted: ascentDeleted$.asObservable(),
+            ascentCreated: ascentCreatedBus.signal,
+            ascentUpdated: ascentUpdatedBus.signal,
+            ascentDeleted: ascentDeletedBus.signal,
             openAscentForm: vi.fn(),
             viewAscent: vi.fn(),
           },
@@ -136,9 +137,10 @@ describe('OutdoorRoutesTableComponent ascent & project updates', () => {
     fixture.componentInstance.routeUpdated.subscribe(() => emitted.push(1));
     fixture.detectChanges();
 
-    ascentCreated$.next({ id: 101 });
-    ascentUpdated$.next({ id: 101, changes: {} });
-    ascentDeleted$.next(101);
+    ascentCreatedBus.emit({ id: 101 });
+    ascentUpdatedBus.emit({ id: 101, changes: {} });
+    ascentDeletedBus.emit(101);
+    TestBed.tick();
 
     expect(emitted.length).toBe(3);
   });

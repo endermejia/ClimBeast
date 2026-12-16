@@ -26,7 +26,7 @@ import { FilterDialog, FilterDialogComponent } from '../dialogs/filter-dialog';
 import { FilterButtonComponent } from '../ui/filter-button';
 import { UserProfileProjectsListComponent } from './projects/projects-list';
 
-import { ORDERED_GRADE_VALUES } from '../../models';
+import { isGradeRangeActive, ORDERED_GRADE_VALUES } from '../../models';
 
 import {
   categoryMatchesRoute,
@@ -110,9 +110,10 @@ export class UserProfileProjectsComponent {
   ]);
 
   readonly hasActiveFilters = computed(() => {
-    const [lo, hi] = this.selectedGradeRange();
-    const gradeActive = !(lo === 0 && hi === ORDERED_GRADE_VALUES.length - 1);
-    return gradeActive || this.selectedCategories().length > 0;
+    return (
+      isGradeRangeActive(this.selectedGradeRange()) ||
+      this.selectedCategories().length > 0
+    );
   });
 
   constructor() {

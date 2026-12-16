@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { TuiDialogService } from '@taiga-ui/core';
 
 import { TranslateModule } from '@ngx-translate/core';
-import { Subject, of } from 'rxjs';
+import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { AscentsService } from '../../services/ascents.service';
@@ -15,6 +15,8 @@ import { FollowsService } from '../../services/follows.service';
 import { SupabaseService } from '../../services/supabase.service';
 
 import { RouteAscentWithExtras } from '../../models';
+
+import { createSignalEvent } from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
 import { MockSupabaseService } from '../../testing';
@@ -65,7 +67,7 @@ function createIndoorAscent(): RouteAscentWithExtras {
 }
 
 function createMockAscentsService() {
-  const ascentCommentsUpdate = new Subject<number>();
+  const ascentCommentsUpdateBus = createSignalEvent<number>();
   const ascentInfoSignal = signal({
     os: {
       icon: '@tui.eye',
@@ -105,7 +107,7 @@ function createMockAscentsService() {
   });
 
   return {
-    ascentCommentsUpdate,
+    ascentCommentsUpdate: ascentCommentsUpdateBus.signal,
     ascentInfo: ascentInfoSignal,
     openAscentForm: vi.fn().mockReturnValue(of(false)),
     getCommentsCount: vi.fn().mockResolvedValue(0),

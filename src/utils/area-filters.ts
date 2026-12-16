@@ -1,6 +1,7 @@
 import {
   AmountByEveryGrade,
   ClimbingKinds,
+  isGradeRangeActive,
   normalizeRoutesByGrade,
   ORDERED_GRADE_VALUES,
   RoutesByGrade,
@@ -40,10 +41,8 @@ const CATEGORY_INDEX_TO_KIND: Readonly<Record<number, string>> = {
 export function hasActiveAreaFilters(
   options: AreaActiveFiltersOptions,
 ): boolean {
-  const [lo, hi] = options.gradeRange;
-  const gradeActive = !(lo === 0 && hi === ORDERED_GRADE_VALUES.length - 1);
   return (
-    gradeActive ||
+    isGradeRangeActive(options.gradeRange) ||
     options.categories.length > 0 ||
     options.shade.length > 0 ||
     Boolean(options.toposOnly)

@@ -65,6 +65,7 @@ import {
 
 import {
   addPointToPath,
+  AI_SELECTABLE_GRADES,
   attachWheelListener,
   constrainTranslation,
   cyclePointState,
@@ -1391,12 +1392,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   private hasManualEditsSinceRoll = false;
   private aiRollCounter = 1;
   private recentAiRolledPaths: TopoPath[] = [];
-  protected readonly aiGradeValues: number[] = Object.keys(
-    GRADE_NUMBER_TO_LABEL,
-  )
-    .map(Number)
-    .filter((n) => Number.isFinite(n) && n >= 10 && n <= 29)
-    .sort((a, b) => a - b);
+  protected readonly aiGradeValues = AI_SELECTABLE_GRADES;
   protected readonly aiGradeStringify = (grade: number): string =>
     GRADE_NUMBER_TO_LABEL[grade as VERTICAL_LIFE_GRADES] ?? String(grade);
 

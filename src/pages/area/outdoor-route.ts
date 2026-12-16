@@ -63,7 +63,7 @@ import {
   VERTICAL_LIFE_GRADES,
 } from '../../models';
 
-import { handleErrorToast, reactToObservable } from '../../utils';
+import { handleErrorToast, onSignalEvent } from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
 import { AscentCountDirective } from '../../directives/ascent-count.directive';
@@ -540,14 +540,14 @@ export class OutdoorRouteComponent {
       });
     });
 
-    reactToObservable(this.ascentsService.ascentDeleted, (id) => {
+    onSignalEvent(this.ascentsService.ascentDeleted, (id) => {
       this.accumulatedAscents.update((items) =>
         items.filter((item) => String(item.id) !== String(id)),
       );
       this.outdoorData.routeDetailResource.reload();
     });
 
-    reactToObservable(
+    onSignalEvent(
       this.ascentsService.ascentUpdated,
       async ({ id, changes }) => {
         const updated = await this.ascentsService.getAscentById(id);
@@ -566,7 +566,7 @@ export class OutdoorRouteComponent {
       },
     );
 
-    reactToObservable(this.ascentsService.ascentCreated, () => {
+    onSignalEvent(this.ascentsService.ascentCreated, () => {
       this.profileData.ascentsPage.set(0);
       this.outdoorData.routeAscentsResource.reload();
       this.outdoorData.routeDetailResource.reload();

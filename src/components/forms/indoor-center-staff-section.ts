@@ -43,6 +43,7 @@ import {
 
 import { CACHE_KEYS } from '../../constants';
 import { AvatarUrlPipe, InitialsPipe } from '../../pipes';
+import { stringifyUserName } from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
 
@@ -420,7 +421,7 @@ export class IndoorCenterStaffSectionComponent {
     () => this.foundRoutesetterUsersResource.value() ?? [],
   );
 
-  protected readonly stringifyUser = (u: UserProfileBasicDto) => u.name || '';
+  protected readonly stringifyUser = stringifyUserName;
 
   private async loadRoleMembers(
     table: 'indoor_center_admins' | 'indoor_center_routesetters',

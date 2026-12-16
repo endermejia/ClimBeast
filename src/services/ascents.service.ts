@@ -6,15 +6,7 @@ import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
 
 import { TranslateService } from '@ngx-translate/core';
 
-import {
-  defer,
-  firstValueFrom,
-  from,
-  Observable,
-  Subject,
-  switchMap,
-  tap,
-} from 'rxjs';
+import { defer, firstValueFrom, from, Observable, switchMap, tap } from 'rxjs';
 
 import {
   AscentDialogData,
@@ -34,6 +26,7 @@ import {
 } from '../models';
 
 import {
+  createSignalEvent,
   extractMentionIds,
   getPaginatedProfilesFromJunction,
   handleErrorToast,
@@ -548,7 +541,7 @@ export class AscentsService {
 
     this.toast.success('messages.toasts.ascentUpdated');
     this.refreshResources(ascentId, changes);
-    this.ascentUpdated$.next({ id: ascentId, changes });
+    this.ascentUpdatedBus.emit({ id: ascentId, changes });
   }
 
   async deletePhoto(
@@ -560,7 +553,7 @@ export class AscentsService {
 
     this.toast.success('messages.toasts.photoDeleted');
     this.refreshResources(ascentId, changes);
-    this.ascentUpdated$.next({ id: ascentId, changes });
+    this.ascentUpdatedBus.emit({ id: ascentId, changes });
   }
 
   backfillPhotoMetadata(
@@ -637,7 +630,7 @@ export class AscentsService {
       throw error;
     }
     this.refreshResources();
-    this.ascentCreated$.next(data as RouteAscentDto);
+    this.ascentCreatedBus.emit(data as RouteAscentDto);
     this.toast.success('messages.toasts.ascentCreated');
     return data as RouteAscentDto;
   }
@@ -659,7 +652,7 @@ export class AscentsService {
       throw error;
     }
     this.refreshResources(id, payload as Partial<RouteAscentWithExtras>);
-    this.ascentUpdated$.next({
+    this.ascentUpdatedBus.emit({
       id,
       changes: payload as Partial<RouteAscentWithExtras>,
     });
@@ -719,7 +712,7 @@ export class AscentsService {
     }
 
     this.refreshResources();
-    this.ascentDeleted$.next(id);
+    this.ascentDeletedBus.emit(id);
 
     const undoFn = () => {
       this.supabase.client
@@ -732,7 +725,7 @@ export class AscentsService {
             this.refreshResources();
             this.profileData.userAscentsResource.reload();
             this.outdoorData.routeAscentsResource.reload();
-            this.ascentCreated$.next(ascent as unknown as RouteAscentDto);
+            this.ascentCreatedBus.emit(ascent as unknown as RouteAscentDto);
           }
         });
     };
@@ -762,56 +755,42 @@ export class AscentsService {
     return this.ascentMedia.deleteOrphanedPhoto(ascentId, photoPath, isIndoor);
   }
 
-  private readonly ascentLikesUpdate$ = new Subject<{
+  private readonly ascentLikesUpdateBus = createSignalEvent<{
     ascentId: number;
     user_liked: boolean;
     likes_count: number;
   }>();
 
-  private readonly ascentCommentsUpdate$ = new Subject<number>();
+  private readonly ascentCommentsUpdateBus = createSignalEvent<number>();
 
-  private readonly ascentDeleted$ = new Subject<number | string>();
-  private readonly ascentUpdated$ = new Subject<{
+  private readonly ascentDeletedBus = createSignalEvent<number | string>();
+  private readonly ascentUpdatedBus = createSignalEvent<{
     id: number | string;
     changes?: Partial<RouteAscentWithExtras>;
   }>();
-  private readonly ascentCreated$ = new Subject<
+  private readonly ascentCreatedBus = createSignalEvent<
     RouteAscentDto | RouteAscentWithExtras | void
   >();
 
-  get ascentLikesUpdate() {
-    return this.ascentLikesUpdate$.asObservable();
-  }
-
-  get ascentCommentsUpdate() {
-    return this.ascentCommentsUpdate$.asObservable();
-  }
-
-  get ascentDeleted() {
-    return this.ascentDeleted$.asObservable();
-  }
-
-  get ascentUpdated() {
-    return this.ascentUpdated$.asObservable();
-  }
-
-  get ascentCreated() {
-    return this.ascentCreated$.asObservable();
-  }
+  readonly ascentLikesUpdate = this.ascentLikesUpdateBus.signal;
+  readonly ascentCommentsUpdate = this.ascentCommentsUpdateBus.signal;
+  readonly ascentDeleted = this.ascentDeletedBus.signal;
+  readonly ascentUpdated = this.ascentUpdatedBus.signal;
+  readonly ascentCreated = this.ascentCreatedBus.signal;
 
   notifyAscentDeleted(id: number | string): void {
-    this.ascentDeleted$.next(id);
+    this.ascentDeletedBus.emit(id);
   }
 
   notifyAscentUpdated(
     id: number | string,
     changes?: Partial<RouteAscentWithExtras>,
   ): void {
-    this.ascentUpdated$.next({ id, changes });
+    this.ascentUpdatedBus.emit({ id, changes });
   }
 
   notifyAscentCreated(data?: RouteAscentDto | RouteAscentWithExtras): void {
-    this.ascentCreated$.next(data);
+    this.ascentCreatedBus.emit(data);
   }
 
   async toggleLike(ascentId: number): Promise<boolean | null> {
@@ -1230,7 +1209,7 @@ export class AscentsService {
   }
 
   refreshComments(ascentId: number): void {
-    this.ascentCommentsUpdate$.next(ascentId);
+    this.ascentCommentsUpdateBus.emit(ascentId);
   }
 
   openCommentsDialog(ascentId: number): Observable<void> {
@@ -1259,7 +1238,7 @@ export class AscentsService {
         changes.user_liked !== undefined &&
         changes.likes_count !== undefined
       ) {
-        this.ascentLikesUpdate$.next({
+        this.ascentLikesUpdateBus.emit({
           ascentId,
           user_liked: changes.user_liked,
           likes_count: changes.likes_count,

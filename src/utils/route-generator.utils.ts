@@ -217,6 +217,10 @@ const VALID_GRADE_NUMBERS: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
   .filter((n) => Number.isFinite(n) && n > 0)
   .sort((a, b) => a - b);
 
+/** Selectable French grades (5a..8a) used by AI route-generation dialogs. */
+export const AI_SELECTABLE_GRADES: readonly number[] =
+  VALID_GRADE_NUMBERS.filter((n) => n >= 10 && n <= 29);
+
 function buildGradePlan(
   count: number,
   minGrade: number,

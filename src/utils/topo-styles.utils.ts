@@ -293,6 +293,69 @@ export function computeCircleToCircleSegments(
   return segments;
 }
 
+export interface TopoPathVisuals<
+  TPoint extends { x: number; y: number; state?: string },
+> {
+  traverseNumbers: (number | null)[];
+  lastLinePointIndex: number;
+  lastLinePoint: TPoint | null;
+  showHoldCircles: boolean;
+  circleSegments: CircleToCircleSegment[];
+}
+
+/**
+ * Computes shared rendering metadata for a topo route path across both the
+ * viewer (`TopoRouteRendererComponent`) and editor (`TopoPathEditorSvgComponent`):
+ * traverse hold numbering (excluding foot holds), last non-foot point, hold
+ * circle visibility, and circle-to-circle connectors for indoor traverses.
+ */
+export function computeTopoPathVisuals<
+  TPoint extends { x: number; y: number; state?: string },
+>(
+  points: readonly TPoint[],
+  options: {
+    type?: 'line' | 'circle' | string;
+    isTraverse?: boolean;
+    isIndoor: boolean;
+    scaleX: number;
+    scaleY: number;
+    circleRadius: number;
+  },
+): TopoPathVisuals<TPoint> {
+  let moveIdx = 1;
+  const traverseNumbers = points.map((pt) =>
+    pt.state === 'foot' ? null : moveIdx++,
+  );
+
+  let lastLinePointIndex = -1;
+  for (let i = points.length - 1; i >= 0; i--) {
+    if (points[i].state !== 'foot') {
+      lastLinePointIndex = i;
+      break;
+    }
+  }
+  const lastLinePoint =
+    lastLinePointIndex >= 0 ? points[lastLinePointIndex] : null;
+  const showHoldCircles = options.type === 'circle' || options.isIndoor;
+  const circleSegments =
+    options.isIndoor && Boolean(options.isTraverse)
+      ? computeCircleToCircleSegments(
+          points,
+          options.scaleX,
+          options.scaleY,
+          options.circleRadius,
+        )
+      : [];
+
+  return {
+    traverseNumbers,
+    lastLinePointIndex,
+    lastLinePoint,
+    showHoldCircles,
+    circleSegments,
+  };
+}
+
 /**
  * Check whether a route has a non-empty path in the given paths map.
  */

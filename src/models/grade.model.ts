@@ -300,6 +300,18 @@ export function isGradeRangeOverlap(
   return maxIdx >= selMin && minIdx <= selMax;
 }
 
+/**
+ * Returns true when a `[lo, hi]` index tuple over `ORDERED_GRADE_VALUES`
+ * narrows the full grade span (i.e. a grade filter is actively applied).
+ */
+export function isGradeRangeActive(
+  range: readonly [number, number],
+  maxIndex = ORDERED_GRADE_VALUES.length - 1,
+): boolean {
+  const [lo, hi] = range;
+  return !(lo <= 0 && hi >= maxIndex);
+}
+
 export interface ShadeFilterOptions {
   shade_morning?: boolean;
   shade_afternoon?: boolean;

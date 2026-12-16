@@ -10,7 +10,7 @@ import { SupabaseService } from '../../services/supabase.service';
 
 import { AvatarUrlPipe, MentionLinkPipe } from '../../pipes';
 
-import { reactToObservable } from '../../utils';
+import { onSignalEvent } from '../../utils';
 
 import { MentionHintDirective } from '../../directives/mention-hint.directive';
 
@@ -103,7 +103,7 @@ export class AscentLastCommentComponent {
   });
 
   constructor() {
-    reactToObservable(this.ascentsService.ascentCommentsUpdate, (id) => {
+    onSignalEvent(this.ascentsService.ascentCommentsUpdate, (id) => {
       if (id === this.ascentId()) {
         this.lastCommentsResource.reload();
       }

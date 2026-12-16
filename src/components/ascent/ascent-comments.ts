@@ -9,7 +9,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { AscentsService } from '../../services/ascents.service';
 
-import { reactToObservable } from '../../utils';
+import { onSignalEvent } from '../../utils';
 
 @Component({
   selector: 'app-ascent-comments',
@@ -74,7 +74,7 @@ export class AscentCommentsComponent {
   });
 
   constructor() {
-    reactToObservable(this.ascentsService.ascentCommentsUpdate, (id) => {
+    onSignalEvent(this.ascentsService.ascentCommentsUpdate, (id) => {
       if (id === this.ascentId()) {
         this.commentsCountResource.reload();
       }

@@ -22,3 +22,13 @@ export function inputValueOrUndefined<T>(read: () => T): T | undefined {
     throw error;
   }
 }
+
+/** Extracts the string value from a DOM input event safely. */
+export function extractInputValue(event: Event): string {
+  return (event.target as HTMLInputElement | null)?.value ?? '';
+}
+
+/** Stringifies a user-like object by its display name for Taiga comboboxes. */
+export function stringifyUserName(user: { name?: string | null }): string {
+  return user.name || '';
+}

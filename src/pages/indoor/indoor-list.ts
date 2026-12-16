@@ -38,7 +38,7 @@ import { PlaceCardComponent } from '../../components/ui/place-card';
 import {
   isGradeRangeOverlap,
   normalizeRoutesByGrade,
-  ORDERED_GRADE_VALUES,
+  isGradeRangeActive,
 } from '../../models';
 
 import { matchesQuery } from '../../utils';
@@ -205,9 +205,10 @@ export class IndoorListComponent {
   protected readonly query: WritableSignal<string> = signal('');
 
   protected readonly hasActiveFilters = computed(() => {
-    const [lo, hi] = this.filterState.indoorListGradeRange();
-    const gradeActive = !(lo === 0 && hi === ORDERED_GRADE_VALUES.length - 1);
-    return gradeActive || this.filterState.indoorListToposOnly();
+    return (
+      isGradeRangeActive(this.filterState.indoorListGradeRange()) ||
+      this.filterState.indoorListToposOnly()
+    );
   });
 
   protected readonly filtered = computed(() => {

@@ -3,7 +3,6 @@ import {
   computed,
   DestroyRef,
   ElementRef,
-  HostListener,
   inject,
   input,
   resource,
@@ -35,6 +34,10 @@ import { MenuOptionsDropdownComponent } from './menu-options-dropdown';
     TuiPulse,
     TuiSkeleton,
   ],
+  host: {
+    '(document:click)': 'onDocumentClick($event)',
+    '(document:keydown.escape)': 'onEscape()',
+  },
   template: `
     <div
       [tuiDropdown]="optionsDropdown"
@@ -256,7 +259,6 @@ export class MenuOptionsButtonComponent {
     }
   }
 
-  @HostListener('document:click', ['$event'])
   protected onDocumentClick(event: MouseEvent): void {
     if (!this.open()) return;
     const target = event.target as HTMLElement | null;
@@ -266,7 +268,6 @@ export class MenuOptionsButtonComponent {
     }
   }
 
-  @HostListener('document:keydown.escape')
   protected onEscape(): void {
     if (this.open()) {
       this.open.set(false);

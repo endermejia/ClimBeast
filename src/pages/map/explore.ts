@@ -57,7 +57,7 @@ import {
   MapIndoorCenterItem,
   matchesShadeFilter,
   normalizeRoutesByGrade,
-  ORDERED_GRADE_VALUES,
+  isGradeRangeActive,
   ParkingDto,
 } from '../../models';
 
@@ -675,10 +675,8 @@ export class ExploreComponent {
   });
 
   protected readonly hasActiveFilters = computed(() => {
-    const [lo, hi] = this.filterState.areaListGradeRange();
-    const gradeActive = !(lo === 0 && hi === ORDERED_GRADE_VALUES.length - 1);
     return (
-      gradeActive ||
+      isGradeRangeActive(this.filterState.areaListGradeRange()) ||
       this.filterState.areaListCategories().length > 0 ||
       this.filterState.areaListShade().length > 0 ||
       this.filterState.areaListToposOnly() ||

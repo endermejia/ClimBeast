@@ -96,7 +96,7 @@ import {
   IndoorAscentRaw,
   IndoorAscentWithRouteJoin,
   NewsItem,
-  ORDERED_GRADE_VALUES,
+  isGradeRangeActive,
   RouteAscentFeedItem,
   RouteAscentRaw,
   RouteAscentWithExtras,
@@ -105,7 +105,11 @@ import {
 
 import { CACHE_KEYS, STORAGE_KEYS } from '../../constants';
 import { AscentDatePipe } from '../../pipes';
-import { createCachedResource, reactToObservable } from '../../utils';
+import {
+  createCachedResource,
+  onSignalEvent,
+  reactToObservable,
+} from '../../utils';
 import {
   applyCategoryFilter,
   applyGradeFilter,
@@ -477,8 +481,7 @@ export class HomeComponent {
   }
 
   protected readonly hasActiveFilters = computed(() => {
-    const [lo, hi] = this.filterState.feedGradeRange();
-    const gradeActive = !(lo === 0 && hi === ORDERED_GRADE_VALUES.length - 1);
+    const gradeActive = isGradeRangeActive(this.filterState.feedGradeRange());
     const categoriesActive = this.filterState.feedCategories().length > 0;
     const indoorAscents = this.filterState.feedShowIndoorAscents();
     return gradeActive || categoriesActive || indoorAscents;
@@ -670,19 +673,24 @@ export class HomeComponent {
       }
     });
 
-    reactToObservable(this.scrollService.scrollToTop$, () => {
-      if (this.isActiveOnHome) {
-        this.refreshFromTop();
+    let lastScrollSeq = this.scrollService.scrollToTopSeq();
+    effect(() => {
+      const seq = this.scrollService.scrollToTopSeq();
+      if (seq !== lastScrollSeq) {
+        lastScrollSeq = seq;
+        if (this.isActiveOnHome) {
+          this.refreshFromTop();
+        }
       }
     });
 
-    reactToObservable(this.ascentsService.ascentDeleted, (id) => {
+    onSignalEvent(this.ascentsService.ascentDeleted, (id) => {
       this.ascents.update((items) =>
         items.filter((item) => String(item.id) !== String(id)),
       );
     });
 
-    reactToObservable(
+    onSignalEvent(
       this.ascentsService.ascentUpdated,
       async ({ id, changes }) => {
         const updated = await this.ascentsService.getAscentById(id);
@@ -705,7 +713,7 @@ export class HomeComponent {
       },
     );
 
-    reactToObservable(this.ascentsService.ascentCreated, () => {
+    onSignalEvent(this.ascentsService.ascentCreated, () => {
       if (this.isActiveOnHome) {
         this.resetFeed();
       } else {

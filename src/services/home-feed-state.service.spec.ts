@@ -1,10 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { FeedItem } from '../models';
+
+import { createSignalEvent, SignalEventBus } from '../utils';
 
 import { AscentsService } from './ascents.service';
 import { FollowsService } from './follows.service';
@@ -35,18 +36,18 @@ function createSnapshot(ascents: FeedItem[] = []): HomeFeedSnapshot {
 
 describe('HomeFeedStateService', () => {
   let service: HomeFeedStateService;
-  let ascentCreated$: Subject<unknown>;
-  let ascentDeleted$: Subject<number | string>;
-  let ascentUpdated$: Subject<{
+  let ascentCreatedBus: SignalEventBus<unknown>;
+  let ascentDeletedBus: SignalEventBus<number | string>;
+  let ascentUpdatedBus: SignalEventBus<{
     id: number | string;
     changes: Record<string, unknown>;
   }>;
   let followChangeSig: ReturnType<typeof signal<number>>;
 
   beforeEach(() => {
-    ascentCreated$ = new Subject<unknown>();
-    ascentDeleted$ = new Subject<number | string>();
-    ascentUpdated$ = new Subject<{
+    ascentCreatedBus = createSignalEvent<unknown>();
+    ascentDeletedBus = createSignalEvent<number | string>();
+    ascentUpdatedBus = createSignalEvent<{
       id: number | string;
       changes: Record<string, unknown>;
     }>();
@@ -58,9 +59,9 @@ describe('HomeFeedStateService', () => {
         {
           provide: AscentsService,
           useValue: {
-            ascentCreated: ascentCreated$.asObservable(),
-            ascentDeleted: ascentDeleted$.asObservable(),
-            ascentUpdated: ascentUpdated$.asObservable(),
+            ascentCreated: ascentCreatedBus.signal,
+            ascentDeleted: ascentDeletedBus.signal,
+            ascentUpdated: ascentUpdatedBus.signal,
           },
         },
         {
@@ -96,7 +97,8 @@ describe('HomeFeedStateService', () => {
         { id: 1, kind: 'ascent', date: '2026-12-10' } as FeedItem,
       ]),
     );
-    ascentCreated$.next({ id: 2 });
+    ascentCreatedBus.emit({ id: 2 });
+    TestBed.tick();
     expect(service.snapshot()).toBeNull();
   });
 
@@ -107,7 +109,8 @@ describe('HomeFeedStateService', () => {
         { id: 2, kind: 'ascent', date: '2026-12-09' } as FeedItem,
       ]),
     );
-    ascentDeleted$.next(1);
+    ascentDeletedBus.emit(1);
+    TestBed.tick();
     expect(service.snapshot()?.ascents.map((a) => a.id)).toEqual([2]);
   });
 
@@ -122,7 +125,8 @@ describe('HomeFeedStateService', () => {
         } as unknown as FeedItem,
       ]),
     );
-    ascentUpdated$.next({ id: 1, changes: { comment: 'updated' } });
+    ascentUpdatedBus.emit({ id: 1, changes: { comment: 'updated' } });
+    TestBed.tick();
     const first = service.snapshot()?.ascents[0] as unknown as {
       comment: string;
     };

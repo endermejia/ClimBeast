@@ -63,7 +63,6 @@ import {
   createCachedResource,
   openPhotoViewer,
   pageNotFoundTree,
-  reactToObservable,
   safeResourceValue,
 } from '../../utils';
 
@@ -677,8 +676,13 @@ export class UserProfileComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
 
-    reactToObservable(this.scrollService.scrollToTop$, () => {
-      this.scrollToTop();
+    let lastScrollSeq = this.scrollService.scrollToTopSeq();
+    effect(() => {
+      const seq = this.scrollService.scrollToTopSeq();
+      if (seq !== lastScrollSeq) {
+        lastScrollSeq = seq;
+        this.scrollToTop();
+      }
     });
 
     // Update global loading state

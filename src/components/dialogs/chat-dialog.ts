@@ -47,7 +47,7 @@ import {
 
 import { AvatarUrlPipe } from '../../pipes';
 
-import { reactToObservable } from '../../utils';
+import { extractInputValue, reactToObservable } from '../../utils';
 
 import { ChatInputComponent } from '../chat/chat-input';
 
@@ -427,9 +427,7 @@ export class ChatDialogComponent implements OnDestroy {
     });
   }
 
-  protected toValue(event: Event): string {
-    return (event.target as HTMLInputElement)?.value ?? '';
-  }
+  protected readonly toValue = extractInputValue;
 
   private async openChatWithUser(userId: string) {
     const roomId = await this.messagingService.getOrCreateRoom(userId);

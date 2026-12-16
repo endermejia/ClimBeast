@@ -3,8 +3,6 @@ import { TestBed } from '@angular/core/testing';
 
 import { TranslateService, TranslateStore } from '@ngx-translate/core';
 
-import { firstValueFrom, take } from 'rxjs';
-
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { IS_BROWSER } from '../app/is-browser';
@@ -197,35 +195,30 @@ describe('AscentsService', () => {
   });
 
   describe('refreshComments', () => {
-    it('emits ascent id to comments update subject', async () => {
-      const emitted = firstValueFrom(
-        service.ascentCommentsUpdate.pipe(take(1)),
-      );
+    it('emits ascent id to comments update signal', () => {
       service.refreshComments(42);
-      expect(await emitted).toBe(42);
+      expect(service.ascentCommentsUpdate()?.payload).toBe(42);
     });
   });
 
-  describe('ascent lifecycle observables', () => {
-    it('emits on ascentDeleted when notifyAscentDeleted is called', async () => {
-      const emitted = firstValueFrom(service.ascentDeleted.pipe(take(1)));
+  describe('ascent lifecycle signals', () => {
+    it('emits on ascentDeleted when notifyAscentDeleted is called', () => {
       service.notifyAscentDeleted(123);
-      expect(await emitted).toBe(123);
+      expect(service.ascentDeleted()?.payload).toBe(123);
     });
 
-    it('emits on ascentUpdated when notifyAscentUpdated is called', async () => {
-      const emitted = firstValueFrom(service.ascentUpdated.pipe(take(1)));
+    it('emits on ascentUpdated when notifyAscentUpdated is called', () => {
       service.notifyAscentUpdated(123, { comment: 'Nice route' } as never);
-      expect(await emitted).toEqual({
+      expect(service.ascentUpdated()?.payload).toEqual({
         id: 123,
         changes: { comment: 'Nice route' },
       });
     });
 
-    it('emits on ascentCreated when notifyAscentCreated is called', async () => {
-      const emitted = firstValueFrom(service.ascentCreated.pipe(take(1)));
+    it('emits on ascentCreated when notifyAscentCreated is called', () => {
       service.notifyAscentCreated();
-      expect(await emitted).toBeUndefined();
+      expect(service.ascentCreated()).not.toBeNull();
+      expect(service.ascentCreated()?.payload).toBeUndefined();
     });
   });
 

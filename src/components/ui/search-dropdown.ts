@@ -65,6 +65,7 @@ import {
 
 import { CACHE_KEYS } from '../../constants';
 import {
+  extractInputValue,
   gradeToNumber,
   SEARCH_GROUP_PAGE_SIZE,
   sectorSlug,
@@ -664,9 +665,7 @@ export class SearchDropdownComponent {
     { initialValue: null as SearchData | null },
   );
 
-  protected toValue(event: Event): string {
-    return (event.target as HTMLInputElement)?.value ?? '';
-  }
+  protected readonly toValue = extractInputValue;
 
   protected readonly groupedResults = computed(() => {
     const data = this.results();

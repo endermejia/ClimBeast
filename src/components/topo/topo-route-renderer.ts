@@ -11,8 +11,8 @@ import {
   TopoPointStateLabelPipe,
 } from '../../pipes';
 import {
-  computeCircleToCircleSegments,
   computeRouteRenderMetrics,
+  computeTopoPathVisuals,
   findNearestPolylineItem,
   isRouteClimbed,
 } from '../../utils';
@@ -604,35 +604,21 @@ export class TopoRouteRendererComponent {
         };
       }
 
-      let moveIdx = 1;
       const points = tr.path?.points ?? [];
-      const traverseNumbers = points.map((pt) =>
-        pt.state === 'foot' ? null : moveIdx++,
-      );
-      let lastLinePointIndex = -1;
-      for (let i = points.length - 1; i >= 0; i--) {
-        if (points[i].state !== 'foot') {
-          lastLinePointIndex = i;
-          break;
-        }
-      }
-      const lastLinePoint =
-        lastLinePointIndex >= 0 ? points[lastLinePointIndex] : null;
-      const showHoldCircles = tr.path?.type === 'circle' || indoor;
-      const circleSegments =
-        indoor && !!tr.path?.isTraverse
-          ? computeCircleToCircleSegments(points, 1000, hScale, tr.width * 3500)
-          : [];
+      const visuals = computeTopoPathVisuals(points, {
+        type: tr.path?.type,
+        isTraverse: tr.path?.isTraverse,
+        isIndoor: indoor,
+        scaleX: 1000,
+        scaleY: hScale,
+        circleRadius: tr.width * 3500,
+      });
 
       return {
         ...tr,
         climbed,
         climbedBadge,
-        traverseNumbers,
-        lastLinePointIndex,
-        lastLinePoint,
-        showHoldCircles,
-        circleSegments,
+        ...visuals,
         ...computeRouteRenderMetrics(tr.width, tr.style.isDashed, 1000),
       };
     });

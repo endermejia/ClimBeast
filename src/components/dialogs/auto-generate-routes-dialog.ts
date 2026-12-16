@@ -53,6 +53,7 @@ import {
 } from '../../models';
 
 import {
+  AI_SELECTABLE_GRADES,
   computeCircleToCircleSegments,
   computeRouteRenderMetrics,
   computeTopoPointPillRect,
@@ -86,11 +87,6 @@ const DIFFICULTY_COLORS: Record<number, string> = {
   4: '#f97316',
   5: '#ef4444',
 };
-
-const GRADE_VALUES: number[] = Object.keys(GRADE_NUMBER_TO_LABEL)
-  .map(Number)
-  .filter((n) => Number.isFinite(n) && n >= 10 && n <= 29)
-  .sort((a, b) => a - b);
 
 @Component({
   selector: 'app-auto-generate-routes-dialog',
@@ -923,7 +919,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
 
   protected readonly data = this.ctx.data;
   protected readonly mode = this.ctx.data.mode ?? 'full';
-  protected readonly gradeValues = GRADE_VALUES;
+  protected readonly gradeValues = AI_SELECTABLE_GRADES;
   protected readonly gradeStringify = (grade: number): string =>
     GRADE_NUMBER_TO_LABEL[grade as VERTICAL_LIFE_GRADES] ?? String(grade);
   protected readonly boulderKind = ClimbingKinds.BOULDER;

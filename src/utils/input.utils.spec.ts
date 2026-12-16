@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { inputValueOrUndefined } from './input.utils';
+import {
+  extractInputValue,
+  inputValueOrUndefined,
+  stringifyUserName,
+} from './input.utils';
 
 describe('inputValueOrUndefined', () => {
   it('devuelve el valor cuando la input ya está enlazada', () => {
@@ -21,5 +25,22 @@ describe('inputValueOrUndefined', () => {
         throw new Error('boom');
       }),
     ).toThrow('boom');
+  });
+});
+
+describe('extractInputValue', () => {
+  it('extracts target value from input event and falls back to empty string', () => {
+    expect(
+      extractInputValue({ target: { value: 'hello' } } as unknown as Event),
+    ).toBe('hello');
+    expect(extractInputValue({ target: null } as unknown as Event)).toBe('');
+  });
+});
+
+describe('stringifyUserName', () => {
+  it('returns user name or empty string when missing', () => {
+    expect(stringifyUserName({ name: 'Ana' })).toBe('Ana');
+    expect(stringifyUserName({ name: null })).toBe('');
+    expect(stringifyUserName({})).toBe('');
   });
 });
