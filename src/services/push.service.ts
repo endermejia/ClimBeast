@@ -19,7 +19,7 @@ function isStandalonePwa(): boolean {
   return (
     window.matchMedia('(display-mode: standalone)').matches ||
     ('standalone' in navigator &&
-      (navigator as unknown as { standalone?: boolean }).standalone === true)
+      !!(navigator as unknown as { standalone?: boolean }).standalone)
   );
 }
 

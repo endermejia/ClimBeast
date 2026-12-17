@@ -65,13 +65,11 @@ export class ConsentService {
   readonly hasDecided = computed(() => this._record() !== null);
 
   /** `true` si el usuario consintió métricas de rendimiento (`@vercel/speed-insights`). */
-  readonly analyticsAllowed = computed(
-    () => this._record()?.analytics === true,
-  );
+  readonly analyticsAllowed = computed(() => !!this._record()?.analytics);
 
   /** `true` si el usuario consintió contenido multimedia externo (vídeos de YouTube). */
   readonly externalMediaAllowed = computed(
-    () => this._record()?.externalMedia === true,
+    () => !!this._record()?.externalMedia,
   );
 
   /** Estado actual de todas las categorías (privacidad por defecto: todo opcional en `false`). */

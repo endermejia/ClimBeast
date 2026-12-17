@@ -2,6 +2,7 @@ import { Component, input, output, TemplateRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import {
+  TuiAppearance,
   TuiButton,
   TuiError,
   TuiIcon,
@@ -21,6 +22,7 @@ import { Observer } from 'rxjs';
   imports: [
     FormsModule,
     TranslatePipe,
+    TuiAppearance,
     TuiButton,
     TuiError,
     TuiIcon,
@@ -33,45 +35,92 @@ import { Observer } from 'rxjs';
   ],
   template: `
     <div class="flex flex-col gap-3">
-      <h3
-        class="text-sm font-semibold flex items-center gap-2 m-0 text-(--tui-text-secondary)"
-      >
-        <tui-icon icon="@tui.shield" size="s" />
+      <h2 class="text-lg font-bold m-0 text-(--tui-text-primary)">
         {{ 'securityAndSession' | translate }}
-      </h3>
+      </h2>
 
-      <div class="flex flex-col gap-2.5">
+      <div class="flex flex-col divide-y divide-(--tui-border-normal)/60">
+        <!-- Set new password -->
+        <div class="flex items-center justify-between gap-3 py-3.5 first:pt-1">
+          <div class="flex items-start gap-3 min-w-0">
+            <tui-icon
+              icon="@tui.lock"
+              size="s"
+              class="mt-0.5 shrink-0 text-(--tui-text-secondary)"
+            />
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span class="text-sm font-semibold text-(--tui-text-primary)">
+                {{ 'auth.setNewPassword' | translate }}
+              </span>
+              <span class="text-xs text-(--tui-text-secondary) leading-snug">
+                {{ 'profile.accountActions.passwordHint' | translate }}
+              </span>
+            </div>
+          </div>
+          <button
+            tuiButton
+            appearance="outline"
+            type="button"
+            size="s"
+            class="shrink-0"
+            (click)="openChangePassword.emit(changePasswordDialog)"
+          >
+            {{ 'profile.accountActions.changeAction' | translate }}
+          </button>
+        </div>
+
+        <!-- Logout -->
+        <div class="flex items-center justify-between gap-3 py-3.5">
+          <div class="flex items-start gap-3 min-w-0">
+            <tui-icon
+              icon="@tui.log-out"
+              size="s"
+              class="mt-0.5 shrink-0 text-(--tui-text-secondary)"
+            />
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span class="text-sm font-semibold text-(--tui-text-primary)">
+                {{ 'auth.logout' | translate }}
+              </span>
+              <span class="text-xs text-(--tui-text-secondary) leading-snug">
+                {{ 'profile.accountActions.logoutHint' | translate }}
+              </span>
+            </div>
+          </div>
+          <button
+            tuiButton
+            appearance="outline"
+            type="button"
+            size="s"
+            class="shrink-0"
+            (click)="logout.emit()"
+          >
+            {{ 'auth.logout' | translate }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Delete account (highlighted danger container via Taiga appearance) -->
+      <div
+        tuiAppearance="negative"
+        class="mt-2 flex items-center justify-between gap-3 p-3.5 rounded-xl"
+      >
+        <div class="flex items-start gap-3 min-w-0">
+          <tui-icon icon="@tui.trash" size="s" class="mt-0.5 shrink-0" />
+          <div class="flex flex-col gap-0.5 min-w-0">
+            <span class="text-sm font-semibold">
+              {{ 'profile.deleteAccount.button' | translate }}
+            </span>
+            <span class="text-xs opacity-80 leading-snug">
+              {{ 'profile.accountActions.deleteAccountHint' | translate }}
+            </span>
+          </div>
+        </div>
         <button
           tuiButton
-          iconStart="@tui.lock"
-          appearance="outline"
+          appearance="primary-destructive"
           type="button"
-          size="m"
-          class="w-full justify-start group"
-          (click)="openChangePassword.emit(changePasswordDialog)"
-        >
-          {{ 'auth.setNewPassword' | translate }}
-        </button>
-
-        <button
-          tuiButton
-          iconStart="@tui.log-out"
-          appearance="secondary"
-          type="button"
-          size="m"
-          class="w-full justify-start group"
-          (click)="logout.emit()"
-        >
-          {{ 'auth.logout' | translate }}
-        </button>
-
-        <button
-          tuiButton
-          iconStart="@tui.trash"
-          appearance="negative"
-          type="button"
-          size="m"
-          class="w-full justify-start group"
+          size="s"
+          class="shrink-0"
           (click)="openDeleteAccount.emit(deleteDialog)"
         >
           {{ 'profile.deleteAccount.button' | translate }}

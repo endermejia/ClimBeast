@@ -10,68 +10,137 @@ import { TranslatePipe } from '@ngx-translate/core';
   imports: [TranslatePipe, TuiBadge, TuiButton, TuiIcon],
   template: `
     <div class="flex flex-col gap-3">
-      <h3
-        class="text-sm font-semibold flex items-center gap-2 m-0 text-(--tui-text-secondary)"
-      >
-        <tui-icon icon="@tui.settings" size="s" />
+      <h2 class="text-lg font-bold m-0 text-(--tui-text-primary)">
         {{ 'toolsAndManagement' | translate }}
-      </h3>
+      </h2>
 
-      <div class="flex flex-col gap-2.5">
+      <div class="flex flex-col divide-y divide-(--tui-border-normal)/60">
         @if (isPrivate()) {
-          <button
-            tuiButton
-            iconStart="@tui.users"
-            appearance="primary"
-            type="button"
-            size="m"
-            class="w-full justify-start group relative"
-            (click)="openFollowRequests.emit()"
+          <div
+            class="flex items-center justify-between gap-3 py-3.5 first:pt-1"
           >
-            {{ 'followRequests' | translate }}
-            @if (pendingRequestsCount() > 0) {
-              <span tuiBadge class="absolute -top-2 -right-2">{{
-                pendingRequestsCount()
-              }}</span>
-            }
-          </button>
+            <div class="flex items-start gap-3 min-w-0">
+              <tui-icon
+                icon="@tui.users"
+                size="s"
+                class="mt-0.5 shrink-0 text-(--tui-text-secondary)"
+              />
+              <div class="flex flex-col gap-0.5 min-w-0">
+                <span
+                  class="text-sm font-semibold text-(--tui-text-primary) flex items-center gap-2"
+                >
+                  {{ 'followRequests' | translate }}
+                  @if (pendingRequestsCount() > 0) {
+                    <span tuiBadge appearance="accent" size="s">
+                      {{ pendingRequestsCount() }}
+                    </span>
+                  }
+                </span>
+                <span class="text-xs text-(--tui-text-secondary) leading-snug">
+                  {{ 'profile.accountActions.followRequestsHint' | translate }}
+                </span>
+              </div>
+            </div>
+            <button
+              tuiButton
+              appearance="primary"
+              type="button"
+              size="s"
+              class="shrink-0"
+              (click)="openFollowRequests.emit()"
+            >
+              {{ 'followRequests' | translate }}
+            </button>
+          </div>
         }
 
-        <button
-          tuiButton
-          iconStart="@tui.receipt"
-          appearance="outline"
-          type="button"
-          size="m"
-          class="w-full justify-start group"
-          (click)="openPurchaseHistory.emit()"
-        >
-          {{ 'purchaseHistory.view' | translate }}
-        </button>
+        <!-- View history -->
+        <div class="flex items-center justify-between gap-3 py-3.5 first:pt-1">
+          <div class="flex items-start gap-3 min-w-0">
+            <tui-icon
+              icon="@tui.receipt"
+              size="s"
+              class="mt-0.5 shrink-0 text-(--tui-text-secondary)"
+            />
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span class="text-sm font-semibold text-(--tui-text-primary)">
+                {{ 'purchaseHistory.view' | translate }}
+              </span>
+              <span class="text-xs text-(--tui-text-secondary) leading-snug">
+                {{ 'profile.accountActions.historyHint' | translate }}
+              </span>
+            </div>
+          </div>
+          <button
+            tuiButton
+            appearance="outline"
+            iconEnd="@tui.chevron-right"
+            type="button"
+            size="s"
+            class="shrink-0"
+            (click)="openPurchaseHistory.emit()"
+          >
+            {{ 'purchaseHistory.view' | translate }}
+          </button>
+        </div>
 
-        <button
-          tuiButton
-          iconStart="@tui.download"
-          appearance="outline"
-          type="button"
-          size="m"
-          class="w-full justify-start group"
-          (click)="openImport8a.emit()"
-        >
-          {{ 'import8a.button' | translate }}
-        </button>
+        <!-- Import from 8a.nu -->
+        <div class="flex items-center justify-between gap-3 py-3.5">
+          <div class="flex items-start gap-3 min-w-0">
+            <tui-icon
+              icon="@tui.download"
+              size="s"
+              class="mt-0.5 shrink-0 text-(--tui-text-secondary)"
+            />
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span class="text-sm font-semibold text-(--tui-text-primary)">
+                {{ 'import8a.button' | translate }}
+              </span>
+              <span class="text-xs text-(--tui-text-secondary) leading-snug">
+                {{ 'profile.accountActions.import8aHint' | translate }}
+              </span>
+            </div>
+          </div>
+          <button
+            tuiButton
+            appearance="primary"
+            type="button"
+            size="s"
+            class="shrink-0"
+            (click)="openImport8a.emit()"
+          >
+            {{ 'profile.accountActions.importAction' | translate }}
+          </button>
+        </div>
 
-        <button
-          tuiButton
-          iconStart="@tui.compass"
-          appearance="outline"
-          type="button"
-          size="m"
-          class="w-full justify-start group"
-          (click)="restartFirstSteps.emit()"
-        >
-          {{ 'firstSteps.restart' | translate }}
-        </button>
+        <!-- Restart tour -->
+        <div class="flex items-center justify-between gap-3 py-3.5 last:pb-1">
+          <div class="flex items-start gap-3 min-w-0">
+            <tui-icon
+              icon="@tui.compass"
+              size="s"
+              class="mt-0.5 shrink-0 text-(--tui-text-secondary)"
+            />
+            <div class="flex flex-col gap-0.5 min-w-0">
+              <span class="text-sm font-semibold text-(--tui-text-primary)">
+                {{ 'firstSteps.restart' | translate }}
+              </span>
+              <span class="text-xs text-(--tui-text-secondary) leading-snug">
+                {{ 'profile.accountActions.tourHint' | translate }}
+              </span>
+            </div>
+          </div>
+          <button
+            tuiButton
+            appearance="outline"
+            type="button"
+            size="s"
+            class="shrink-0"
+            (click)="restartFirstSteps.emit()"
+          >
+            {{ 'profile.accountActions.startTourAction' | translate }}
+          </button>
+        </div>
       </div>
     </div>
   `,

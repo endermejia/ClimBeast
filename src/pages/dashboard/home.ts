@@ -774,7 +774,7 @@ export class HomeComponent {
 
   private resetFeed(opts?: { preserve?: boolean }) {
     this.fetchVersion.set(this.fetchVersion() + 1);
-    const preserve = opts?.preserve === true && this.ascents().length > 0;
+    const preserve = !!opts?.preserve && this.ascents().length > 0;
     if (!preserve) {
       this.ascents.set([]);
       this.isLoading.set(true);

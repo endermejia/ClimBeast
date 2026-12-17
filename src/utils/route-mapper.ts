@@ -68,7 +68,7 @@ export function mapRouteTopos<T extends { id: string | number }>(
     const existing = byId.get(entry.topo.id);
     if (existing) {
       if (drawn !== undefined) {
-        existing.has_path = existing.has_path === true || drawn;
+        existing.has_path = !!existing.has_path || drawn;
       }
       if (drawn && !existing.path) {
         existing.path = entry.path;

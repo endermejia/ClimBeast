@@ -607,15 +607,15 @@ export class UserProfileComponent {
   readonly hasProjects = computed(() => {
     if (this.isOwnProfile()) return true;
     if (this.profile()?.hide_projects) return false;
-    const value = safeResourceValue(this.hasProjectsDataResource, undefined);
-    return value === undefined || value.hasProjects !== false;
+    return !!safeResourceValue(this.hasProjectsDataResource, undefined)
+      ?.hasProjects;
   });
 
   readonly hasPyramid = computed(() => {
     if (this.isOwnProfile()) return true;
     if (this.profile()?.hide_projects) return false;
-    const value = safeResourceValue(this.hasProjectsDataResource, undefined);
-    return value === undefined || value.hasPyramid !== false;
+    return !!safeResourceValue(this.hasProjectsDataResource, undefined)
+      ?.hasPyramid;
   });
 
   readonly profileAvatarSrc = computed(() =>

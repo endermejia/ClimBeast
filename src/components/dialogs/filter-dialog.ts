@@ -435,8 +435,8 @@ export class FilterDialogComponent {
       if (d.showIndoorOutdoor) {
         const ioNow = this.indoorOutdoorItems();
         const selectedIO: string[] = [];
-        if (d.outdoor === true) selectedIO.push(ioNow[0]);
-        if (d.indoor === true) selectedIO.push(ioNow[1]);
+        if (d.outdoor) selectedIO.push(ioNow[0]);
+        if (d.indoor) selectedIO.push(ioNow[1]);
         // Default to both selected when neither is explicitly set
         if (selectedIO.length === 0) {
           selectedIO.push(ioNow[0], ioNow[1]);

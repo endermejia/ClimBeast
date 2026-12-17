@@ -206,14 +206,10 @@ interface Country {
         <!-- Install as PWA -->
         <app-profile-install-app />
 
-        <!-- Account Actions Header -->
-        <h2
-          class="text-lg font-bold mt-4 mb-1 border-t border-(--tui-border-normal) pt-6 text-(--tui-text-primary)"
+        <!-- Account Actions (2 columns) -->
+        <div
+          class="grid grid-cols-1 lg:grid-cols-2 gap-8 pt-6 mt-2 border-t border-(--tui-border-normal)"
         >
-          {{ 'accountActions' | translate }}
-        </h2>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
           <!-- Tools & Management Section -->
           <app-profile-8a-section
             [isPrivate]="model().isPrivate"

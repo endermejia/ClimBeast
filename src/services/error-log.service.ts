@@ -62,7 +62,7 @@ export class ErrorLogService {
     options: { includeNetwork?: boolean } = {},
   ): Promise<void> {
     if (!this.isBrowser) return;
-    const includeNetwork = options.includeNetwork === true;
+    const includeNetwork = !!options.includeNetwork;
 
     // Do not log client network disconnects, aborted fetches, or SSR/init guards to database
     // (unless the caller explicitly needs them, e.g. critical auth flows)

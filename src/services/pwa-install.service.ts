@@ -131,9 +131,9 @@ export class PwaInstallService {
 
     const standalone =
       window.matchMedia?.('(display-mode: standalone)').matches ?? false;
-    const iosStandalone =
-      (window.navigator as Navigator & { standalone?: boolean }).standalone ===
-      true;
+    const iosStandalone = !!(
+      window.navigator as Navigator & { standalone?: boolean }
+    ).standalone;
 
     return standalone || iosStandalone;
   }
