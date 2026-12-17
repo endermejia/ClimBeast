@@ -138,7 +138,7 @@ import { StatsRouteHintComponent } from './stats-route-hint';
   host: {
     class: 'block w-full min-w-0 xl:h-full',
   },
-  providers: [tuiHintOptionsProvider({ hideDelay: 600 })],
+  providers: [tuiHintOptionsProvider({ hideDelay: 350 })],
 })
 export class UserProfileStatsPyramidComponent {
   protected readonly skeletonWidths = [20, 35, 55, 75, 95, 80, 60, 40];

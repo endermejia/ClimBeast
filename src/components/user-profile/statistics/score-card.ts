@@ -276,7 +276,7 @@ import { StatsRouteHintComponent } from './stats-route-hint';
   host: {
     class: 'block w-full min-w-0',
   },
-  providers: [tuiHintOptionsProvider({ hideDelay: 600 })],
+  providers: [tuiHintOptionsProvider({ hideDelay: 350 })],
 })
 export class UserProfileStatsScoreComponent {
   totalScore = input.required<number>();
