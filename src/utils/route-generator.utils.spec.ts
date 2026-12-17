@@ -8,7 +8,10 @@ import {
 
 import {
   AI_SELECTABLE_GRADES,
+  BOULDER_START_MIN_RELATIVE_Y,
+  calibratedDifficultyTarget,
   edgeReachBetween,
+  estimateGeneratedRouteDifficulty,
   estimateWallGeometry,
   generateSingleSprayWallRoute,
   generateSprayWallRoutes,
@@ -19,6 +22,7 @@ import {
   START_FOOT_MAX_PAIR_METERS,
   START_FOOT_MIN_HAND_DIST_METERS,
   START_FOOT_MIN_PAIR_METERS,
+  TRAVERSE_START_MIN_RELATIVE_Y,
 } from './route-generator.utils';
 
 function createDenseSprayWallHolds(): DetectedHold[] {
@@ -342,11 +346,14 @@ describe('route-generator.utils', () => {
 
     const easyTraverse = measureBatch(10, true); // 5a
     const hardTraverse = measureBatch(27, true); // 7c
+    // Traverses are calibrated softer than boulders at the same grade
+    // (accumulated fatigue), so the hold-difficulty gap is narrower than
+    // the boulder one above, while reach still grows clearly with grade.
     expect(hardTraverse.avgDiff).toBeGreaterThanOrEqual(
-      easyTraverse.avgDiff + 1.5,
+      easyTraverse.avgDiff + 1.1,
     );
     expect(hardTraverse.avgReach).toBeGreaterThanOrEqual(
-      easyTraverse.avgReach * 1.4,
+      easyTraverse.avgReach * 1.3,
     );
     expect(hardTraverse.avgMinSep).toBeGreaterThan(easyTraverse.avgMinSep);
   });
@@ -591,5 +598,315 @@ describe('route-generator.utils', () => {
         );
       }
     }
+  });
+
+  it('never places start hands above the reachable start band', () => {
+    const holds = createDenseSprayWallHolds();
+    for (const aspect of [0.8, 1.2, 2]) {
+      const geom = estimateWallGeometry(holds, aspect, 4.0);
+      for (const grade of [10, 16, 22, 29]) {
+        for (let s = 1; s <= 6; s++) {
+          const boulder = generateSingleSprayWallRoute(
+            holds,
+            { grade, movesCount: 7, isTraverse: false, aspectRatio: aspect },
+            [],
+            s * 331 + grade,
+          );
+          expect(boulder).not.toBeNull();
+          for (const start of boulder?.points.filter(
+            (pt) => pt.state === 'start',
+          ) ?? []) {
+            // Both start hands (when there are two) obey the cap.
+            expect(geom.relativeYAt(start.x, start.y)).toBeGreaterThanOrEqual(
+              BOULDER_START_MIN_RELATIVE_Y - 1e-6,
+            );
+          }
+
+          const traverse = generateSingleSprayWallRoute(
+            holds,
+            { grade, movesCount: 10, isTraverse: true, aspectRatio: aspect },
+            [],
+            s * 337 + grade,
+          );
+          expect(traverse).not.toBeNull();
+          for (const start of traverse?.points.filter(
+            (pt) => pt.state === 'start',
+          ) ?? []) {
+            expect(geom.relativeYAt(start.x, start.y)).toBeGreaterThanOrEqual(
+              TRAVERSE_START_MIN_RELATIVE_Y - 1e-6,
+            );
+          }
+        }
+      }
+    }
+  });
+
+  it('varies move directions instead of repeating the same pattern', () => {
+    const holds = createDenseSprayWallHolds();
+
+    // Boulders: left and right moves both appear regularly, consecutive
+    // moves rarely repeat the same direction, and direction sequences are
+    // mostly distinct across seeds.
+    let left = 0;
+    let right = 0;
+    let sameConsecutive = 0;
+    let moveCount = 0;
+    const boulderSequences = new Set<string>();
+    for (let s = 1; s <= 40; s++) {
+      const path = generateSingleSprayWallRoute(
+        holds,
+        { grade: 19, movesCount: 7, isTraverse: false, aspectRatio: 1 },
+        [],
+        s * 101,
+      );
+      expect(path).not.toBeNull();
+      if (!path) continue;
+      const hands = path.points.filter((pt) => pt.state !== 'foot');
+      const dirs: string[] = [];
+      let prev = '';
+      for (let i = 1; i < hands.length; i++) {
+        const dx = hands[i].x - hands[i - 1].x;
+        const dy = hands[i].y - hands[i - 1].y;
+        const dir =
+          Math.abs(dx) < 0.028
+            ? 'V'
+            : dx > 0
+              ? dy < -0.03
+                ? 'UR'
+                : 'R'
+              : dy < -0.03
+                ? 'UL'
+                : 'L';
+        dirs.push(dir);
+        moveCount++;
+        if (dir.includes('R')) right++;
+        else if (dir.includes('L')) left++;
+        if (dir === prev) sameConsecutive++;
+        prev = dir;
+      }
+      boulderSequences.add(dirs.join('-'));
+    }
+    expect(left / (left + right)).toBeGreaterThanOrEqual(0.25);
+    expect(right / (left + right)).toBeGreaterThanOrEqual(0.25);
+    expect(sameConsecutive / moveCount).toBeLessThanOrEqual(0.2);
+    expect(boulderSequences.size).toBeGreaterThanOrEqual(28);
+
+    // Traverses: up, down and flat steps all appear, and sequences vary.
+    let up = 0;
+    let down = 0;
+    let flat = 0;
+    const traverseSequences = new Set<string>();
+    for (let s = 1; s <= 40; s++) {
+      const path = generateSingleSprayWallRoute(
+        holds,
+        { grade: 19, movesCount: 10, isTraverse: true, aspectRatio: 1.2 },
+        [],
+        s * 211,
+      );
+      expect(path).not.toBeNull();
+      if (!path) continue;
+      const hands = path.points.filter((pt) => pt.state !== 'foot');
+      const dirs: string[] = [];
+      for (let i = 1; i < hands.length; i++) {
+        const dx = hands[i].x - hands[i - 1].x;
+        const dy = hands[i].y - hands[i - 1].y;
+        const vertical = dy < -0.025 ? 'U' : dy > 0.025 ? 'D' : 'F';
+        if (vertical === 'U') up++;
+        else if (vertical === 'D') down++;
+        else flat++;
+        dirs.push((dx >= 0 ? 'R' : 'L') + vertical);
+      }
+      traverseSequences.add(dirs.join('-'));
+    }
+    const traverseMoves = up + down + flat;
+    expect(up / traverseMoves).toBeGreaterThanOrEqual(0.15);
+    expect(down / traverseMoves).toBeGreaterThanOrEqual(0.15);
+    expect(flat / traverseMoves).toBeGreaterThanOrEqual(0.1);
+    expect(traverseSequences.size).toBeGreaterThanOrEqual(16);
+  });
+
+  it('calibrates difficulty softer than the nominal grade, monotonically', () => {
+    // Calibrated target: below nominal above 5a, strictly increasing, and
+    // traverses softer than boulders, more so the longer they are.
+    const grades = [10, 13, 16, 19, 22, 25, 29];
+    for (let i = 1; i < grades.length; i++) {
+      expect(calibratedDifficultyTarget(grades[i])).toBeGreaterThan(
+        calibratedDifficultyTarget(grades[i - 1]),
+      );
+    }
+    expect(calibratedDifficultyTarget(10)).toBe(1);
+    expect(calibratedDifficultyTarget(16)).toBeLessThan(
+      gradeToDifficultyTarget(16),
+    );
+    expect(calibratedDifficultyTarget(29)).toBeLessThan(4.5);
+    expect(calibratedDifficultyTarget(22, true, 10)).toBeLessThan(
+      calibratedDifficultyTarget(22, false, 10),
+    );
+    expect(calibratedDifficultyTarget(22, true, 18)).toBeLessThan(
+      calibratedDifficultyTarget(22, true, 8),
+    );
+
+    // Reach envelope is softer than the old one at every difficulty.
+    expect(idealHandReach(1)).toBeLessThan(0.085);
+    expect(idealHandReach(5)).toBeLessThan(0.2);
+    expect(maxHandReach(5)).toBeLessThan(0.26);
+    expect(minHandReach(5)).toBeLessThan(0.14);
+  });
+
+  it('keeps generated difficulty per grade soft and growing with grade', () => {
+    const holds = createDenseSprayWallHolds();
+    const aspect = 1.2;
+    const measure = (grade: number, isTraverse: boolean) => {
+      let diffSum = 0;
+      let reachSum = 0;
+      let count = 0;
+      for (let s = 1; s <= 12; s++) {
+        const path = generateSingleSprayWallRoute(
+          holds,
+          {
+            grade,
+            movesCount: isTraverse ? 9 : 7,
+            isTraverse,
+            aspectRatio: aspect,
+          },
+          [],
+          s * 733 + grade,
+        );
+        expect(path).not.toBeNull();
+        if (!path) continue;
+        count++;
+        const handPts = path.points.filter((pt) => pt.state !== 'foot');
+        const starts = handPts.filter((pt) => pt.state === 'start').length;
+        const matched = handPts
+          .map((pt) => holds.find((h) => h.x === pt.x && h.y === pt.y))
+          .filter((h): h is DetectedHold => Boolean(h));
+        diffSum +=
+          matched.reduce((acc, h) => acc + h.difficulty, 0) / matched.length;
+        let routeReach = 0;
+        let moves = 0;
+        for (let i = Math.max(1, starts); i < matched.length; i++) {
+          routeReach += edgeReachBetween(matched[i - 1], matched[i], aspect);
+          moves++;
+        }
+        reachSum += routeReach / Math.max(1, moves);
+      }
+      return { avgDiff: diffSum / count, avgReach: reachSum / count };
+    };
+
+    for (const isTraverse of [false, true]) {
+      const byGrade = [10, 16, 22, 27].map((grade) => ({
+        grade,
+        ...measure(grade, isTraverse),
+      }));
+      // Difficulty grows with grade (small tolerance for sampling noise at
+      // the easy end, where hold availability dominates).
+      for (let i = 1; i < byGrade.length; i++) {
+        expect(byGrade[i].avgDiff).toBeGreaterThanOrEqual(
+          byGrade[i - 1].avgDiff - 0.3,
+        );
+        expect(byGrade[i].avgReach).toBeGreaterThanOrEqual(
+          byGrade[i - 1].avgReach - 0.01,
+        );
+      }
+      // Absolute softness caps: mid grades must not demand hard holds or
+      // long reaches on average, and even 7c stays below the old levels
+      // (avg hold difficulty ~4.5 and avg reach ~0.20 before recalibration).
+      const grade6a = byGrade[1];
+      const grade7a = byGrade[2];
+      const grade7c = byGrade[3];
+      expect(grade6a.avgDiff).toBeLessThanOrEqual(2.15);
+      expect(grade6a.avgReach).toBeLessThanOrEqual(0.125);
+      expect(grade7a.avgDiff).toBeLessThanOrEqual(2.75);
+      expect(grade7a.avgReach).toBeLessThanOrEqual(0.13);
+      expect(grade7c.avgDiff).toBeLessThanOrEqual(3.85);
+      expect(grade7c.avgReach).toBeLessThanOrEqual(0.175);
+    }
+  });
+
+  it('selects candidates whose estimated whole-route difficulty is close to the grade', () => {
+    const holds = createDenseSprayWallHolds();
+    for (const isTraverse of [false, true]) {
+      const estimates: number[] = [];
+      for (const grade of [16, 19, 22, 27]) {
+        const moves = isTraverse ? 9 : 7;
+        const target = calibratedDifficultyTarget(grade, isTraverse, moves);
+        let errorSum = 0;
+        let estimateSum = 0;
+        let count = 0;
+        for (let s = 1; s <= 12; s++) {
+          const path = generateSingleSprayWallRoute(
+            holds,
+            { grade, movesCount: moves, isTraverse, aspectRatio: 1.2 },
+            [],
+            s * 733 + grade,
+          );
+          expect(path).not.toBeNull();
+          if (!path) continue;
+          const estimate = estimateGeneratedRouteDifficulty(
+            holds,
+            path.points,
+            isTraverse,
+            1.2,
+          );
+          errorSum += Math.abs(estimate - target);
+          estimateSum += estimate;
+          count++;
+        }
+        // Generate-and-evaluate selection keeps the chosen route near its
+        // grade on the whole-route estimate (crux + accumulated load),
+        // not just step by step.
+        expect(errorSum / count).toBeLessThanOrEqual(0.6);
+        estimates.push(estimateSum / count);
+      }
+      for (let i = 1; i < estimates.length; i++) {
+        expect(estimates[i]).toBeGreaterThanOrEqual(estimates[i - 1] - 0.1);
+      }
+    }
+  });
+
+  it('generates a batch diverse in holds, starts and direction patterns', () => {
+    const holds = createDenseSprayWallHolds();
+    const proposals = generateSprayWallRoutes(
+      holds,
+      { totalCount: 25, includeTraverses: true, aspectRatio: 1.2 },
+      [],
+      42,
+    );
+    expect(proposals.length).toBe(25);
+
+    const patterns = new Set<string>();
+    const starts = new Set<string>();
+    const handSets = proposals.map((proposal) =>
+      proposal.path.points.filter((pt) => pt.state !== 'foot'),
+    );
+    for (const hands of handSets) {
+      starts.add(`${hands[0].x},${hands[0].y}`);
+      const dirs: number[] = [];
+      for (let i = 1; i < hands.length; i++) {
+        const dxH = (hands[i].x - hands[i - 1].x) * 1.2;
+        const dyH = hands[i].y - hands[i - 1].y;
+        dirs.push(
+          ((Math.round(Math.atan2(dyH, dxH) / (Math.PI / 4)) % 8) + 8) % 8,
+        );
+      }
+      patterns.add(dirs.join('-'));
+    }
+    expect(patterns.size).toBeGreaterThanOrEqual(18);
+    expect(starts.size).toBeGreaterThanOrEqual(8);
+
+    let overlapSum = 0;
+    let pairCount = 0;
+    for (let i = 0; i < handSets.length; i++) {
+      for (let j = i + 1; j < handSets.length; j++) {
+        const a = handSets[i];
+        const b = handSets[j];
+        const matches = a.filter((pa) =>
+          b.some((pb) => Math.hypot(pa.x - pb.x, pa.y - pb.y) < 0.035),
+        ).length;
+        overlapSum += matches / (a.length + b.length - matches);
+        pairCount++;
+      }
+    }
+    expect(overlapSum / pairCount).toBeLessThanOrEqual(0.25);
   });
 });

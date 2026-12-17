@@ -37,8 +37,27 @@ export const START_FOOT_MAX_PAIR_METERS = 1.05;
 const START_FOOT_MIN_DX_METERS = 0.28;
 const START_FOOT_MAX_DY_METERS = 0.45;
 
+/**
+ * Start-hand height caps, in local wall-relative Y (0 = top, 1 = bottom).
+ * Boulder starts must sit in the lower, standing/sit-start reachable band:
+ * relY >= 0.60 keeps both start hands at or below ~40% of the wall height
+ * (~1.6 m on a 4 m wall) instead of drifting up to mid-wall. Traverse starts
+ * may sit a little higher (standing reach, ~52% of the wall) but never in
+ * the upper half. On sparse/cropped walls with no holds inside the band the
+ * pool widens in small steps and finally falls back to the lowest holds
+ * available, so a route is still generated from the lowest possible start.
+ */
+export const BOULDER_START_MIN_RELATIVE_Y = 0.6;
+export const BOULDER_START_MAX_RELATIVE_Y = 0.88;
+export const TRAVERSE_START_MIN_RELATIVE_Y = 0.48;
+export const TRAVERSE_START_MAX_RELATIVE_Y = 0.64;
+
 type BoulderFlowStyle =
-  'diagonal-right' | 'diagonal-left' | 's-curve' | 'athletic-alternating';
+  | 'diagonal-right'
+  | 'diagonal-left'
+  | 's-curve'
+  | 'athletic-alternating'
+  | 'meandering';
 
 function createSeededRandom(seed: number): () => number {
   let s = seed >>> 0;
@@ -360,7 +379,9 @@ function difficultyIntensity(targetDifficulty: number): number {
  */
 export function minHandReach(targetDifficulty: number): number {
   const t = difficultyIntensity(targetDifficulty);
-  return clamp(0.055 + t * 0.095, 0.055, 0.15);
+  // Recalibrated softer: the old envelope (0.055..0.15) forced wide spacing
+  // on almost every move, which made each grade climb about a grade harder.
+  return clamp(0.045 + t * 0.075, 0.045, 0.12);
 }
 
 /**
@@ -370,7 +391,8 @@ export function minHandReach(targetDifficulty: number): number {
  */
 export function idealHandReach(targetDifficulty: number): number {
   const t = difficultyIntensity(targetDifficulty);
-  return clamp(0.085 + t * 0.135, 0.085, 0.22);
+  // Recalibrated softer (was 0.085..0.22, i.e. up to ~0.88 m edge-to-edge).
+  return clamp(0.072 + t * 0.105, 0.072, 0.177);
 }
 
 /**
@@ -379,7 +401,9 @@ export function idealHandReach(targetDifficulty: number): number {
  */
 export function maxHandReach(targetDifficulty: number): number {
   const t = difficultyIntensity(targetDifficulty);
-  return clamp(0.145 + t * 0.145, 0.145, 0.29);
+  // Recalibrated softer (was 0.145..0.29): big spans stay available on hard
+  // grades, but no longer define the whole route.
+  return clamp(0.125 + t * 0.115, 0.125, 0.24);
 }
 
 interface HoldReach {
@@ -479,12 +503,193 @@ export function gradeToDifficultyTarget(grade: number): number {
 }
 
 /**
+ * Difficulty the generator actually aims at for a grade. Generated boulders
+ * and traverses were climbing roughly a grade harder than labelled because
+ * every move was held to the nominal target (hold difficulty, reach and a
+ * long crux zone all at once). The calibrated target compresses the nominal
+ * scale towards the easy end — 5a stays 1, 6a drops from ~2.3 to ~2.0, 7a
+ * from ~3.9 to ~3.4 and 8a from 5 to ~4.3 — while staying strictly
+ * monotonic in grade. Traverses are softened further, and more so the more
+ * moves they have, because accumulated fatigue is part of their difficulty:
+ * a long traverse must not demand boulder-grade moves from start to finish.
+ */
+export function calibratedDifficultyTarget(
+  grade: number,
+  isTraverse = false,
+  targetMoves = 0,
+): number {
+  const nominal = gradeToDifficultyTarget(grade);
+  let calibrated = 1 + (nominal - 1) * 0.82;
+  if (isTraverse) {
+    const fatigue = clamp((targetMoves - 8) * 0.035, 0, 0.35);
+    calibrated -= 0.12 + fatigue;
+  }
+  return clamp(calibrated, 1, 5);
+}
+
+/**
+ * Character of one generated route, drawn before building it. Two routes at
+ * the same grade can legitimately differ: a short, sharp crux with easy
+ * climbing around it, or a sustained route whose difficulty is spread out;
+ * the crux can sit early or late; and a direction bias leans the movement
+ * (left/right on boulders, up/down steps on traverses) without scripting it.
+ */
+interface RouteProfile {
+  cruxCenter: number;
+  cruxWidth: number;
+  sustained: boolean;
+  directionBias: number;
+}
+
+function drawRouteProfile(rng: () => number): RouteProfile {
+  const sustained = rng() < 0.35;
+  return {
+    cruxCenter: 0.3 + rng() * 0.45,
+    cruxWidth: sustained ? 0.28 + rng() * 0.14 : 0.11 + rng() * 0.08,
+    sustained,
+    directionBias: rng() * 2 - 1,
+  };
+}
+
+function cruxWindowAt(progress: number, profile: RouteProfile): number {
+  return Math.exp(
+    -Math.pow((progress - profile.cruxCenter) / profile.cruxWidth, 2),
+  );
+}
+
+/**
+ * Desired hold difficulty for one step of a route. Instead of demanding the
+ * full target difficulty on every move (plus extra through a long crux
+ * zone), most moves sit comfortably below target and only the profile's
+ * crux window approaches it: short-crux routes get a lower base and a
+ * sharper peak, sustained routes a higher base and a gentler peak, so both
+ * land near the same overall grade. Traverse steps also ease off towards
+ * the end to account for fatigue.
+ */
+function stepDesiredDifficulty(
+  targetDiff: number,
+  progress: number,
+  profile: RouteProfile,
+  intensity: number,
+  isTraverse: boolean,
+): number {
+  const cruxWindow = cruxWindowAt(progress, profile);
+  const baseOffset = profile.sustained
+    ? 0.38 - intensity * 0.1
+    : 0.68 - intensity * 0.15;
+  const base = targetDiff - baseOffset;
+  const cruxBoost =
+    (profile.sustained ? 0.32 : 0.62) * (0.75 + intensity * 0.35) * cruxWindow;
+  const fatigueEase = isTraverse ? 0.35 * progress * progress : 0;
+  return clamp(base + cruxBoost - fatigueEase, 1, 5);
+}
+
+/** Reach multiplier for one step: only the crux window stretches out. */
+function stepReachFactor(
+  progress: number,
+  profile: RouteProfile,
+  intensity: number,
+  isTraverse: boolean,
+): number {
+  const cruxWindow = cruxWindowAt(progress, profile);
+  const fatigueEase = isTraverse ? 0.12 * progress : 0;
+  const stretch = profile.sustained ? 0.1 : 0.2;
+  return 0.88 + (stretch + intensity * 0.12) * cruxWindow - fatigueEase;
+}
+
+interface MoveVector {
+  ux: number;
+  uy: number;
+}
+
+function moveVectors(
+  sequence: DetectedHold[],
+  startCount: number,
+  aspect: number,
+  geometry?: WallGeometry,
+): MoveVector[] {
+  const vectors: MoveVector[] = [];
+  for (let i = Math.max(1, startCount); i < sequence.length; i++) {
+    const reach = measureReach(sequence[i - 1], sequence[i], aspect, geometry);
+    const len = Math.hypot(reach.dxH, reach.dyH);
+    if (len < 1e-6) continue;
+    vectors.push({ ux: reach.dxH / len, uy: reach.dyH / len });
+  }
+  return vectors;
+}
+
+/**
+ * Scores how much a candidate move varies the route's movement directions.
+ * Repeating (nearly) the same vector as the previous move, or filling the
+ * route with moves in one compass sector, is penalised; a clear change of
+ * angle is rewarded. This is what stops generated routes from reading as
+ * the same diagonal/vertical pattern over and over. Traverses necessarily
+ * keep travelling sideways, so their penalty is scaled down and vertical
+ * up/down alternation is what gets rewarded there instead.
+ */
+function directionDiversityScore(
+  sequence: DetectedHold[],
+  startCount: number,
+  candidate: HoldReach,
+  aspect: number,
+  isTraverse: boolean,
+  geometry?: WallGeometry,
+): number {
+  const len = Math.hypot(candidate.dxH, candidate.dyH);
+  if (len < 1e-6) return 0;
+  const ux = candidate.dxH / len;
+  const uy = candidate.dyH / len;
+  const previous = moveVectors(sequence, startCount, aspect, geometry);
+  if (previous.length === 0) return 0;
+
+  const scale = isTraverse ? 0.45 : 1;
+  let score = 0;
+
+  const last = previous[previous.length - 1];
+  const lastCos = ux * last.ux + uy * last.uy;
+  if (lastCos > 0.92) {
+    score -= 0.9 * scale;
+  } else if (lastCos > 0.78) {
+    score -= 0.45 * scale;
+  } else if (lastCos > -0.35 && lastCos < 0.65) {
+    score += 0.28 * scale;
+  }
+
+  // Route-level repetition: many earlier moves in (nearly) this direction,
+  // or many moves in the same compass sector, make the route feel scripted.
+  let similar = 0;
+  let sameSector = 0;
+  const sector = Math.round(Math.atan2(uy, ux) / (Math.PI / 4));
+  for (const v of previous) {
+    if (ux * v.ux + uy * v.uy > 0.85) similar++;
+    if (Math.round(Math.atan2(v.uy, v.ux) / (Math.PI / 4)) === sector) {
+      sameSector++;
+    }
+  }
+  score -= Math.min(0.9, similar * 0.22) * scale;
+  if (sameSector >= 2) score -= Math.min(0.7, (sameSector - 1) * 0.25) * scale;
+
+  if (isTraverse) {
+    // Reward alternating up/down steps instead of a flat sideways shuffle.
+    const lastDy = last.uy;
+    if (Math.abs(uy) >= 0.3 && Math.abs(lastDy) >= 0.3) {
+      score += Math.sign(uy) !== Math.sign(lastDy) ? 0.35 : -0.3;
+    }
+  }
+  return score;
+}
+
+/**
  * Strong non-linear hold-difficulty fit in [-3.5, 1].
  * Rewards holds near `desiredDiff` and heavily penalizes big mismatches (e.g.
  * jugs on 7b+ or tiny crimps on 5a) while remaining smooth for sparse walls.
  */
 function scoreHoldDifficulty(holdDiff: number, desiredDiff: number): number {
-  const absDelta = Math.abs(holdDiff - desiredDiff);
+  // Asymmetric: a hold harder than desired hurts the grade far more than a
+  // hold easier than desired, so overshooting is penalised extra. This is
+  // what keeps single hard holds out of easy routes.
+  const delta = holdDiff - desiredDiff;
+  const absDelta = delta > 0 ? delta * 1.35 : -delta;
   const base = 1 - Math.pow(absDelta / 2.2, 1.55);
   const mismatchPenalty =
     absDelta > 1.4 ? -Math.pow(absDelta - 1.4, 1.6) * 0.9 : 0;
@@ -626,7 +831,9 @@ function selectFootHolds(
     // Every foot must stay within realistic physical reach (in meters) of the
     // local hand hold(s) above it, adjusted for perspective/depth.
     const spanH = Math.max(0.12, maxHandXH - minHandXH);
-    const footDensity = 0.62 - intensity * 0.28;
+    // More marked feet than before, especially on traverses where fatigue
+    // makes sparse feet a hidden difficulty multiplier.
+    const footDensity = 0.8 - intensity * 0.22;
     const bucketCount = Math.max(
       3,
       Math.min(8, Math.round(handHolds.length * footDensity)),
@@ -685,7 +892,7 @@ function selectFootHolds(
         const reuseBonus = handIds.has(hold.id) ? 0.3 : 0;
         const diffScore = scoreHoldDifficulty(
           getEffectiveHoldDifficulty(hold),
-          targetDifficulty,
+          clamp(targetDifficulty - 0.7, 1, 5),
         );
 
         bucketCandidates.push({
@@ -757,7 +964,7 @@ function selectFootHolds(
     (localBottomY - lowestStartHand.y) * localMetersPerY,
   );
   const isLowStart = availableDropM < 0.85;
-  const footDesiredDiff = clamp(targetDifficulty - 0.2, 1, 5);
+  const footDesiredDiff = clamp(targetDifficulty - 0.7, 1, 5);
 
   const collectStartFootCandidates = (
     anchorHands: DetectedHold[],
@@ -872,9 +1079,9 @@ function selectFootHolds(
   candidates.sort((a, b) => b.score - a.score);
   if (candidates.length === 0) return [];
 
-  // Easy grades favor two comfortable start feet; harder grades more often
-  // force a single technical foothold at the base.
-  const twoFeetChance = clamp(0.75 - intensity * 0.45, 0.25, 0.8);
+  // Two start feet are the norm at every grade; a single technical
+  // foothold is the exception, not a coin flip on harder grades.
+  const twoFeetChance = clamp(0.9 - intensity * 0.35, 0.45, 0.92);
   const wantTwoFeet = rng() < twoFeetChance && candidates.length >= 2;
   if (!wantTwoFeet) {
     return [candidates[0].item];
@@ -932,6 +1139,224 @@ function selectFootHolds(
 interface SequenceCandidateResult {
   points: TopoPoint[];
   quality: number;
+  /** Whole-route difficulty estimate on the 1..5 hold-difficulty scale. */
+  estimatedDifficulty: number;
+  /** Calibrated target this candidate was generated for. */
+  targetDifficulty: number;
+  /** Compass sector (0..7) of each hand move, for batch diversity. */
+  directionPattern: number[];
+  hardConstraintsOk: boolean;
+}
+
+/**
+ * Estimates the difficulty of a complete route on the same 1..5 scale as
+ * hold difficulty, combining the crux (hardest moves), the average move
+ * (hold difficulty + reach) and accumulated load/fatigue. This is the
+ * generate-and-evaluate yardstick: candidates are chosen by how close this
+ * estimate lands to the calibrated grade target, instead of assuming that
+ * aiming every step at the grade automatically produces a route at grade.
+ */
+function estimateSequenceDifficulty(
+  sequence: DetectedHold[],
+  startCount: number,
+  isTraverse: boolean,
+  aspect: number,
+  geometry?: WallGeometry,
+): number {
+  if (sequence.length < 2) return 1;
+  const stepDiffs: number[] = [];
+  for (let i = Math.max(1, startCount); i < sequence.length; i++) {
+    const reach = measureReach(sequence[i - 1], sequence[i], aspect, geometry);
+    const reachDiff = clamp(1 + (reach.edgeDist - 0.045) / 0.038, 1, 5);
+    const holdDiff = getEffectiveHoldDifficulty(sequence[i]);
+    stepDiffs.push(0.62 * holdDiff + 0.38 * reachDiff);
+  }
+  if (stepDiffs.length === 0) return 1;
+  const sortedDesc = [...stepDiffs].sort((a, b) => b - a);
+  const crux =
+    sortedDesc.slice(0, 2).reduce((acc, d) => acc + d, 0) /
+    Math.min(2, sortedDesc.length);
+  const avgStep = stepDiffs.reduce((acc, d) => acc + d, 0) / stepDiffs.length;
+  const accumulatedLoad =
+    stepDiffs.reduce((acc, d) => acc + Math.max(0, d - 2.2), 0) /
+    Math.sqrt(stepDiffs.length);
+  const fatigueComponent = clamp(1 + accumulatedLoad * 0.55, 1, 5);
+  const traverseLengthLoad = isTraverse
+    ? clamp((stepDiffs.length - 8) * 0.02, 0, 0.2)
+    : 0;
+  return clamp(
+    0.42 * crux + 0.38 * avgStep + 0.2 * fatigueComponent + traverseLengthLoad,
+    1,
+    5,
+  );
+}
+
+/**
+ * Public wrapper around the whole-route difficulty estimate, for a route
+ * path over detected holds. Returns a value on the 1..5 scale comparable
+ * to `calibratedDifficultyTarget(grade, isTraverse, moves)`.
+ */
+export function estimateGeneratedRouteDifficulty(
+  holds: DetectedHold[],
+  points: TopoPoint[],
+  isTraverse: boolean,
+  aspectRatio?: number,
+): number {
+  const aspect = resolveAspectRatio(aspectRatio);
+  const geometry = estimateWallGeometry(holds, aspect);
+  const handPoints = points.filter((pt) => pt.state !== 'foot');
+  const sequence = handPoints
+    .map((pt) => holds.find((h) => dist(h, pt) < 0.005))
+    .filter((h): h is DetectedHold => Boolean(h));
+  const startCount = Math.max(
+    1,
+    handPoints.filter((pt) => pt.state === 'start').length,
+  );
+  return estimateSequenceDifficulty(
+    sequence,
+    startCount,
+    isTraverse,
+    aspect,
+    geometry,
+  );
+}
+
+function directionPatternOf(
+  sequence: DetectedHold[],
+  startCount: number,
+  aspect: number,
+  geometry?: WallGeometry,
+): number[] {
+  const pattern: number[] = [];
+  for (let i = Math.max(1, startCount); i < sequence.length; i++) {
+    const reach = measureReach(sequence[i - 1], sequence[i], aspect, geometry);
+    const sector =
+      ((Math.round(Math.atan2(reach.dyH, reach.dxH) / (Math.PI / 4)) % 8) + 8) %
+      8;
+    pattern.push(sector);
+  }
+  return pattern;
+}
+
+function directionPatternFromPoints(
+  points: TopoPoint[],
+  aspect: number,
+): number[] {
+  const hands = points.filter((pt) => pt.state !== 'foot');
+  const pattern: number[] = [];
+  for (let i = 1; i < hands.length; i++) {
+    const dxH = (hands[i].x - hands[i - 1].x) * aspect;
+    const dyH = hands[i].y - hands[i - 1].y;
+    const sector =
+      ((Math.round(Math.atan2(dyH, dxH) / (Math.PI / 4)) % 8) + 8) % 8;
+    pattern.push(sector);
+  }
+  return pattern;
+}
+
+/** Cosine similarity of two direction-sector histograms, in [0, 1]. */
+function directionPatternSimilarity(a: number[], b: number[]): number {
+  if (a.length === 0 || b.length === 0) return 0;
+  const hist = (pattern: number[]): number[] => {
+    const counts = new Array<number>(8).fill(0);
+    for (const sector of pattern) counts[sector]++;
+    return counts.map((c) => c / pattern.length);
+  };
+  const ha = hist(a);
+  const hb = hist(b);
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < 8; i++) {
+    dot += ha[i] * hb[i];
+    normA += ha[i] * ha[i];
+    normB += hb[i] * hb[i];
+  }
+  return normA > 0 && normB > 0 ? dot / Math.sqrt(normA * normB) : 0;
+}
+
+/**
+ * Hard constraints, kept separate from scoring: a candidate that breaks one
+ * is discarded outright, however good its other qualities are. Covers a
+ * reachable low start, feasible reach between consecutive hands, a viable
+ * finish (top band on boulders, separated end on traverses) and viable
+ * feet. `startMinRelY` is the start band actually in use, so sparse walls
+ * that had to widen the band are judged against that band, not the ideal.
+ */
+function passesHardConstraints(
+  sequence: DetectedHold[],
+  startCount: number,
+  feet: DetectedHold[],
+  isTraverse: boolean,
+  startMinRelY: number,
+  maxReach: number,
+  aspect: number,
+  geometry?: WallGeometry,
+): boolean {
+  const relY = (h: DetectedHold): number =>
+    geometry ? geometry.relativeYAt(h.x, h.y) : h.y;
+  if (sequence.length < (isTraverse ? 5 : 3)) return false;
+  if (new Set(sequence.map((h) => h.id)).size !== sequence.length) {
+    return false;
+  }
+  for (let i = 0; i < startCount; i++) {
+    if (relY(sequence[i]) < startMinRelY - 1e-6) return false;
+    if (relY(sequence[i]) > 0.95) return false;
+  }
+  for (let i = Math.max(1, startCount); i < sequence.length; i++) {
+    const reach = measureReach(sequence[i - 1], sequence[i], aspect, geometry);
+    if (reach.centerDist < MIN_HAND_CENTER_CLEARANCE) return false;
+    // The builders may use their relaxed-reach fallback on sparse walls,
+    // but never beyond it.
+    if (reach.edgeDist > maxReach * 1.4) return false;
+  }
+  const lowestHandY = Math.max(...sequence.map((h) => h.y));
+  if (feet.some((f) => f.y < lowestHandY - 0.01)) return false;
+  if (isTraverse) {
+    if (feet.length < 2) return false;
+    if (sequence.some((h) => relY(h) > 0.7)) return false;
+    if (dist(sequence[0], sequence[sequence.length - 1]) < 0.18) {
+      return false;
+    }
+  } else {
+    if (feet.length < 1 || feet.length > 2) return false;
+    if (relY(sequence[sequence.length - 1]) > 0.13) return false;
+  }
+  return true;
+}
+
+/**
+ * Selection score for one candidate among several generated for the same
+ * request: route quality, minus how far its estimated whole-route
+ * difficulty lands from the calibrated target, minus overlap in holds and
+ * direction pattern with routes already chosen.
+ */
+function candidateSelectionScore(
+  candidate: SequenceCandidateResult,
+  acceptedPoints: TopoPoint[][],
+  acceptedPatterns: number[][],
+): number {
+  const gradeError = Math.abs(
+    candidate.estimatedDifficulty - candidate.targetDifficulty,
+  );
+  const maxHoldOverlap = Math.max(
+    0,
+    ...acceptedPoints.map((existing) =>
+      pathSimilarity(candidate.points, existing),
+    ),
+  );
+  const maxPatternSimilarity = Math.max(
+    0,
+    ...acceptedPatterns.map((pattern) =>
+      directionPatternSimilarity(candidate.directionPattern, pattern),
+    ),
+  );
+  return (
+    candidate.quality -
+    gradeError * 2.4 -
+    maxHoldOverlap * 1.8 -
+    Math.max(0, maxPatternSimilarity - 0.55) * 2.2
+  );
 }
 
 /**
@@ -956,15 +1381,24 @@ function scoreCompleteSequence(
 
   const diffs = sequence.map((h) => getEffectiveHoldDifficulty(h));
   const avgDiff = diffs.reduce((acc, d) => acc + d, 0) / diffs.length;
-  const avgDiffScore = scoreHoldDifficulty(avgDiff, targetDiff);
+  // A route at grade should average below its (calibrated) target: the grade
+  // is set by the crux, not by every hold being at maximal difficulty.
+  const avgDiffScore = scoreHoldDifficulty(avgDiff, targetDiff - 0.35);
 
-  // Penalize routes that smuggle easy jugs into hard grades or crimps into easy grades.
+  // Penalize routes that smuggle easy jugs into hard grades, and — at every
+  // grade — holds far harder than the label, which create disproportionate
+  // spikes (a single crimp does not belong on a 6a just because the rest is
+  // easy). Several above-target holds are penalised as sustained hardness.
   let mismatchCount = 0;
+  let spikeCount = 0;
   for (const d of diffs) {
     if (intensity >= 0.55 && d <= targetDiff - 1.8) mismatchCount++;
-    if (intensity <= 0.35 && d >= targetDiff + 1.8) mismatchCount++;
+    if (d >= targetDiff + 1.2) mismatchCount++;
+    if (d >= targetDiff + 0.55) spikeCount++;
   }
-  const mismatchPenalty = (mismatchCount / diffs.length) * 3.0;
+  const mismatchPenalty =
+    (mismatchCount / diffs.length) * 3.0 +
+    Math.max(0, spikeCount - 2) * (0.45 + (1 - intensity) * 0.55);
 
   // Compute consecutive move metrics (skipping the 2nd start hold pairing).
   const firstMoveIdx = Math.max(1, startCount);
@@ -1030,17 +1464,37 @@ function scoreCompleteSequence(
   }
   const clumpPenalty = closePairs * 0.7;
 
-  // Reward having a genuine crux (hard hold + big move) on mid/hard problems.
+  // Reward having a genuine but proportionate crux on mid/hard problems: a
+  // hold/move near the target, not far beyond it.
   const maxHoldDiff = Math.max(...diffs);
   const maxMoveEdge = moveEdgeDists.length > 0 ? Math.max(...moveEdgeDists) : 0;
   const cruxHoldBonus =
-    intensity >= 0.45 && maxHoldDiff >= Math.min(5, targetDiff + 0.15)
-      ? 0.55 * intensity
+    intensity >= 0.45 &&
+    maxHoldDiff >= targetDiff - 0.25 &&
+    maxHoldDiff <= targetDiff + 0.85
+      ? 0.4 * intensity
       : 0;
   const cruxMoveBonus =
-    intensity >= 0.45 && maxMoveEdge >= idealReach * 1.05
-      ? 0.55 * intensity
+    intensity >= 0.45 &&
+    maxMoveEdge >= idealReach * 0.98 &&
+    maxMoveEdge <= maxReach * 0.92
+      ? 0.4 * intensity
       : 0;
+
+  // Direction variety across the whole route: penalise consecutive moves
+  // that repeat (nearly) the same vector, reward clear angle changes.
+  const vectors = moveVectors(sequence, startCount, aspect, geometry);
+  let repeatedDirections = 0;
+  let variedDirections = 0;
+  for (let i = 1; i < vectors.length; i++) {
+    const cos =
+      vectors[i].ux * vectors[i - 1].ux + vectors[i].uy * vectors[i - 1].uy;
+    if (cos > 0.85) repeatedDirections++;
+    else if (cos < 0.65) variedDirections++;
+  }
+  const directionScore =
+    (variedDirections * 0.22 - repeatedDirections * 0.5) *
+    (isTraverse ? 0.45 : 1);
 
   // Move count proximity
   const actualMoves = sequence.length - startCount;
@@ -1052,7 +1506,10 @@ function scoreCompleteSequence(
   const spanH = Math.max(...xsH) - Math.min(...xsH);
   const spanBonus = isTraverse
     ? clamp(spanH / 0.5, 0, 1) * 0.6
-    : clamp(spanH / 0.32, 0, 1) * 0.65;
+    : clamp(spanH / 0.32, 0, 1) * 1.1 -
+      // A boulder that barely travels sideways reads as a ladder, however
+      // varied its individual moves are.
+      Math.max(0, 0.2 - spanH) * 10;
   const lateralRatio = lateralMoves / moveCount;
   const flowScore =
     lateralRatio * 0.7 - consecutiveVertical * 0.55 - backtrackingMoves * 0.5;
@@ -1091,6 +1548,7 @@ function scoreCompleteSequence(
     clumpPenalty +
     cruxHoldBonus +
     cruxMoveBonus +
+    directionScore +
     moveCountFit * 0.8 +
     spanBonus +
     flowScore -
@@ -1104,15 +1562,20 @@ function pickBoulderFlowStyle(
 ): BoulderFlowStyle {
   const r = rng();
   // On easy grades, keep boulders inside a well-supported climbing corridor
-  // (alternating left/right or gentle S-curve) instead of long one-way
-  // horizontal drifts that leave the climber without feet underneath.
+  // (alternating left/right, gentle S-curve or meandering) instead of long
+  // one-way horizontal drifts that leave the climber without feet underneath.
+  // Styles are drawn near-uniformly so consecutive generated routes do not
+  // all follow the same choreography.
   if (intensity < 0.35) {
-    return r < 0.65 ? 'athletic-alternating' : 's-curve';
+    if (r < 0.4) return 'athletic-alternating';
+    if (r < 0.7) return 's-curve';
+    return 'meandering';
   }
-  if (r < 0.25) return 'diagonal-right';
-  if (r < 0.5) return 'diagonal-left';
-  if (r < 0.78) return 's-curve';
-  return 'athletic-alternating';
+  if (r < 0.2) return 'diagonal-right';
+  if (r < 0.4) return 'diagonal-left';
+  if (r < 0.62) return 's-curve';
+  if (r < 0.82) return 'athletic-alternating';
+  return 'meandering';
 }
 
 function buildBoulderSequence(
@@ -1127,7 +1590,12 @@ function buildBoulderSequence(
 ): SequenceCandidateResult | null {
   if (handHolds.length < 3) return null;
 
-  const targetDiff = gradeToDifficultyTarget(targetGrade);
+  const targetDiff = calibratedDifficultyTarget(
+    targetGrade,
+    false,
+    targetMoves,
+  );
+  const profile = drawRouteProfile(rng);
   const intensity = difficultyIntensity(targetDiff);
   const minReach = minHandReach(targetDiff);
   const idealReach = idealHandReach(targetDiff);
@@ -1214,11 +1682,30 @@ function buildBoulderSequence(
   const sortedByY = [...handHolds].sort((a, b) => b.y - a.y);
   const relY = (h: DetectedHold): number =>
     geometry ? geometry.relativeYAt(h.x, h.y) : h.y;
-  const lowerPool = sortedByY.filter((h) => relY(h) >= 0.52);
-  const startPool =
-    lowerPool.length >= 2
-      ? lowerPool
-      : sortedByY.slice(0, Math.max(2, Math.ceil(sortedByY.length * 0.4)));
+  // Start hands belong in the low, reachable band (see
+  // BOULDER_START_MIN_RELATIVE_Y). Only when a sparse/cropped wall has too
+  // few holds there does the band widen, in small steps, and as a last
+  // resort the lowest holds on the wall are used — never a high start just
+  // because it scored well.
+  const startBandTiers: [number, number][] = [
+    [BOULDER_START_MIN_RELATIVE_Y, BOULDER_START_MAX_RELATIVE_Y],
+    [0.56, 0.92],
+    [0.5, 0.95],
+  ];
+  let startPool: DetectedHold[] = [];
+  for (const [minRelY, maxRelY] of startBandTiers) {
+    startPool = sortedByY.filter(
+      (h) => relY(h) >= minRelY && relY(h) <= maxRelY,
+    );
+    if (startPool.length >= 2) break;
+  }
+  if (startPool.length < 2) {
+    startPool = sortedByY.slice(
+      0,
+      Math.max(2, Math.ceil(sortedByY.length * 0.4)),
+    );
+  }
+  const startBandMinRelY = Math.min(...startPool.map((h) => relY(h)));
 
   // Starts too low on the wall cannot reach the local top within the move budget.
   const reachableStartPool = startPool.filter((h) => {
@@ -1231,10 +1718,23 @@ function buildBoulderSequence(
       hops <= maxSteps
     );
   });
+  // If no low start reaches the top inside the move budget, keep the low
+  // band anyway and prefer the starts needing the fewest hops (the candidate
+  // loop's relaxed-reach fallback then closes the remaining gap) instead of
+  // escaping to a high start.
   const effectiveStartPool =
-    reachableStartPool.length > 0 ? reachableStartPool : startPool;
+    reachableStartPool.length > 0
+      ? reachableStartPool
+      : [...startPool]
+          .sort(
+            (a, b) =>
+              (minHopsStrict.get(a.id) ?? Number.POSITIVE_INFINITY) -
+              (minHopsStrict.get(b.id) ?? Number.POSITIVE_INFINITY),
+          )
+          .slice(0, Math.max(2, Math.ceil(startPool.length / 2)));
 
-  const startTargetDiff = clamp(targetDiff - (0.35 - intensity * 0.2), 1, 5);
+  // Start holds are for establishing on the wall, not the crux.
+  const startTargetDiff = clamp(targetDiff - 0.6, 1, 5);
   const startScored = effectiveStartPool.map((h) => {
     // Prefer starting with room on the wall in the chosen flow direction
     let roomBonus = 0;
@@ -1251,13 +1751,13 @@ function buildBoulderSequence(
       score:
         scoreHoldDifficulty(getEffectiveHoldDifficulty(h), startTargetDiff) *
           1.7 -
-        (usageCount.get(h.id) ?? 0) * 0.3 +
-        (hRelY >= 0.56 && hRelY <= 0.78 ? 0.4 : 0) +
+        (usageCount.get(h.id) ?? 0) * 0.45 +
+        (hRelY >= 0.64 && hRelY <= 0.8 ? 0.4 : hRelY > 0.84 ? -0.35 : 0) +
         roomBonus +
-        rng() * 0.28,
+        (rng() - 0.5) * 0.7,
     };
   });
-  const firstStart = pickWeightedTop(startScored, rng, 5, 0.45);
+  const firstStart = pickWeightedTop(startScored, rng, 8, 0.6);
   if (!firstStart) return null;
 
   const sequence: DetectedHold[] = [firstStart];
@@ -1270,6 +1770,12 @@ function buildBoulderSequence(
     const partnerPool = handHolds
       .filter((h) => {
         if (h.id === firstStart.id) return false;
+        // The second start hand obeys the same height cap as the first
+        // (relative to the band actually in use on sparse walls).
+        if (relY(h) < Math.max(startBandMinRelY, relY(firstStart) - 0.04)) {
+          return false;
+        }
+        if (relY(h) > BOULDER_START_MAX_RELATIVE_Y + 0.04) return false;
         // Keep raw spread <= 0.115 so two-hand starts are always realistic
         if (dist(firstStart, h) > 0.115) return false;
         const reach = measureReach(firstStart, h, aspect, geometry);
@@ -1293,11 +1799,11 @@ function buildBoulderSequence(
             ) *
               1.5 +
             spanFit * 0.5 -
-            (usageCount.get(h.id) ?? 0) * 0.25 +
-            rng() * 0.14,
+            (usageCount.get(h.id) ?? 0) * 0.4 +
+            (rng() - 0.5) * 0.5,
         };
       });
-    const partner = pickWeightedTop(partnerPool, rng, 3, 0.3);
+    const partner = pickWeightedTop(partnerPool, rng, 5, 0.5);
     if (partner) {
       sequence.push(partner);
       usedIds.add(partner.id);
@@ -1308,6 +1814,8 @@ function buildBoulderSequence(
 
   let flowDir = initialFlowDir;
   let sCurveFlipped = false;
+  // S-curves turn at a per-route point instead of always halfway.
+  const sCurveFlipProgress = 0.35 + rng() * 0.3;
   const startCenterX =
     sequence.reduce((sum, h) => sum + h.x, 0) / sequence.length;
   const maxCorridorHalfW = 0.17 + intensity * 0.23;
@@ -1328,12 +1836,18 @@ function buildBoulderSequence(
       ((cur.y - curTopTargetY) * curScale) / remainingIdeal,
     );
     const progress = movesDone / Math.max(1, targetMoves);
-    const isCruxZone = progress >= 0.3 && progress <= 0.78;
 
-    // Flip direction mid-route on S-curves or if approaching a wall edge
-    if (flowStyle === 's-curve' && !sCurveFlipped && progress >= 0.45) {
+    // Flip direction mid-route on S-curves, wander on meandering routes, or
+    // turn when approaching a wall edge.
+    if (
+      flowStyle === 's-curve' &&
+      !sCurveFlipped &&
+      progress >= sCurveFlipProgress
+    ) {
       flowDir = -flowDir;
       sCurveFlipped = true;
+    } else if (flowStyle === 'meandering' && movesDone > 0 && rng() < 0.35) {
+      flowDir = -flowDir;
     } else if (
       (flowDir === 1 && cur.x > 0.82) ||
       (flowDir === -1 && cur.x < 0.18)
@@ -1341,20 +1855,22 @@ function buildBoulderSequence(
       flowDir = -flowDir;
     }
 
-    const desiredStepDiff = isCruxZone
-      ? clamp(targetDiff + 0.4 * intensity, 1, 5)
-      : targetDiff;
+    const desiredStepDiff = stepDesiredDifficulty(
+      targetDiff,
+      progress,
+      profile,
+      intensity,
+      false,
+    );
     const stepIdealReach = clamp(
       Math.max(
-        idealReach * (isCruxZone ? 1 + 0.14 * intensity : 1),
+        idealReach * stepReachFactor(progress, profile, intensity, false),
         idealStepDy * 1.05,
       ),
       minReach,
       maxReach * 0.96,
     );
-    const stepMinReach = isCruxZone
-      ? clamp(minReach * (1 + 0.1 * intensity), minReach, stepIdealReach * 0.9)
-      : minReach;
+    const stepMinReach = minReach;
 
     const collectCandidates = (
       reachLimit: number,
@@ -1416,7 +1932,7 @@ function buildBoulderSequence(
 
         const holdDiff = getEffectiveHoldDifficulty(hold);
         const stepTargetDiff = holdInTopBand
-          ? clamp(targetDiff - (0.2 - intensity * 0.15), 1, 5)
+          ? clamp(targetDiff - 0.65, 1, 5)
           : desiredStepDiff;
         const diffScore = scoreHoldDifficulty(holdDiff, stepTargetDiff);
         const reachScore = scoreMoveReach(
@@ -1467,7 +1983,7 @@ function buildBoulderSequence(
         if (flowStyle === 'athletic-alternating') {
           if (Math.abs(lastDxH) >= 0.025) {
             const flipped = Math.sign(dxH) !== Math.sign(lastDxH);
-            flowBonus = flipped && absDxH >= 0.045 ? 0.55 : -0.1;
+            flowBonus = flipped && absDxH >= 0.045 ? 0.35 : -0.1;
           } else {
             flowBonus = absDxH >= 0.05 ? 0.3 : 0;
           }
@@ -1477,7 +1993,7 @@ function buildBoulderSequence(
           // Diagonal or S-curve: reward moving in flowDir, with occasional counter-step/cross
           const alongFlow = dxH * flowDir;
           if (alongFlow >= 0.035) {
-            flowBonus = 0.52;
+            flowBonus = 0.32;
           } else if (alongFlow <= -0.045 && dyUp >= 0.05) {
             // Clean upward counter-step / hand alternation
             flowBonus = 0.2;
@@ -1485,6 +2001,20 @@ function buildBoulderSequence(
             flowBonus = -0.35;
           }
         }
+
+        // Reward expanding the route's horizontal span while it is still
+        // narrow, so boulders travel across the wall instead of oscillating
+        // in one column (direction variety alone can still do that).
+        const seqXsH = sequence.map((prev) => prev.x * aspect);
+        const currentSpanH = Math.max(...seqXsH) - Math.min(...seqXsH);
+        const candidateXH = hold.x * aspect;
+        const spanExpansion = Math.max(
+          0,
+          Math.min(...seqXsH) - candidateXH,
+          candidateXH - Math.max(...seqXsH),
+        );
+        const spanExpansionBonus =
+          currentSpanH < 0.22 ? Math.min(0.65, spanExpansion * 4.5) : 0;
 
         const columnRevisits = sequence.filter(
           (prev) => Math.abs((prev.x - hold.x) * aspect) < 0.035,
@@ -1545,19 +2075,37 @@ function buildBoulderSequence(
             ? -Math.min(0.65, (0.025 - dyUp) * 9)
             : 0;
 
-        const diversityPenalty = (usageCount.get(hold.id) ?? 0) * 0.2;
-        const irregularity = rng() * 0.24;
+        const diversityPenalty = (usageCount.get(hold.id) ?? 0) * 0.35;
+        const directionScore = directionDiversityScore(
+          sequence,
+          startCount,
+          reach,
+          aspect,
+          false,
+          geometry,
+        );
+        // The route profile's lean: a gentle preference, not a script.
+        const profileBiasScore =
+          profile.directionBias * clamp(reach.dxH / 0.08, -1, 1) * 0.22;
+        // Centered, meaningful noise: with the old rng() * 0.24 the top
+        // scored candidate won almost every time, so routes repeated.
+        const irregularity = (rng() - 0.5) * (0.5 + intensity * 0.45);
 
         result.push({
           item: hold,
           score:
-            diffScore * 1.9 +
+            // Hold-difficulty fit matters most on easy grades, where one
+            // hard hold ruins the grade; hard grades have more slack.
+            diffScore * (3.2 - intensity * 1.1) +
             reachScore * 1.55 +
             progressFit * 0.95 +
             clumpPenalty +
             backtrackPenalty +
             stackedPenalty +
             flowBonus +
+            directionScore +
+            profileBiasScore +
+            spanExpansionBonus +
             footSupportPenalty +
             corridorPenalty +
             consecutiveSideDriftPenalty -
@@ -1581,7 +2129,7 @@ function buildBoulderSequence(
       candidates = collectCandidates(maxReach * 1.38, false);
     }
 
-    const next = pickWeightedTop(candidates, rng, 3, 0.36);
+    const next = pickWeightedTop(candidates, rng, 6, 0.38 + intensity * 0.25);
     if (!next) break;
     sequence.push(next);
     usedIds.add(next.id);
@@ -1623,7 +2171,36 @@ function buildBoulderSequence(
   for (const foot of feet) {
     points.push({ x: foot.x, y: foot.y, state: 'foot' });
   }
-  return { points, quality };
+  const hardConstraintsOk = passesHardConstraints(
+    sequence,
+    startCount,
+    feet,
+    false,
+    startBandMinRelY,
+    maxReach,
+    aspect,
+    geometry,
+  );
+  if (!hardConstraintsOk) return null;
+  return {
+    points,
+    quality,
+    estimatedDifficulty: estimateSequenceDifficulty(
+      sequence,
+      startCount,
+      false,
+      aspect,
+      geometry,
+    ),
+    targetDifficulty: targetDiff,
+    directionPattern: directionPatternOf(
+      sequence,
+      startCount,
+      aspect,
+      geometry,
+    ),
+    hardConstraintsOk,
+  };
 }
 
 function buildTraverseSequence(
@@ -1638,7 +2215,10 @@ function buildTraverseSequence(
 ): SequenceCandidateResult | null {
   if (handHolds.length < 5) return null;
 
-  const targetDiff = gradeToDifficultyTarget(targetGrade);
+  // Traverses get the fatigue-aware calibrated target (see
+  // calibratedDifficultyTarget): same grade, softer moves than a boulder.
+  const targetDiff = calibratedDifficultyTarget(targetGrade, true, targetMoves);
+  const profile = drawRouteProfile(rng);
   const intensity = difficultyIntensity(targetDiff);
   const minReach = minHandReach(targetDiff);
   const idealReach = idealHandReach(targetDiff);
@@ -1651,9 +2231,9 @@ function buildTraverseSequence(
 
   // Keep traverse hands high enough on the local wall so a climber's body and
   // feet fit comfortably below them without scraping the floor.
-  const upperBand = handHolds.filter((h) => relY(h) >= 0.16 && relY(h) <= 0.56);
+  const upperBand = handHolds.filter((h) => relY(h) >= 0.2 && relY(h) <= 0.58);
   const relaxedBand = handHolds.filter(
-    (h) => relY(h) >= 0.16 && relY(h) <= 0.68,
+    (h) => relY(h) >= 0.18 && relY(h) <= 0.68,
   );
   const usable =
     upperBand.length >= 5
@@ -1662,14 +2242,29 @@ function buildTraverseSequence(
         ? relaxedBand
         : handHolds;
 
-  // Traverse start must be reachable from the ground/mid-wall, never on the ceiling.
-  const reachableStarts = usable.filter(
-    (h) => relY(h) >= 0.34 && relY(h) <= 0.62,
-  );
-  const startCandidates =
-    reachableStarts.length >= 2
-      ? reachableStarts
-      : usable.filter((h) => relY(h) >= 0.28);
+  // Traverse start must be reachable standing on the ground: lower half of
+  // the wall only (see TRAVERSE_START_MIN_RELATIVE_Y), widening in small
+  // steps on sparse/cropped walls and finally using the lowest holds.
+  const startBandTiers: [number, number][] = [
+    [TRAVERSE_START_MIN_RELATIVE_Y, TRAVERSE_START_MAX_RELATIVE_Y],
+    [0.44, 0.68],
+    [0.38, 0.72],
+  ];
+  let startCandidates: DetectedHold[] = [];
+  let startBandMinRelY = TRAVERSE_START_MIN_RELATIVE_Y;
+  for (const [minRelY, maxRelY] of startBandTiers) {
+    startCandidates = usable.filter(
+      (h) => relY(h) >= minRelY && relY(h) <= maxRelY,
+    );
+    startBandMinRelY = minRelY;
+    if (startCandidates.length >= 2) break;
+  }
+  if (startCandidates.length < 2) {
+    startCandidates = [...usable]
+      .sort((a, b) => relY(b) - relY(a))
+      .slice(0, Math.max(2, Math.ceil(usable.length * 0.4)));
+    startBandMinRelY = Math.min(...startCandidates.map((h) => relY(h)));
+  }
   const sortedByX = [
     ...(startCandidates.length > 0 ? startCandidates : usable),
   ].sort((a, b) => (dir === 1 ? a.x - b.x : b.x - a.x));
@@ -1682,13 +2277,18 @@ function buildTraverseSequence(
     startPool.map((h) => ({
       item: h,
       score:
-        scoreHoldDifficulty(getEffectiveHoldDifficulty(h), targetDiff) * 1.6 -
-        (usageCount.get(h.id) ?? 0) * 0.25 +
-        rng() * 0.24,
+        scoreHoldDifficulty(
+          getEffectiveHoldDifficulty(h),
+          clamp(targetDiff - 0.6, 1, 5),
+        ) *
+          1.6 -
+        (usageCount.get(h.id) ?? 0) * 0.45 +
+        (relY(h) >= 0.5 && relY(h) <= 0.6 ? 0.35 : 0) +
+        (rng() - 0.5) * 0.7,
     })),
     rng,
-    5,
-    0.4,
+    8,
+    0.6,
   );
   if (!first) return null;
 
@@ -1703,7 +2303,6 @@ function buildTraverseSequence(
     const movesDone = sequence.length - 1;
     const remaining = targetMoves - movesDone;
     const progress = movesDone / Math.max(1, targetMoves);
-    const isCruxZone = progress >= 0.32 && progress <= 0.76;
 
     // If we reach the far edge with moves still remaining, turn around and
     // shift vertically so the return leg stays cleanly separated.
@@ -1721,11 +2320,15 @@ function buildTraverseSequence(
       0.06 * aspect,
       (targetEndX - cur.x) * currentDir * aspect,
     );
-    const desiredStepDiff = isCruxZone
-      ? clamp(targetDiff + 0.35 * intensity, 1, 5)
-      : targetDiff;
+    const desiredStepDiff = stepDesiredDifficulty(
+      targetDiff,
+      progress,
+      profile,
+      intensity,
+      true,
+    );
     const stepIdealReach = clamp(
-      idealReach * (isCruxZone ? 1 + 0.12 * intensity : 1),
+      idealReach * stepReachFactor(progress, profile, intensity, true),
       minReach,
       maxReach * 0.96,
     );
@@ -1791,28 +2394,38 @@ function buildTraverseSequence(
           ? clamp(cur.y + bounceOffsetY, 0.16, 0.56)
           : cur.y;
         const verticalFit = 1 - Math.abs(h.y - desiredY) / 0.2;
-        const verticalVariety = Math.min(0.24, Math.abs(dyUp) * 1.8);
+        const verticalVariety = Math.min(0.38, Math.abs(dyUp) * 2.6);
+        // No constant upward bias: traverses used to creep up in the same
+        // diagonal every time. Only the bounce-back leg keeps a direction.
         const upwardBias =
-          h.y > 0.16 && dyUp > 0.02
-            ? Math.min(0.26, dyUp * 2.1)
-            : dyUp < -0.02 && bounced && bounceOffsetY > 0
-              ? 0.2
-              : 0;
-        const diversityPenalty = (usageCount.get(h.id) ?? 0) * 0.18;
+          dyUp < -0.02 && bounced && bounceOffsetY > 0 ? 0.2 : 0;
+        const diversityPenalty = (usageCount.get(h.id) ?? 0) * 0.35;
+        const directionScore = directionDiversityScore(
+          sequence,
+          1,
+          reach,
+          aspect,
+          true,
+          geometry,
+        );
+        const profileBiasScore =
+          profile.directionBias * clamp(dyUp / 0.06, -1, 1) * 0.22;
 
         result.push({
           item: h,
           score:
-            diffScore * 1.85 +
+            diffScore * (3.1 - intensity * 1.1) +
             reachScore * 1.45 +
             clumpPenalty +
-            forwardFit * 0.65 +
-            directionBias * 0.5 +
-            verticalFit * 0.25 +
+            forwardFit * 0.55 +
+            directionBias * 0.35 +
+            verticalFit * 0.12 +
             verticalVariety +
-            upwardBias -
+            upwardBias +
+            directionScore +
+            profileBiasScore -
             diversityPenalty +
-            rng() * 0.22,
+            (rng() - 0.5) * (0.5 + intensity * 0.45),
         });
       }
       return result;
@@ -1823,7 +2436,7 @@ function buildTraverseSequence(
       candidates = collectCandidates(maxReach * 1.35);
     }
 
-    const next = pickWeightedTop(candidates, rng, 3, 0.36);
+    const next = pickWeightedTop(candidates, rng, 6, 0.38 + intensity * 0.25);
     if (!next) {
       // If no forward hold exists before hitting the edge, try turning around once
       if (!bounced && remaining > 1) {
@@ -1871,7 +2484,31 @@ function buildTraverseSequence(
   for (const f of feet) {
     points.push({ x: f.x, y: f.y, state: 'foot' });
   }
-  return { points, quality };
+  const hardConstraintsOk = passesHardConstraints(
+    sequence,
+    1,
+    feet,
+    true,
+    startBandMinRelY,
+    maxReach,
+    aspect,
+    geometry,
+  );
+  if (!hardConstraintsOk) return null;
+  return {
+    points,
+    quality,
+    estimatedDifficulty: estimateSequenceDifficulty(
+      sequence,
+      1,
+      true,
+      aspect,
+      geometry,
+    ),
+    targetDifficulty: targetDiff,
+    directionPattern: directionPatternOf(sequence, 1, aspect, geometry),
+    hardConstraintsOk,
+  };
 }
 
 /**
@@ -1936,27 +2573,37 @@ export function generateSprayWallRoutes(
   const acceptedPoints: TopoPoint[][] = existingPaths.map(
     (p) => p.points ?? [],
   );
+  const acceptedPatterns: number[][] = acceptedPoints.map((points) =>
+    directionPatternFromPoints(points, aspect),
+  );
   const proposals: GeneratedRouteProposal[] = [];
 
   let boulderIndex = 1;
   let traverseIndex = 1;
 
+  // Generate-and-evaluate budget: several candidates per requested route,
+  // scaled down for large batches so total generation time stays bounded.
+  const targetCandidates =
+    config.totalCount <= 10 ? 6 : config.totalCount <= 25 ? 4 : 3;
+  const maxAttempts = targetCandidates * 5;
+
   for (const job of jobs) {
-    let bestCandidate: SequenceCandidateResult | null = null;
-    let validFound = 0;
-    const maxAttempts = 14;
-    const targetCandidates = 4;
+    const candidates: SequenceCandidateResult[] = [];
 
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      // Bias move counts towards the lower half of the configured range
+      // (more strongly on traverses): route length is fatigue, and always
+      // drawing the longest routes made grades feel harder than labelled.
+      const moveDraw = Math.pow(rng(), job.isTraverse ? 1.45 : 1.2);
       const targetMoves = job.isTraverse
         ? Math.round(
             config.minTraverseMoves +
-              rng() *
+              moveDraw *
                 Math.max(0, config.maxTraverseMoves - config.minTraverseMoves),
           )
         : Math.round(
             config.minBoulderMoves +
-              rng() *
+              moveDraw *
                 Math.max(0, config.maxBoulderMoves - config.minBoulderMoves),
           );
 
@@ -1982,24 +2629,39 @@ export function generateSprayWallRoutes(
             geometry,
           );
 
-      if (!candidate) continue;
+      if (!candidate || !candidate.hardConstraintsOk) continue;
 
       const isDuplicate = acceptedPoints.some(
         (existing) => pathSimilarity(candidate.points, existing) > 0.7,
       );
       if (isDuplicate) continue;
 
-      validFound++;
-      if (!bestCandidate || candidate.quality > bestCandidate.quality) {
-        bestCandidate = candidate;
-      }
-      if (validFound >= targetCandidates) break;
+      candidates.push(candidate);
+      if (candidates.length >= targetCandidates) break;
     }
 
+    // Generate-and-evaluate selection, weighted rather than winner-takes-all
+    // (best-of-N alone homogenised routes towards one pattern): quality,
+    // closeness of the estimated whole-route difficulty to the grade, and
+    // diversity against routes already accepted in this batch.
+    const bestCandidate = pickWeightedTop(
+      candidates.map((candidate) => ({
+        item: candidate,
+        score: candidateSelectionScore(
+          candidate,
+          acceptedPoints,
+          acceptedPatterns,
+        ),
+      })),
+      rng,
+      4,
+      0.55,
+    );
     if (!bestCandidate) continue;
     const points = bestCandidate.points;
 
     acceptedPoints.push(points);
+    acceptedPatterns.push(bestCandidate.directionPattern);
     const matchedHolds: DetectedHold[] = [];
     for (const pt of points) {
       const matched = holds.find((h) => dist(h, pt) < 0.005);
@@ -2097,11 +2759,13 @@ export function generateSingleSprayWallRoute(
     25,
   );
 
-  let bestUnique: SequenceCandidateResult | null = null;
-  let bestFallback: SequenceCandidateResult | null = null;
-  let uniqueFound = 0;
-  const maxAttempts = 28;
-  const targetUniqueCandidates = 8;
+  const uniqueCandidates: SequenceCandidateResult[] = [];
+  const fallbackCandidates: SequenceCandidateResult[] = [];
+  const existingPatterns = existingPointSets.map((points) =>
+    directionPatternFromPoints(points, aspect),
+  );
+  const maxAttempts = 36;
+  const targetUniqueCandidates = 6;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const candidate = options.isTraverse
@@ -2125,25 +2789,39 @@ export function generateSingleSprayWallRoute(
           aspect,
           geometry,
         );
-    if (!candidate) continue;
+    if (!candidate || !candidate.hardConstraintsOk) continue;
 
-    if (!bestFallback || candidate.quality > bestFallback.quality) {
-      bestFallback = candidate;
-    }
+    fallbackCandidates.push(candidate);
 
     const isDuplicate = existingPointSets.some(
       (prev) => pathSimilarity(prev, candidate.points) > 0.72,
     );
     if (!isDuplicate) {
-      uniqueFound++;
-      if (!bestUnique || candidate.quality > bestUnique.quality) {
-        bestUnique = candidate;
-      }
-      if (uniqueFound >= targetUniqueCandidates) break;
+      uniqueCandidates.push(candidate);
+      if (uniqueCandidates.length >= targetUniqueCandidates) break;
     }
   }
 
-  const chosen = bestUnique ?? bestFallback;
+  // Generate-and-evaluate selection (see generateSprayWallRoutes), weighted
+  // among good candidates: always returning the single best-scoring one
+  // made repeated generations converge on the same route pattern.
+  const pickFrom = (
+    pool: SequenceCandidateResult[],
+  ): SequenceCandidateResult | null =>
+    pickWeightedTop(
+      pool.map((candidate) => ({
+        item: candidate,
+        score: candidateSelectionScore(
+          candidate,
+          existingPointSets,
+          existingPatterns,
+        ),
+      })),
+      rng,
+      5,
+      0.55,
+    );
+  const chosen = pickFrom(uniqueCandidates) ?? pickFrom(fallbackCandidates);
   if (!chosen) return null;
   const points = chosen.points;
 
