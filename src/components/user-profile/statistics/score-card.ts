@@ -1,7 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, input } from '@angular/core';
 
-import { TuiHint } from '@taiga-ui/core';
+import { TuiHint, tuiHintOptionsProvider } from '@taiga-ui/core';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -276,6 +276,7 @@ import { StatsRouteHintComponent } from './stats-route-hint';
   host: {
     class: 'block w-full min-w-0',
   },
+  providers: [tuiHintOptionsProvider({ hideDelay: 600 })],
 })
 export class UserProfileStatsScoreComponent {
   totalScore = input.required<number>();

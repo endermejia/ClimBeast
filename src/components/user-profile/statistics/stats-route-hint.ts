@@ -28,7 +28,10 @@ import { AscentCountDirective } from '../../../directives/ascent-count.directive
 
       @let list = routes() ?? [];
       @if (list.length > 0) {
-        <tui-scrollbar class="trend-scroll">
+        <tui-scrollbar
+          class="trend-scroll"
+          [class.trend-scroll--scrollable]="list.length > 9"
+        >
           <div class="trend-routes">
             @for (route of list; track $index) {
               <div class="trend-route-row">
@@ -98,10 +101,10 @@ import { AscentCountDirective } from '../../../directives/ascent-count.directive
       display: flex;
       flex-direction: column;
       gap: 0.25rem;
-      padding-right: 1.25rem;
+      padding-right: 1rem;
     }
     .trend-hint--compact .trend-routes {
-      padding-right: 0;
+      padding-right: 0.75rem;
     }
     .trend-route-row {
       display: flex;
@@ -146,7 +149,27 @@ import { AscentCountDirective } from '../../../directives/ascent-count.directive
       opacity: 0.6;
     }
     .trend-scroll {
+      display: flex;
+      width: 100%;
       max-height: 250px;
+    }
+    .trend-scroll--scrollable {
+      height: 250px;
+      mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        #000 84%,
+        transparent 100%
+      );
+    }
+    .trend-scroll ::ng-deep tui-scroll-controls {
+      color: currentColor;
+    }
+    .trend-scroll--scrollable ::ng-deep .t-hover-mode {
+      opacity: 1 !important;
+    }
+    .trend-scroll ::ng-deep .t-thumb {
+      opacity: calc(0.45 * var(--t-opacity));
     }
   `,
 })

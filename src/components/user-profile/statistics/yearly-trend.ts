@@ -6,6 +6,7 @@ import {
   TuiLineChart,
   TuiLineChartHint,
 } from '@taiga-ui/addon-charts';
+import { tuiHintOptionsProvider } from '@taiga-ui/core';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
@@ -82,6 +83,7 @@ import { StatsRouteHintComponent } from './stats-route-hint';
   host: {
     class: 'block w-full min-w-0',
   },
+  providers: [tuiHintOptionsProvider({ hideDelay: 600 })],
 })
 export class UserProfileStatsTrendsComponent {
   trendData = input.required<TrendData>();

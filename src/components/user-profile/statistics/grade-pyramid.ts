@@ -1,7 +1,7 @@
 import { LowerCasePipe } from '@angular/common';
 import { Component, input, model } from '@angular/core';
 
-import { TuiButton, TuiHint } from '@taiga-ui/core';
+import { TuiButton, TuiHint, tuiHintOptionsProvider } from '@taiga-ui/core';
 import { TuiSkeleton } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
@@ -138,6 +138,7 @@ import { StatsRouteHintComponent } from './stats-route-hint';
   host: {
     class: 'block w-full min-w-0 xl:h-full',
   },
+  providers: [tuiHintOptionsProvider({ hideDelay: 600 })],
 })
 export class UserProfileStatsPyramidComponent {
   protected readonly skeletonWidths = [20, 35, 55, 75, 95, 80, 60, 40];
