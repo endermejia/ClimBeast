@@ -3,8 +3,10 @@ import { inject, Injectable } from '@angular/core';
 import { DetectedHold } from '../models';
 
 import {
+  calibrateHoldsVisually,
   computeLetterbox,
   decodeYoloHoldsOutput,
+  PixelBuffer,
   YOLO_HOLDS_INPUT_SIZE,
 } from '../utils';
 
@@ -31,8 +33,7 @@ export class HoldDetectorService {
   private readonly isBrowser = inject(IS_BROWSER);
 
   private ortModulePromise: Promise<OrtModule> | null = null;
-  private sessionPromise: Promise<OrtSession> | null = null;
-  private loadedModelUrl: string | null = null;
+  private readonly sessions = new Map<string, Promise<OrtSession>>();
 
   readonly defaultModelUrl = '/models/holds-yolov8n.onnx';
 
@@ -48,22 +49,22 @@ export class HoldDetectorService {
   }
 
   private async getSession(modelUrl: string): Promise<OrtSession> {
-    if (this.sessionPromise && this.loadedModelUrl === modelUrl) {
-      return this.sessionPromise;
+    const existing = this.sessions.get(modelUrl);
+    if (existing) {
+      return existing;
     }
-    this.loadedModelUrl = modelUrl;
-    this.sessionPromise = (async () => {
+    const promise = (async () => {
       const ort = await this.getOrt();
       return ort.InferenceSession.create(modelUrl, {
         executionProviders: ['wasm'],
         graphOptimizationLevel: 'all',
       });
     })();
+    this.sessions.set(modelUrl, promise);
     try {
-      return await this.sessionPromise;
+      return await promise;
     } catch (err) {
-      this.sessionPromise = null;
-      this.loadedModelUrl = null;
+      this.sessions.delete(modelUrl);
       throw err;
     }
   }
@@ -119,6 +120,33 @@ export class HoldDetectorService {
     return tensorData;
   }
 
+  private extractAnalysisPixels(
+    img: HTMLImageElement,
+    maxWidth = 1024,
+  ): PixelBuffer | null {
+    try {
+      const srcW = img.naturalWidth || img.width;
+      const srcH = img.naturalHeight || img.height;
+      if (srcW < 16 || srcH < 16) return null;
+
+      const scale = Math.min(1, maxWidth / srcW);
+      const width = Math.max(16, Math.round(srcW * scale));
+      const height = Math.max(16, Math.round(srcH * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+
+      ctx.drawImage(img, 0, 0, width, height);
+      const { data } = ctx.getImageData(0, 0, width, height);
+      return { data, width, height };
+    } catch {
+      return null;
+    }
+  }
+
   async detectFromImageUrl(
     imageUrl: string,
     options: HoldDetectionOptions = {},
@@ -158,13 +186,19 @@ export class HoldDetectorService {
     const numPredictions = dims[2] ?? Math.floor(outputTensor.data.length / 5);
     const floatData = outputTensor.data as Float32Array;
 
-    return decodeYoloHoldsOutput(floatData, numPredictions, {
-      srcWidth: img.naturalWidth || img.width,
-      srcHeight: img.naturalHeight || img.height,
+    const srcWidth = img.naturalWidth || img.width;
+    const srcHeight = img.naturalHeight || img.height;
+    const detected = decodeYoloHoldsOutput(floatData, numPredictions, {
+      srcWidth,
+      srcHeight,
       inputSize,
       confThreshold: options.confThreshold ?? 0.25,
       iouThreshold: options.iouThreshold ?? 0.45,
       maxDetections: options.maxDetections ?? 600,
     });
+
+    const analysisPixels = this.extractAnalysisPixels(img);
+    const aspect = srcWidth / Math.max(1, srcHeight);
+    return calibrateHoldsVisually(detected, analysisPixels, aspect);
   }
 }

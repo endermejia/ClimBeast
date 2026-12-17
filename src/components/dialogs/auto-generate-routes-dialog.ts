@@ -17,6 +17,7 @@ import {
   TuiDropdown,
   TuiIcon,
   TuiLabel,
+  TuiLoader,
   TuiScrollbar,
   TuiTextfield,
 } from '@taiga-ui/core';
@@ -25,12 +26,12 @@ import {
   TuiDataListWrapper,
   TuiInputNumber,
   TuiSelect,
-  TuiSkeleton,
 } from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { AppDialogsService } from '../../services/app-dialogs.service';
 import {
   HoldDetectionStage,
   HoldDetectorService,
@@ -54,6 +55,7 @@ import {
 
 import {
   AI_SELECTABLE_GRADES,
+  calculateViewerMaxScale,
   computeCircleToCircleSegments,
   computeRouteRenderMetrics,
   computeTopoPointPillRect,
@@ -79,6 +81,8 @@ export interface AutoGenerateRoutesDialogData {
 }
 
 type WizardStep = 'holds' | 'routes';
+type HoldLevelOption = 'easy' | 'medium' | 'hard' | 'foot';
+type HoldColorValue = 1 | 2 | 3 | 4 | 5 | 'foot';
 
 const DIFFICULTY_COLORS: Record<number, string> = {
   1: '#22c55e',
@@ -87,6 +91,58 @@ const DIFFICULTY_COLORS: Record<number, string> = {
   4: '#f97316',
   5: '#ef4444',
 };
+
+const HOLD_COLOR_OPTIONS: readonly {
+  value: HoldColorValue;
+  color: string;
+  dashed?: boolean;
+  labelKey: string;
+}[] = [
+  { value: 1, color: DIFFICULTY_COLORS[1], labelKey: 'autoRoutes.legendEasy' },
+  { value: 2, color: DIFFICULTY_COLORS[2], labelKey: 'autoRoutes.legendEasy' },
+  {
+    value: 3,
+    color: DIFFICULTY_COLORS[3],
+    labelKey: 'autoRoutes.legendMedium',
+  },
+  { value: 4, color: DIFFICULTY_COLORS[4], labelKey: 'autoRoutes.legendHard' },
+  { value: 5, color: DIFFICULTY_COLORS[5], labelKey: 'autoRoutes.legendHard' },
+  {
+    value: 'foot',
+    color: POINT_STATE_COLORS.foot,
+    dashed: true,
+    labelKey: 'topos.legend.foot',
+  },
+];
+
+const HOLD_LEVEL_OPTIONS: readonly {
+  value: HoldLevelOption;
+  color: string;
+  dashed?: boolean;
+  labelKey: string;
+}[] = [
+  {
+    value: 'easy',
+    color: DIFFICULTY_COLORS[1],
+    labelKey: 'autoRoutes.legendEasy',
+  },
+  {
+    value: 'medium',
+    color: DIFFICULTY_COLORS[3],
+    labelKey: 'autoRoutes.legendMedium',
+  },
+  {
+    value: 'hard',
+    color: DIFFICULTY_COLORS[5],
+    labelKey: 'autoRoutes.legendHard',
+  },
+  {
+    value: 'foot',
+    color: POINT_STATE_COLORS.foot,
+    dashed: true,
+    labelKey: 'topos.legend.foot',
+  },
+];
 
 @Component({
   selector: 'app-auto-generate-routes-dialog',
@@ -102,9 +158,9 @@ const DIFFICULTY_COLORS: Record<number, string> = {
     TuiIcon,
     TuiInputNumber,
     TuiLabel,
+    TuiLoader,
     TuiScrollbar,
     TuiSelect,
-    TuiSkeleton,
     TuiTextfield,
   ],
   styles: `
@@ -124,61 +180,29 @@ const DIFFICULTY_COLORS: Record<number, string> = {
         class="flex-1 min-h-0 flex flex-col gap-3 p-3 sm:p-4 overflow-hidden"
       >
         @if (step() === 'holds') {
-          <!-- Hold editor toolbar & visual legend -->
+          <!-- Hold editor toolbar -->
           <div class="flex flex-wrap items-center justify-between gap-2">
             @if (isEraserMode()) {
-              <p class="text-xs opacity-80">
-                {{ eraserHintKey() | translate }}
-              </p>
-            } @else {
-              <div class="flex flex-col gap-1 min-w-0">
-                <div
-                  class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
-                >
-                  <div class="flex items-center gap-1 shrink-0">
-                    <span
-                      class="w-2.5 h-2.5 rounded-full bg-[#22c55e] inline-block shrink-0"
-                    ></span>
-                    <span>{{ 'autoRoutes.legendEasy' | translate }}</span>
-                  </div>
-                  <tui-icon
-                    icon="@tui.chevron-right"
-                    class="text-[10px] opacity-35 shrink-0"
-                  />
-                  <div class="flex items-center gap-1 shrink-0">
-                    <span
-                      class="w-2.5 h-2.5 rounded-full bg-[#eab308] inline-block shrink-0"
-                    ></span>
-                    <span>{{ 'autoRoutes.legendMedium' | translate }}</span>
-                  </div>
-                  <tui-icon
-                    icon="@tui.chevron-right"
-                    class="text-[10px] opacity-35 shrink-0"
-                  />
-                  <div class="flex items-center gap-1 shrink-0">
-                    <span
-                      class="w-2.5 h-2.5 rounded-full bg-[#ef4444] inline-block shrink-0"
-                    ></span>
-                    <span>{{ 'autoRoutes.legendHard' | translate }}</span>
-                  </div>
-                  <tui-icon
-                    icon="@tui.chevron-right"
-                    class="text-[10px] opacity-35 shrink-0"
-                  />
-                  <div class="flex items-center gap-1 shrink-0">
-                    <span
-                      class="w-2.5 h-2.5 rounded-full border-2 border-dashed border-[#EAB308] inline-block shrink-0"
-                    ></span>
-                    <span>{{ 'topos.legend.foot' | translate }}</span>
-                  </div>
-                </div>
-                <p class="text-[11px] opacity-70">
-                  {{ holdsHintKey() | translate }}
-                </p>
+              <div class="flex items-center gap-1.5 text-xs opacity-80 min-w-0">
+                <tui-icon icon="@tui.eraser" class="text-sm shrink-0" />
+                <span>{{ eraserHintKey() | translate }}</span>
               </div>
             }
 
-            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 ml-auto">
+              <button
+                tuiIconButton
+                type="button"
+                size="s"
+                appearance="secondary"
+                iconStart="@tui.circle-help"
+                [title]="'topos.editor.instructions' | translate"
+                [attr.aria-label]="'topos.editor.instructions' | translate"
+                [disabled]="isLoadingHolds() || isDetecting()"
+                (click.zoneless)="openInstructions()"
+              >
+                {{ 'topos.editor.instructions' | translate }}
+              </button>
               <button
                 tuiIconButton
                 type="button"
@@ -200,14 +224,10 @@ const DIFFICULTY_COLORS: Record<number, string> = {
                 size="s"
                 [appearance]="isEraserMode() ? 'accent' : 'secondary'"
                 iconStart="@tui.eraser"
-                [title]="'autoRoutes.eraserAction' | translate"
-                [attr.aria-label]="'autoRoutes.eraserAction' | translate"
                 [disabled]="isDetecting() || isSaving() || holds().length === 0"
                 (click.zoneless)="toggleEraserMode()"
               >
-                <span class="hidden sm:inline">{{
-                  'autoRoutes.eraserAction' | translate
-                }}</span>
+                {{ 'autoRoutes.eraserAction' | translate }}
               </button>
               <button
                 tuiButton
@@ -215,32 +235,11 @@ const DIFFICULTY_COLORS: Record<number, string> = {
                 size="s"
                 appearance="secondary"
                 iconStart="@tui.scan-search"
-                [title]="'autoRoutes.detectHolds' | translate"
-                [attr.aria-label]="'autoRoutes.detectHolds' | translate"
                 [disabled]="isDetecting() || isSaving()"
-                (click.zoneless)="runDetection()"
+                (click.zoneless)="confirmRunDetection()"
               >
-                <span class="hidden sm:inline">{{
-                  'autoRoutes.detectHolds' | translate
-                }}</span>
+                {{ 'autoRoutes.detectHolds' | translate }}
               </button>
-              @if (holds().length > 0 && hasExistingRoutes()) {
-                <button
-                  tuiButton
-                  type="button"
-                  size="s"
-                  appearance="flat"
-                  iconStart="@tui.refresh-cw"
-                  [title]="'autoRoutes.recalibrate' | translate"
-                  [attr.aria-label]="'autoRoutes.recalibrate' | translate"
-                  [disabled]="isDetecting() || isRecalibrating()"
-                  (click.zoneless)="recalibrateFromAscents()"
-                >
-                  <span class="hidden sm:inline">{{
-                    'autoRoutes.recalibrate' | translate
-                  }}</span>
-                </button>
-              }
             </div>
           </div>
 
@@ -259,10 +258,10 @@ const DIFFICULTY_COLORS: Record<number, string> = {
           >
             @if (isLoadingHolds() || isDetecting()) {
               <div
-                class="w-full h-full flex flex-col items-center justify-center gap-2 p-6 text-center"
+                class="w-full h-full flex flex-col items-center justify-center gap-4 p-6 text-center"
               >
-                <div [tuiSkeleton]="true" class="w-full h-48 rounded-xl"></div>
-                <span class="text-sm font-medium opacity-80">
+                <tui-loader size="xl" />
+                <span class="text-base sm:text-lg font-medium opacity-85">
                   {{ detectionStatusKey() | translate }}
                 </span>
               </div>
@@ -302,8 +301,13 @@ const DIFFICULTY_COLORS: Record<number, string> = {
                     @for (h of renderedHolds(); track h.id) {
                       <g
                         class="transition-opacity"
-                        [class.cursor-pointer]="!isEraserMode()"
+                        [class.cursor-pointer]="
+                          !isEraserMode() && !h.isSelected
+                        "
+                        [class.cursor-move]="!isEraserMode() && h.isSelected"
                         [attr.opacity]="h.opacity"
+                        (mousedown.zoneless)="onHoldMouseDown(h.hold, $event)"
+                        (touchstart.zoneless)="onHoldTouchStart(h.hold, $event)"
                         (click.zoneless)="onHoldClick(h.hold, $event)"
                         (contextmenu)="onHoldContextMenu(h.hold, $event)"
                         (wheel.zoneless)="onHoldWheel(h.hold, $event)"
@@ -324,7 +328,7 @@ const DIFFICULTY_COLORS: Record<number, string> = {
                           [attr.r]="h.r"
                           [attr.stroke]="h.inEraser ? '#ef4444' : h.stroke"
                           [attr.stroke-dasharray]="h.dash"
-                          [attr.stroke-width]="h.isSelected ? 4.5 : 3"
+                          [attr.stroke-width]="h.strokeW"
                           fill="transparent"
                         />
                       </g>
@@ -368,7 +372,7 @@ const DIFFICULTY_COLORS: Record<number, string> = {
                   size="xs"
                   appearance="primary-grayscale"
                   iconStart="@tui.zoom-in"
-                  [disabled]="zoomScale() >= 6"
+                  [disabled]="zoomScale() >= maxZoomScale()"
                   (click.zoneless)="zoomStep(0.5)"
                 >
                   +
@@ -431,45 +435,243 @@ const DIFFICULTY_COLORS: Record<number, string> = {
                   </button>
                 </div>
               } @else if (selectedHold(); as sh) {
+                @if (!isDraggingHold() && selectedHoldBarsPos(); as bars) {
+                  <!-- Color bar floating above the selected hold -->
+                  <div
+                    class="absolute z-20 -translate-x-1/2 flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-(--tui-background-elevation-1)/95 border border-(--tui-border-normal) shadow-md"
+                    [style.left.px]="bars.colorLeft"
+                    [style.top.px]="bars.colorTop"
+                    (mousedown.zoneless)="$event.stopPropagation()"
+                    (click.zoneless)="$event.stopPropagation()"
+                    (wheel.zoneless)="$event.stopPropagation()"
+                  >
+                    @for (opt of holdColorOptions; track opt.value) {
+                      <button
+                        tuiButton
+                        type="button"
+                        size="xs"
+                        [appearance]="
+                          selectedHoldColor() === opt.value
+                            ? 'secondary-grayscale'
+                            : 'flat-grayscale'
+                        "
+                        [title]="opt.labelKey | translate"
+                        [attr.aria-label]="opt.labelKey | translate"
+                        (click.zoneless)="setHoldColor(sh.id, opt.value)"
+                      >
+                        <span
+                          class="w-3 h-3 rounded-full inline-block shrink-0"
+                          [class.border-2]="opt.dashed"
+                          [class.border-dashed]="opt.dashed"
+                          [style.background]="
+                            opt.dashed ? 'transparent' : opt.color
+                          "
+                          [style.border-color]="
+                            opt.dashed ? opt.color : 'transparent'
+                          "
+                        ></span>
+                      </button>
+                    }
+                  </div>
+
+                  <!-- Actions bar floating below the selected hold: size and delete -->
+                  <div
+                    class="absolute z-20 -translate-x-1/2 flex items-center gap-1 px-2 py-1 rounded-full bg-(--tui-background-elevation-1)/95 border border-(--tui-border-normal) shadow-md"
+                    [style.left.px]="bars.actionsLeft"
+                    [style.top.px]="bars.actionsTop"
+                    (mousedown.zoneless)="$event.stopPropagation()"
+                    (click.zoneless)="$event.stopPropagation()"
+                    (wheel.zoneless)="$event.stopPropagation()"
+                  >
+                    <button
+                      tuiIconButton
+                      type="button"
+                      size="xs"
+                      appearance="flat"
+                      iconStart="@tui.minus"
+                      [disabled]="!selectedHoldCanShrink()"
+                      (click.zoneless)="resizeHold(sh.id, 0.85)"
+                    >
+                      -
+                    </button>
+                    <span class="text-xs font-medium px-1 tabular-nums">
+                      {{ selectedHoldSizeLabel() }}
+                    </span>
+                    <button
+                      tuiIconButton
+                      type="button"
+                      size="xs"
+                      appearance="flat"
+                      iconStart="@tui.plus"
+                      [disabled]="!selectedHoldCanGrow()"
+                      (click.zoneless)="resizeHold(sh.id, 1.18)"
+                    >
+                      +
+                    </button>
+                    <button
+                      tuiIconButton
+                      type="button"
+                      size="xs"
+                      appearance="flat-destructive"
+                      iconStart="@tui.trash"
+                      (click.zoneless)="deleteHold(sh.id)"
+                    >
+                      {{ 'delete' | translate }}
+                    </button>
+                  </div>
+                }
+              }
+
+              <!-- Structured instructions modal overlay (shown at start, reopenable via ?) -->
+              @if (showInstructionsOverlay()) {
                 <div
-                  class="absolute left-1/2 -translate-x-1/2 bottom-3 z-10 flex items-center gap-1 px-2 py-1 rounded-full bg-(--tui-background-elevation-1)/95 border border-(--tui-border-normal) shadow-md"
+                  class="absolute inset-0 z-40 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs"
                   (mousedown.zoneless)="$event.stopPropagation()"
+                  (touchstart.zoneless)="$event.stopPropagation()"
                   (click.zoneless)="$event.stopPropagation()"
-                  (wheel.zoneless)="$event.stopPropagation()"
                 >
-                  <button
-                    tuiIconButton
-                    type="button"
-                    size="xs"
-                    appearance="flat"
-                    iconStart="@tui.minus"
-                    (click.zoneless)="resizeHold(sh.id, 0.85)"
+                  <div
+                    class="w-full max-w-md max-h-full overflow-hidden rounded-2xl bg-(--tui-background-base) border border-(--tui-border-normal) shadow-2xl p-5 flex flex-col gap-4"
                   >
-                    -
-                  </button>
-                  <span class="text-xs font-medium px-1 tabular-nums">
-                    {{ selectedHoldSizeLabel() }}
-                  </span>
-                  <button
-                    tuiIconButton
-                    type="button"
-                    size="xs"
-                    appearance="flat"
-                    iconStart="@tui.plus"
-                    (click.zoneless)="resizeHold(sh.id, 1.18)"
-                  >
-                    +
-                  </button>
-                  <button
-                    tuiIconButton
-                    type="button"
-                    size="xs"
-                    appearance="flat-destructive"
-                    iconStart="@tui.trash"
-                    (click.zoneless)="deleteHold(sh.id)"
-                  >
-                    {{ 'delete' | translate }}
-                  </button>
+                    <h2
+                      class="shrink-0 text-lg font-bold m-0 flex items-center gap-2"
+                    >
+                      <tui-icon icon="@tui.circle-help" class="text-xl" />
+                      <span>{{
+                        'autoRoutes.instructionsTitle' | translate
+                      }}</span>
+                    </h2>
+
+                    <tui-scrollbar class="flex-1 min-h-0">
+                      <div
+                        class="flex flex-col gap-3 text-xs text-(--tui-text-secondary) pr-1"
+                      >
+                        <div class="flex items-start gap-2.5">
+                          <tui-icon
+                            icon="@tui.mouse-pointer-click"
+                            class="mt-0.5 shrink-0 opacity-75"
+                          />
+                          <div class="flex-1 flex flex-col gap-1.5 min-w-0">
+                            <span
+                              class="font-semibold text-(--tui-text-primary)"
+                            >
+                              {{ 'autoRoutes.helpDifficultyTitle' | translate }}
+                            </span>
+                            <span>{{
+                              helpDifficultyDescKey() | translate
+                            }}</span>
+                            <div
+                              class="flex items-center flex-wrap gap-x-2 gap-y-1 pt-0.5"
+                            >
+                              @for (
+                                opt of holdLevelOptions;
+                                track opt.value;
+                                let last = $last
+                              ) {
+                                <span class="inline-flex items-center gap-1">
+                                  <span
+                                    class="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+                                    [class.border-2]="opt.dashed"
+                                    [class.border-dashed]="opt.dashed"
+                                    [style.background]="
+                                      opt.dashed ? 'transparent' : opt.color
+                                    "
+                                    [style.border-color]="
+                                      opt.dashed ? opt.color : 'transparent'
+                                    "
+                                  ></span>
+                                  <span>{{ opt.labelKey | translate }}</span>
+                                </span>
+                                @if (!last) {
+                                  <tui-icon
+                                    icon="@tui.chevron-right"
+                                    class="text-[10px] opacity-35 shrink-0"
+                                  />
+                                }
+                              }
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="flex items-start gap-2.5">
+                          <tui-icon
+                            icon="@tui.mouse-pointer-2"
+                            class="mt-0.5 shrink-0 opacity-75"
+                          />
+                          <div class="flex-1 flex flex-col gap-0.5 min-w-0">
+                            <span
+                              class="font-semibold text-(--tui-text-primary)"
+                            >
+                              {{ 'autoRoutes.helpAddTitle' | translate }}
+                            </span>
+                            <span>{{ helpAddDescKey() | translate }}</span>
+                          </div>
+                        </div>
+
+                        <div class="flex items-start gap-2.5">
+                          <tui-icon
+                            icon="@tui.maximize-2"
+                            class="mt-0.5 shrink-0 opacity-75"
+                          />
+                          <div class="flex-1 flex flex-col gap-0.5 min-w-0">
+                            <span
+                              class="font-semibold text-(--tui-text-primary)"
+                            >
+                              {{ 'autoRoutes.helpResizeTitle' | translate }}
+                            </span>
+                            <span>{{ helpResizeDescKey() | translate }}</span>
+                          </div>
+                        </div>
+
+                        <div class="flex items-start gap-2.5">
+                          <tui-icon
+                            icon="@tui.trash"
+                            class="mt-0.5 shrink-0 opacity-75"
+                          />
+                          <div class="flex-1 flex flex-col gap-0.5 min-w-0">
+                            <span
+                              class="font-semibold text-(--tui-text-primary)"
+                            >
+                              {{ 'autoRoutes.helpDeleteTitle' | translate }}
+                            </span>
+                            <span>{{ helpDeleteDescKey() | translate }}</span>
+                          </div>
+                        </div>
+
+                        <div class="flex items-start gap-2.5">
+                          <tui-icon
+                            icon="@tui.move"
+                            class="mt-0.5 shrink-0 opacity-75"
+                          />
+                          <div class="flex-1 flex flex-col gap-0.5 min-w-0">
+                            <span
+                              class="font-semibold text-(--tui-text-primary)"
+                            >
+                              {{ 'autoRoutes.helpZoomTitle' | translate }}
+                            </span>
+                            <span>{{ helpZoomDescKey() | translate }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </tui-scrollbar>
+
+                    <button
+                      tuiButton
+                      type="button"
+                      appearance="primary"
+                      size="m"
+                      iconEnd="@tui.arrow-right"
+                      class="w-full shrink-0"
+                      (click.zoneless)="dismissInstructions()"
+                    >
+                      {{
+                        (hasDismissedInstructions()
+                          ? 'close'
+                          : 'autoRoutes.instructionsStart'
+                        ) | translate
+                      }}
+                    </button>
+                  </div>
                 </div>
               }
             }
@@ -684,7 +886,7 @@ const DIFFICULTY_COLORS: Record<number, string> = {
                   size="xs"
                   appearance="primary-grayscale"
                   iconStart="@tui.zoom-in"
-                  [disabled]="previewZoomScale() >= 6"
+                  [disabled]="previewZoomScale() >= previewMaxZoomScale()"
                   (click.zoneless)="previewZoomStep(0.5)"
                 >
                   +
@@ -870,21 +1072,50 @@ const DIFFICULTY_COLORS: Record<number, string> = {
   host: {
     class: 'block',
     '(window:keydown)': 'onKeyDown($event)',
+    '(window:resize)': 'onWindowResize()',
   },
 })
 export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   private readonly ctx =
     injectContext<TuiDialogContext<number, AutoGenerateRoutesDialogData>>();
+  private readonly appDialogs = inject(AppDialogsService);
   private readonly holdDetector = inject(HoldDetectorService);
   private readonly indoor = inject(IndoorService);
   private readonly layoutService = inject(LayoutService);
   private readonly toast = inject(ToastService);
   private readonly unsavedChanges = inject(UnsavedChangesService);
 
-  protected readonly holdsHintKey = computed(() =>
+  protected readonly holdColorOptions = HOLD_COLOR_OPTIONS;
+  protected readonly holdLevelOptions = HOLD_LEVEL_OPTIONS;
+  private readonly viewportResizeTick = signal(0);
+
+  protected readonly showInstructionsOverlay = signal(true);
+  protected readonly hasDismissedInstructions = signal(false);
+
+  protected readonly helpDifficultyDescKey = computed(() =>
     this.layoutService.isMobile()
-      ? 'autoRoutes.holdsHintMobile'
-      : 'autoRoutes.holdsHint',
+      ? 'autoRoutes.helpDifficultyDescMobile'
+      : 'autoRoutes.helpDifficultyDesc',
+  );
+  protected readonly helpAddDescKey = computed(() =>
+    this.layoutService.isMobile()
+      ? 'autoRoutes.helpAddDescMobile'
+      : 'autoRoutes.helpAddDesc',
+  );
+  protected readonly helpResizeDescKey = computed(() =>
+    this.layoutService.isMobile()
+      ? 'autoRoutes.helpResizeDescMobile'
+      : 'autoRoutes.helpResizeDesc',
+  );
+  protected readonly helpDeleteDescKey = computed(() =>
+    this.layoutService.isMobile()
+      ? 'autoRoutes.helpDeleteDescMobile'
+      : 'autoRoutes.helpDeleteDesc',
+  );
+  protected readonly helpZoomDescKey = computed(() =>
+    this.layoutService.isMobile()
+      ? 'autoRoutes.helpZoomDescMobile'
+      : 'autoRoutes.helpZoomDesc',
   );
   protected readonly eraserHintKey = computed(() =>
     this.layoutService.isMobile()
@@ -944,7 +1175,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     this.zoomPosition,
     () => this.getViewerElements(),
     () => 1,
-    () => 6,
+    () => this.getMaxScale(),
   );
 
   protected readonly previewZoomScale = signal(1);
@@ -958,12 +1189,23 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     this.previewZoomPosition,
     () => this.getPreviewViewerElements(),
     () => 1,
-    () => 6,
+    () => this.getPreviewMaxScale(),
   );
+
+  protected readonly maxZoomScale = computed(() => {
+    this.imageAspectRatio();
+    this.viewportResizeTick();
+    return this.getMaxScale();
+  });
+
+  protected readonly previewMaxZoomScale = computed(() => {
+    this.imageAspectRatio();
+    this.viewportResizeTick();
+    return this.getPreviewMaxScale();
+  });
 
   protected readonly isLoadingHolds = signal(true);
   protected readonly isDetecting = signal(false);
-  protected readonly isRecalibrating = signal(false);
   protected readonly isSaving = signal(false);
   protected readonly detectionStage = signal<HoldDetectionStage | null>(null);
   protected readonly imageAspectRatio = signal<number>(1);
@@ -999,15 +1241,118 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     return this.holds().find((h) => h.id === id) ?? null;
   });
 
+  protected readonly selectedHoldColor = computed<HoldColorValue | null>(() => {
+    const sh = this.selectedHold();
+    if (!sh) return null;
+    if (sh.role === 'foot') return 'foot';
+    const eff = Math.min(
+      5,
+      Math.max(1, Math.round(getEffectiveHoldDifficulty(sh))),
+    );
+    return eff as 1 | 2 | 3 | 4 | 5;
+  });
+
+  protected readonly selectedHoldBarsPos = computed<{
+    colorLeft: number;
+    colorTop: number;
+    actionsLeft: number;
+    actionsTop: number;
+  } | null>(() => {
+    const sh = this.selectedHold();
+    if (!sh) return null;
+    const scale = this.zoomScale();
+    const pos = this.zoomPosition();
+    this.imageAspectRatio();
+    this.viewportResizeTick();
+
+    const viewport = this.holdsViewport()?.nativeElement;
+    const img = this.holdsImg()?.nativeElement;
+    if (!viewport || !img || !img.offsetWidth || !img.offsetHeight) return null;
+
+    const vpW = viewport.clientWidth;
+    const vpH = viewport.clientHeight;
+    const imgW = img.offsetWidth;
+    const imgH = img.offsetHeight;
+    const baseLeft = (vpW - imgW) / 2;
+    const baseTop = (vpH - imgH) / 2;
+
+    const holdX = baseLeft + pos.x + sh.x * imgW * scale;
+    const holdY = baseTop + pos.y + sh.y * imgH * scale;
+    const holdR = Math.max(8, ((sh.w * imgW + sh.h * imgH) / 4) * scale);
+
+    const barH = 36;
+    const gap = 8;
+    const margin = 8;
+    const colorHalfW = 112;
+    const actionsHalfW = 88;
+
+    const colorLeft = Math.min(vpW - colorHalfW, Math.max(colorHalfW, holdX));
+    const actionsLeft = Math.min(
+      vpW - actionsHalfW,
+      Math.max(actionsHalfW, holdX),
+    );
+
+    let colorTop = holdY - holdR - barH - gap;
+    let actionsTop = holdY + holdR + gap;
+
+    if (colorTop < margin) {
+      colorTop = margin;
+      actionsTop = Math.max(actionsTop, colorTop + barH + 6);
+    }
+    if (actionsTop + barH > vpH - margin) {
+      actionsTop = Math.max(margin, vpH - barH - margin);
+      colorTop = Math.min(colorTop, actionsTop - barH - 6);
+    }
+    colorTop = Math.max(margin, Math.min(vpH - barH - margin, colorTop));
+    actionsTop = Math.max(margin, Math.min(vpH - barH - margin, actionsTop));
+
+    return {
+      colorLeft: Math.round(colorLeft),
+      colorTop: Math.round(colorTop),
+      actionsLeft: Math.round(actionsLeft),
+      actionsTop: Math.round(actionsTop),
+    };
+  });
+
+  protected readonly selectedHoldLevel = computed<HoldLevelOption | null>(
+    () => {
+      const sh = this.selectedHold();
+      if (!sh) return null;
+      if (sh.role === 'foot') return 'foot';
+      const eff = getEffectiveHoldDifficulty(sh);
+      if (eff <= 2) return 'easy';
+      if (eff <= 3.5) return 'medium';
+      return 'hard';
+    },
+  );
+
+  protected readonly isDraggingHold = signal(false);
+  private draggingHold: {
+    id: string;
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+    hasMoved: boolean;
+    hasSavedSnapshot: boolean;
+  } | null = null;
+  private lastHoldDragEndTime = 0;
+
   protected readonly selectedHoldSizeLabel = computed(() => {
     const sh = this.selectedHold();
     if (!sh) return '';
-    return `${Math.round(((sh.w + sh.h) / 2) * 100)}%`;
+    return `${(((sh.w + sh.h) / 2) * 100).toFixed(1)}%`;
   });
 
-  protected readonly hasExistingRoutes = computed(
-    () => (this.data.existingPaths?.length ?? 0) > 0,
-  );
+  protected readonly selectedHoldCanShrink = computed(() => {
+    const sh = this.selectedHold();
+    return sh ? Math.max(sh.w, sh.h) > 0.0045 : false;
+  });
+
+  protected readonly selectedHoldCanGrow = computed(() => {
+    const sh = this.selectedHold();
+    return sh ? Math.min(sh.w, sh.h) < 0.245 : false;
+  });
 
   protected readonly detectionStatusKey = computed(() => {
     const stage = this.detectionStage();
@@ -1035,9 +1380,14 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         hold.role === 'foot'
           ? POINT_STATE_COLORS.foot
           : (DIFFICULTY_COLORS[effDiff] ?? '#eab308');
-      const r = Math.max(
-        5,
-        Math.min(90, Math.round((hold.w * vw + hold.h * vh) / 4)),
+      const r = Number(
+        Math.max(1.2, Math.min(110, (hold.w * vw + hold.h * vh) / 4)).toFixed(
+          2,
+        ),
+      );
+      const isSelected = !inEraserMode && hold.id === selectedId;
+      const strokeW = Number(
+        Math.min(isSelected ? 4.5 : 3, Math.max(0.8, r * 0.45)).toFixed(2),
       );
       const cx = Math.round(hold.x * vw);
       const cy = Math.round(hold.y * vh);
@@ -1050,16 +1400,17 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         cx,
         cy,
         r,
+        strokeW,
         stroke,
         dash: hold.role === 'foot' ? '6 4' : null,
-        isSelected: !inEraserMode && hold.id === selectedId,
+        isSelected,
         inEraser,
         opacity: inEraserMode
           ? inEraser
             ? 1
             : 0.75
           : selectedId && hold.id !== selectedId
-            ? 0.35
+            ? 0.55
             : 1,
       };
     });
@@ -1174,12 +1525,45 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     return { container, zoomContainer, img };
   }
 
-  zoomStep(delta: number): void {
-    const next = Math.min(
-      6,
-      Math.max(1, Number((this.zoomScale() + delta).toFixed(2))),
+  private getMaxScale(): number {
+    const el = this.getViewerElements();
+    if (!el) return 10;
+    const { container, img } = el;
+    return calculateViewerMaxScale(
+      container.clientWidth || container.offsetWidth,
+      container.clientHeight || container.offsetHeight,
+      img.offsetWidth || img.naturalWidth,
+      img.offsetHeight || img.naturalHeight,
+      img.naturalWidth,
+      img.naturalHeight,
     );
-    if (next <= 1) {
+  }
+
+  private getPreviewMaxScale(): number {
+    const el = this.getPreviewViewerElements();
+    if (!el) return 10;
+    const { container, img } = el;
+    return calculateViewerMaxScale(
+      container.clientWidth || container.offsetWidth,
+      container.clientHeight || container.offsetHeight,
+      img.offsetWidth || img.naturalWidth,
+      img.offsetHeight || img.naturalHeight,
+      img.naturalWidth,
+      img.naturalHeight,
+    );
+  }
+
+  zoomStep(delta: number): void {
+    const current = this.zoomScale();
+    const maxScale = this.getMaxScale();
+    const next = Math.min(
+      maxScale,
+      Math.max(
+        1,
+        Number((delta > 0 ? current * 1.45 : current / 1.45).toFixed(2)),
+      ),
+    );
+    if (next <= 1.05) {
       this.zoomPan.resetZoom();
     } else {
       this.zoomScale.set(next);
@@ -1187,11 +1571,16 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   }
 
   previewZoomStep(delta: number): void {
+    const current = this.previewZoomScale();
+    const maxScale = this.getPreviewMaxScale();
     const next = Math.min(
-      6,
-      Math.max(1, Number((this.previewZoomScale() + delta).toFixed(2))),
+      maxScale,
+      Math.max(
+        1,
+        Number((delta > 0 ? current * 1.45 : current / 1.45).toFixed(2)),
+      ),
     );
-    if (next <= 1) {
+    if (next <= 1.05) {
       this.previewZoomPan.resetZoom();
     } else {
       this.previewZoomScale.set(next);
@@ -1203,6 +1592,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
       this.imageAspectRatio.set(img.naturalWidth / img.naturalHeight);
     }
+    this.viewportResizeTick.update((v) => v + 1);
   }
 
   onTotalCountChange(val: number): void {
@@ -1210,6 +1600,18 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     if (!Number.isNaN(parsed)) {
       this.totalCount.set(Math.min(50, Math.max(1, Math.round(parsed))));
     }
+  }
+
+  async confirmRunDetection(): Promise<void> {
+    if (this.isDetecting() || this.isSaving()) return;
+    const confirmed = await this.appDialogs.confirm({
+      labelKey: 'autoRoutes.detectHoldsConfirmTitle',
+      contentKey: 'autoRoutes.detectHoldsConfirmMessage',
+      yesKey: 'autoRoutes.detectHolds',
+      appearance: 'primary',
+    });
+    if (!confirmed) return;
+    await this.runDetection();
   }
 
   async runDetection(): Promise<void> {
@@ -1236,33 +1638,24 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     }
   }
 
-  async recalibrateFromAscents(): Promise<void> {
-    if (this.isRecalibrating()) return;
-    this.isRecalibrating.set(true);
-    try {
-      if (this.holdsDirty) {
-        const saved = await this.indoor.saveTopoHolds(
-          this.data.topoId,
-          this.holds(),
-        );
-        this.holds.set(saved);
-        this.holdsDirty = false;
-      }
-      await this.indoor.recalibrateTopoHolds(this.data.topoId);
-      const refreshed = await this.indoor.getTopoHolds(this.data.topoId);
-      this.holds.set(refreshed);
-      this.toast.success('autoRoutes.recalibratedToast');
-    } catch (e) {
-      console.error('[AutoGenerateRoutesDialog] Recalibration error', e);
-      handleErrorToast(e, this.toast);
-    } finally {
-      this.isRecalibrating.set(false);
-    }
+  openInstructions(): void {
+    this.showInstructionsOverlay.set(true);
+  }
+
+  dismissInstructions(): void {
+    this.showInstructionsOverlay.set(false);
+    this.hasDismissedInstructions.set(true);
   }
 
   protected onKeyDown(event: KeyboardEvent): void {
     if (this.step() !== 'holds') return;
     if (event.key === 'Escape') {
+      if (this.showInstructionsOverlay()) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.dismissInstructions();
+        return;
+      }
       if (this.isEraserMode()) {
         event.preventDefault();
         event.stopPropagation();
@@ -1276,13 +1669,34 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
       }
       return;
     }
+    const tag = (event.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+    const selId = this.selectedHoldId();
+    if (selId && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        this.deleteHold(selId);
+        return;
+      }
+      const k = event.key.toLowerCase();
+      if (k >= '1' && k <= '5') {
+        event.preventDefault();
+        this.setHoldColor(selId, Number(k) as 1 | 2 | 3 | 4 | 5);
+        return;
+      }
+      if (k === 'f' || k === 'p') {
+        event.preventDefault();
+        this.setHoldColor(selId, 'foot');
+        return;
+      }
+    }
+
     if (
       (event.ctrlKey || event.metaKey) &&
       !event.shiftKey &&
       event.key.toLowerCase() === 'z'
     ) {
-      const tag = (event.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       event.preventDefault();
       this.undoHolds();
     }
@@ -1378,8 +1792,87 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     this.eraseHoldsAt(pt.cx, pt.cy);
   }
 
+  private updateDraggingHold(
+    svg: SVGSVGElement,
+    clientX: number,
+    clientY: number,
+  ): void {
+    const drag = this.draggingHold;
+    if (!drag) return;
+    if (
+      !drag.hasMoved &&
+      Math.hypot(clientX - drag.startClientX, clientY - drag.startClientY) <= 3
+    ) {
+      return;
+    }
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    drag.hasMoved = true;
+    if (!this.isDraggingHold()) {
+      this.isDraggingHold.set(true);
+    }
+    if (!drag.hasSavedSnapshot) {
+      this.pushHoldsSnapshot();
+      drag.hasSavedSnapshot = true;
+    }
+
+    const dx = (clientX - drag.startClientX) / rect.width;
+    const dy = (clientY - drag.startClientY) / rect.height;
+    const nextX = Number(Math.min(1, Math.max(0, drag.origX + dx)).toFixed(4));
+    const nextY = Number(Math.min(1, Math.max(0, drag.origY + dy)).toFixed(4));
+
+    this.holds.update((list) =>
+      list.map((h) => (h.id === drag.id ? { ...h, x: nextX, y: nextY } : h)),
+    );
+    this.holdsDirty = true;
+  }
+
+  onHoldMouseDown(hold: DetectedHold, event: Event): void {
+    if (this.isEraserMode() || !(event instanceof MouseEvent)) return;
+    if (event.button !== 0 || this.selectedHoldId() !== hold.id) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.draggingHold = {
+      id: hold.id,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      origX: hold.x,
+      origY: hold.y,
+      hasMoved: false,
+      hasSavedSnapshot: false,
+    };
+  }
+
+  onHoldTouchStart(hold: DetectedHold, event: Event): void {
+    if (this.isEraserMode() || !(event instanceof TouchEvent)) return;
+    if (event.touches.length !== 1 || this.selectedHoldId() !== hold.id) return;
+    event.stopPropagation();
+    const t = event.touches[0];
+    this.draggingHold = {
+      id: hold.id,
+      startClientX: t.clientX,
+      startClientY: t.clientY,
+      origX: hold.x,
+      origY: hold.y,
+      hasMoved: false,
+      hasSavedSnapshot: false,
+    };
+  }
+
   onOverlayMouseMove(event: Event): void {
-    if (!this.isEraserMode() || !(event instanceof MouseEvent)) return;
+    if (!(event instanceof MouseEvent)) return;
+    if (this.draggingHold) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.updateDraggingHold(
+        event.currentTarget as SVGSVGElement,
+        event.clientX,
+        event.clientY,
+      );
+      return;
+    }
+    if (!this.isEraserMode()) return;
     const pt = this.getSvgPoint(
       event.currentTarget as SVGSVGElement,
       event.clientX,
@@ -1394,6 +1887,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   }
 
   onOverlayMouseLeave(): void {
+    this.finishHoldDrag();
     this.isErasingStroke = false;
     this.eraserCursor.set(null);
   }
@@ -1417,7 +1911,23 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   }
 
   onOverlayTouchMove(event: Event): void {
-    if (!this.isEraserMode() || !(event instanceof TouchEvent)) return;
+    if (!(event instanceof TouchEvent)) return;
+    if (this.draggingHold) {
+      if (event.touches.length !== 1) {
+        this.finishHoldDrag();
+        return;
+      }
+      if (event.cancelable) event.preventDefault();
+      event.stopPropagation();
+      const t = event.touches[0];
+      this.updateDraggingHold(
+        event.currentTarget as SVGSVGElement,
+        t.clientX,
+        t.clientY,
+      );
+      return;
+    }
+    if (!this.isEraserMode()) return;
     if (!this.isErasingStroke || event.touches.length !== 1) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1432,7 +1942,18 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     this.eraseHoldsAt(pt.cx, pt.cy);
   }
 
+  private finishHoldDrag(): void {
+    if (this.draggingHold?.hasMoved) {
+      this.lastHoldDragEndTime = Date.now();
+    }
+    this.draggingHold = null;
+    if (this.isDraggingHold()) {
+      this.isDraggingHold.set(false);
+    }
+  }
+
   onOverlayPointerEnd(): void {
+    this.finishHoldDrag();
     this.isErasingStroke = false;
     this.eraserStrokeHasSavedSnapshot = false;
   }
@@ -1488,45 +2009,84 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     this.holdsDirty = true;
   }
 
-  onHoldClick(hold: DetectedHold, event: Event): void {
-    if (this.isEraserMode()) return;
-    event.stopPropagation();
-    if (this.zoomPan.wasRecentlyDragging()) return;
+  protected onWindowResize(): void {
+    this.viewportResizeTick.update((v) => v + 1);
+  }
 
-    // First click on an unselected hold only selects it without changing difficulty.
-    if (this.selectedHoldId() !== hold.id) {
-      this.selectedHoldId.set(hold.id);
-      return;
-    }
-
+  setHoldColor(holdId: string, value: HoldColorValue): void {
     this.pushHoldsSnapshot();
     this.holds.update((list) =>
       list.map((h) => {
-        if (h.id !== hold.id) return h;
-        if (h.role === 'foot') {
-          return {
-            ...h,
-            role: 'both',
-            difficulty: 1,
-            calibrated_difficulty: null,
-          };
-        }
-        if (h.difficulty >= 5) {
+        if (h.id !== holdId) return h;
+        if (value === 'foot') {
           return {
             ...h,
             role: 'foot',
-            difficulty: 4,
             calibrated_difficulty: null,
           };
         }
         return {
           ...h,
-          difficulty: h.difficulty + 1,
+          role: 'both',
+          difficulty: value,
           calibrated_difficulty: null,
         };
       }),
     );
     this.holdsDirty = true;
+  }
+
+  setHoldLevel(holdId: string, level: HoldLevelOption): void {
+    this.pushHoldsSnapshot();
+    this.holds.update((list) =>
+      list.map((h) => {
+        if (h.id !== holdId) return h;
+        if (level === 'foot') {
+          return {
+            ...h,
+            role: 'foot',
+            calibrated_difficulty: null,
+          };
+        }
+        const difficulty = level === 'easy' ? 1 : level === 'medium' ? 3 : 5;
+        return {
+          ...h,
+          role: 'both',
+          difficulty,
+          calibrated_difficulty: null,
+        };
+      }),
+    );
+    this.holdsDirty = true;
+  }
+
+  onHoldClick(hold: DetectedHold, event: Event): void {
+    if (this.isEraserMode()) return;
+    event.stopPropagation();
+    if (
+      this.zoomPan.wasRecentlyDragging() ||
+      Date.now() - this.lastHoldDragEndTime < 250
+    ) {
+      return;
+    }
+
+    // First click on an unselected hold selects it so the user can pick difficulty directly.
+    if (this.selectedHoldId() !== hold.id) {
+      this.selectedHoldId.set(hold.id);
+      return;
+    }
+
+    // Subsequent clicks cycle cleanly through the 4 levels: Easy -> Medium -> Hard -> Foot.
+    const currentLevel = this.selectedHoldLevel();
+    const nextLevel: HoldLevelOption =
+      currentLevel === 'easy'
+        ? 'medium'
+        : currentLevel === 'medium'
+          ? 'hard'
+          : currentLevel === 'hard'
+            ? 'foot'
+            : 'easy';
+    this.setHoldLevel(hold.id, nextLevel);
   }
 
   onHoldWheel(hold: DetectedHold, event: Event): void {
@@ -1543,10 +2103,10 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
       list.map((h) => {
         if (h.id !== holdId) return h;
         const nextW = Number(
-          Math.min(0.22, Math.max(0.01, h.w * factor)).toFixed(4),
+          Math.min(0.25, Math.max(0.004, h.w * factor)).toFixed(4),
         );
         const nextH = Number(
-          Math.min(0.22, Math.max(0.01, h.h * factor)).toFixed(4),
+          Math.min(0.25, Math.max(0.004, h.h * factor)).toFixed(4),
         );
         this.lastHoldSize = Number(((nextW + nextH) / 2).toFixed(4));
         return { ...h, w: nextW, h: nextH };

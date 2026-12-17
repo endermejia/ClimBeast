@@ -20,6 +20,7 @@ import {
   TuiIcon,
   TuiLabel,
   TuiLoader,
+  TuiScrollbar,
   TuiTextfield,
 } from '@taiga-ui/core';
 import {
@@ -176,6 +177,7 @@ function formatTodayDate(): string {
     TuiInputNumber,
     TuiLabel,
     TuiLoader,
+    TuiScrollbar,
     TuiSegmented,
     TuiSelect,
     TuiTextfield,
@@ -601,126 +603,148 @@ function formatTodayDate(): string {
               (touchstart.zoneless)="$event.stopPropagation()"
             >
               <div
-                class="w-full max-w-md max-h-full overflow-y-auto rounded-2xl bg-(--tui-background-base) border border-(--tui-border-normal) shadow-2xl p-5 flex flex-col gap-4"
+                class="w-full max-w-md max-h-full overflow-hidden rounded-2xl bg-(--tui-background-base) border border-(--tui-border-normal) shadow-2xl p-5 flex flex-col gap-4"
               >
-                <h2 class="text-lg font-bold m-0 flex items-center gap-2">
+                <h2
+                  class="shrink-0 text-lg font-bold m-0 flex items-center gap-2"
+                >
                   <tui-icon icon="@tui.plus" class="text-xl" />
                   <span>{{ 'topos.addRoute' | translate }}</span>
                 </h2>
 
-                <!-- Boulder / Traverse selector -->
-                @if (context.data.isIndoor) {
-                  <div class="flex flex-col gap-2">
-                    <span
-                      class="text-xs font-semibold uppercase tracking-wider text-(--tui-text-tertiary)"
-                    >
-                      {{ 'topos.editor.pathType' | translate }}
-                    </span>
-                    <tui-segmented
-                      size="m"
-                      class="w-full"
-                      [activeItemIndex]="selectedRouteIsTraverse() ? 1 : 0"
-                    >
-                      <button
-                        type="button"
-                        class="flex-1 flex items-center justify-center gap-1.5"
-                        (click)="setSelectedRouteIsTraverse(false)"
-                      >
-                        <tui-icon icon="@tui.circle" class="text-sm" />
-                        <span>{{ 'autoRoutes.boulderLabel' | translate }}</span>
-                      </button>
-                      <button
-                        type="button"
-                        class="flex-1 flex items-center justify-center gap-1.5"
-                        (click)="setSelectedRouteIsTraverse(true)"
-                      >
-                        <tui-icon
-                          icon="@tui.arrow-right-left"
-                          class="text-sm"
-                        />
-                        <span>{{ 'topos.editor.traverse' | translate }}</span>
-                      </button>
-                    </tui-segmented>
-                    <p class="text-[11px] text-(--tui-text-tertiary) m-0">
-                      {{ 'topos.editor.traverseHint' | translate }}
-                    </p>
-                  </div>
-                }
+                <tui-scrollbar class="flex-1 min-h-0">
+                  <div class="flex flex-col gap-4 pr-1">
+                    <!-- Boulder / Traverse selector -->
+                    @if (context.data.isIndoor) {
+                      <div class="flex flex-col gap-2">
+                        <span
+                          class="text-xs font-semibold uppercase tracking-wider text-(--tui-text-tertiary)"
+                        >
+                          {{ 'topos.editor.pathType' | translate }}
+                        </span>
+                        <tui-segmented
+                          size="m"
+                          class="w-full"
+                          [activeItemIndex]="selectedRouteIsTraverse() ? 1 : 0"
+                        >
+                          <button
+                            type="button"
+                            class="flex-1 flex items-center justify-center gap-1.5"
+                            (click)="setSelectedRouteIsTraverse(false)"
+                          >
+                            <tui-icon icon="@tui.circle" class="text-sm" />
+                            <span>{{
+                              'autoRoutes.boulderLabel' | translate
+                            }}</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="flex-1 flex items-center justify-center gap-1.5"
+                            (click)="setSelectedRouteIsTraverse(true)"
+                          >
+                            <tui-icon
+                              icon="@tui.arrow-right-left"
+                              class="text-sm"
+                            />
+                            <span>{{
+                              'topos.editor.traverse' | translate
+                            }}</span>
+                          </button>
+                        </tui-segmented>
+                        <p class="text-[11px] text-(--tui-text-tertiary) m-0">
+                          {{ 'topos.editor.traverseHint' | translate }}
+                        </p>
+                      </div>
+                    }
 
-                <!-- Drawing instructions -->
-                <div
-                  class="rounded-xl bg-(--tui-background-neutral-2) p-3.5 flex flex-col gap-2 text-xs text-(--tui-text-secondary)"
-                >
-                  <span
-                    class="text-[11px] font-semibold uppercase tracking-wider text-(--tui-text-tertiary)"
-                  >
-                    {{ 'topos.editor.instructions' | translate }}
-                  </span>
-                  <p class="m-0 flex items-center gap-2">
-                    <tui-icon
-                      icon="@tui.mouse-pointer-2"
-                      class="shrink-0 opacity-75"
-                    />
-                    <span>{{ addPointTipKey() | translate }}</span>
-                  </p>
-                  <p class="m-0 flex items-center gap-2">
-                    <tui-icon icon="@tui.move" class="shrink-0 opacity-75" />
-                    <span>{{ 'topos.editor.movePoint' | translate }}</span>
-                  </p>
-                  <p class="m-0 flex items-center gap-2">
-                    <tui-icon icon="@tui.trash" class="shrink-0 opacity-75" />
-                    <span>{{ deletePointTipKey() | translate }}</span>
-                  </p>
-                  <div class="flex items-start gap-2">
-                    <tui-icon
-                      icon="@tui.mouse-pointer-click"
-                      class="mt-0.5 shrink-0 opacity-75"
-                    />
-                    <div class="flex-1 flex flex-col gap-1.5 min-w-0">
-                      <span>{{ cyclePointStateTipKey() | translate }}:</span>
-                      <div
-                        class="flex items-center flex-wrap gap-x-1.5 gap-y-1"
+                    <!-- Drawing instructions -->
+                    <div
+                      class="flex flex-col gap-2 text-xs text-(--tui-text-secondary)"
+                    >
+                      <span
+                        class="text-[11px] font-semibold uppercase tracking-wider text-(--tui-text-tertiary)"
                       >
-                        <span class="inline-flex items-center gap-1">
-                          <span
-                            class="w-2.5 h-2.5 rounded-full bg-[#22C55E] inline-block shrink-0"
-                          ></span>
-                          <span>{{ 'topos.legend.start' | translate }}</span>
-                        </span>
+                        {{ 'topos.editor.instructions' | translate }}
+                      </span>
+                      <p class="m-0 flex items-center gap-2">
                         <tui-icon
-                          icon="@tui.chevron-right"
-                          class="text-[10px] opacity-35 shrink-0"
+                          icon="@tui.mouse-pointer-2"
+                          class="shrink-0 opacity-75"
                         />
-                        <span class="inline-flex items-center gap-1">
-                          <span
-                            class="w-2.5 h-2.5 rounded-full bg-[#EF4444] inline-block shrink-0"
-                          ></span>
-                          <span>{{ 'topos.legend.top' | translate }}</span>
-                        </span>
+                        <span>{{ addPointTipKey() | translate }}</span>
+                      </p>
+                      <p class="m-0 flex items-center gap-2">
                         <tui-icon
-                          icon="@tui.chevron-right"
-                          class="text-[10px] opacity-35 shrink-0"
+                          icon="@tui.move"
+                          class="shrink-0 opacity-75"
                         />
-                        <span class="inline-flex items-center gap-1">
-                          <span
-                            class="w-2.5 h-2.5 rounded-full bg-[#3B82F6] inline-block shrink-0"
-                          ></span>
-                          <span>{{ 'topos.legend.match' | translate }}</span>
-                        </span>
+                        <span>{{ 'topos.editor.movePoint' | translate }}</span>
+                      </p>
+                      <p class="m-0 flex items-center gap-2">
                         <tui-icon
-                          icon="@tui.chevron-right"
-                          class="text-[10px] opacity-35 shrink-0"
+                          icon="@tui.trash"
+                          class="shrink-0 opacity-75"
                         />
-                        <span class="inline-flex items-center gap-1">
+                        <span>{{ deletePointTipKey() | translate }}</span>
+                      </p>
+                      <div class="flex items-start gap-2">
+                        <tui-icon
+                          icon="@tui.mouse-pointer-click"
+                          class="mt-0.5 shrink-0 opacity-75"
+                        />
+                        <div class="flex-1 flex flex-col gap-1.5 min-w-0">
                           <span
-                            class="w-2.5 h-2.5 rounded-full bg-[#EAB308] inline-block shrink-0"
-                          ></span>
-                          <span>{{ 'topos.legend.foot' | translate }}</span>
-                        </span>
+                            >{{ cyclePointStateTipKey() | translate }}:</span
+                          >
+                          <div
+                            class="flex items-center flex-wrap gap-x-1.5 gap-y-1"
+                          >
+                            <span class="inline-flex items-center gap-1">
+                              <span
+                                class="w-2.5 h-2.5 rounded-full bg-[#22C55E] inline-block shrink-0"
+                              ></span>
+                              <span>{{
+                                'topos.legend.start' | translate
+                              }}</span>
+                            </span>
+                            <tui-icon
+                              icon="@tui.chevron-right"
+                              class="text-[10px] opacity-35 shrink-0"
+                            />
+                            <span class="inline-flex items-center gap-1">
+                              <span
+                                class="w-2.5 h-2.5 rounded-full bg-[#EF4444] inline-block shrink-0"
+                              ></span>
+                              <span>{{ 'topos.legend.top' | translate }}</span>
+                            </span>
+                            <tui-icon
+                              icon="@tui.chevron-right"
+                              class="text-[10px] opacity-35 shrink-0"
+                            />
+                            <span class="inline-flex items-center gap-1">
+                              <span
+                                class="w-2.5 h-2.5 rounded-full bg-[#3B82F6] inline-block shrink-0"
+                              ></span>
+                              <span>{{
+                                'topos.legend.match' | translate
+                              }}</span>
+                            </span>
+                            <tui-icon
+                              icon="@tui.chevron-right"
+                              class="text-[10px] opacity-35 shrink-0"
+                            />
+                            <span class="inline-flex items-center gap-1">
+                              <span
+                                class="w-2.5 h-2.5 rounded-full bg-[#EAB308] inline-block shrink-0"
+                              ></span>
+                              <span>{{ 'topos.legend.foot' | translate }}</span>
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
+                </tui-scrollbar>
 
                 <button
                   tuiButton
@@ -728,7 +752,7 @@ function formatTodayDate(): string {
                   appearance="primary"
                   size="m"
                   iconEnd="@tui.arrow-right"
-                  class="w-full"
+                  class="w-full shrink-0"
                   data-start-drawing
                   (click)="startSingleRouteDrawing()"
                 >

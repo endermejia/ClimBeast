@@ -14,6 +14,7 @@ export * from './eight-anu-match';
 export * from './feed-filters';
 export * from './grade-chart';
 export * from './handle-error';
+export * from './hold-visual-calibration.utils';
 export * from './image-gallery.utils';
 export * from './image-thumbnail';
 export * from './input.utils';
