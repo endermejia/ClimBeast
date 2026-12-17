@@ -1672,6 +1672,16 @@
   {
     "schemaname": "public",
     "tablename": "route_projects",
+    "policyname": "auth_can_read_visible_projects",
+    "permissive": "PERMISSIVE",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "are_projects_visible(user_id)",
+    "with_check": null
+  },
+  {
+    "schemaname": "public",
+    "tablename": "route_projects",
     "policyname": "own_user_can_delete",
     "permissive": "PERMISSIVE",
     "roles": "{authenticated}",
@@ -1688,16 +1698,6 @@
     "cmd": "INSERT",
     "qual": null,
     "with_check": "(( SELECT auth.uid() AS uid) = user_id)"
-  },
-  {
-    "schemaname": "public",
-    "tablename": "route_projects",
-    "policyname": "own_user_can_read",
-    "permissive": "PERMISSIVE",
-    "roles": "{authenticated}",
-    "cmd": "SELECT",
-    "qual": "(( SELECT auth.uid() AS uid) = user_id)",
-    "with_check": null
   },
   {
     "schemaname": "public",

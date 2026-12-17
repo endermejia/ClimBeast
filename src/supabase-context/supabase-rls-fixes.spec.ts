@@ -28,6 +28,7 @@ const AUTH_ONLY_HELPER_FUNCTIONS = [
   'is_indoor_center_admin',
   'is_indoor_center_routesetter',
   'is_profile_public',
+  'are_projects_visible',
   'has_ascent_blocking',
   'has_message_blocking',
   'get_indoor_center_permission',
@@ -90,5 +91,15 @@ describe('Supabase RLS Fixes & Anon Safety', () => {
     for (const policy of chatPolicies) {
       expect(policy.roles).toBe('{authenticated}');
     }
+  });
+
+  it('allows authenticated users to read route_projects governed by are_projects_visible', () => {
+    const selectPolicies = POLICIES.filter(
+      (p) => p.tablename === 'route_projects' && p.cmd === 'SELECT',
+    );
+
+    expect(selectPolicies).toHaveLength(1);
+    expect(selectPolicies[0].roles).toBe('{authenticated}');
+    expect(selectPolicies[0].qual).toContain('are_projects_visible(user_id)');
   });
 });

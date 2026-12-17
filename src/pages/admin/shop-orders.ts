@@ -47,6 +47,7 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { firstValueFrom } from 'rxjs';
 
+import { AdminPendingService } from '../../services/admin-pending.service';
 import { MerchandiseService } from '../../services/merchandise.service';
 
 import { OrderDetailsDialogComponent } from '../../components/dialogs/order-details-dialog';
@@ -249,6 +250,7 @@ import { OrderDetail, OrderStatus } from '../../models';
 })
 export class AdminShopOrdersComponent {
   private readonly merchService = inject(MerchandiseService);
+  private readonly adminPending = inject(AdminPendingService);
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(Injector);
   private readonly dialogs = inject(TuiDialogService);
@@ -310,6 +312,7 @@ export class AdminShopOrdersComponent {
     const success = await this.merchService.updateOrderStatus(orderId, status);
     if (success) {
       void this.ordersResource.reload();
+      this.adminPending.refresh();
     }
   }
 

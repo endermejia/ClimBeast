@@ -8,6 +8,7 @@ import {
 
 import { TranslateService } from '@ngx-translate/core';
 
+import { AdminPendingService } from '../../services/admin-pending.service';
 import { AppDialogsService } from '../../services/app-dialogs.service';
 import { EquipperRequestsService } from '../../services/equipper-requests.service';
 
@@ -46,6 +47,7 @@ import { IS_BROWSER } from '../../app/is-browser';
 })
 export class AdminEquipperRequestsComponent {
   private readonly equipperRequests = inject(EquipperRequestsService);
+  private readonly adminPending = inject(AdminPendingService);
   private readonly appDialogs = inject(AppDialogsService);
   private readonly translate = inject(TranslateService);
   private readonly isBrowser = inject(IS_BROWSER);
@@ -105,6 +107,7 @@ export class AdminEquipperRequestsComponent {
     );
     if (ok) {
       this.requests.update((list) => list.filter((r) => r.id !== req.id));
+      this.adminPending.refresh();
     }
   }
 
@@ -129,6 +132,7 @@ export class AdminEquipperRequestsComponent {
     const ok = await this.equipperRequests.rejectRequest(req.id);
     if (ok) {
       this.requests.update((list) => list.filter((r) => r.id !== req.id));
+      this.adminPending.refresh();
     }
   }
 }

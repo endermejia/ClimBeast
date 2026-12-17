@@ -21,6 +21,7 @@ export interface ProfileConfigModel {
   size: number | null;
   sex: Sex | null;
   isPrivate: boolean;
+  hideProjects: boolean;
   eightAnuUser: EightAnuUser | null;
   deleteEmail: string;
 }

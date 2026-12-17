@@ -195,9 +195,11 @@ interface Country {
         <!-- Privacy & Cookies Section (flat) -->
         <app-profile-privacy
           [isPrivate]="model().isPrivate"
+          [hideProjects]="model().hideProjects"
           [analytics]="consentService.analyticsAllowed()"
           [externalMedia]="consentService.externalMediaAllowed()"
           (privateProfileChange)="onPrivateProfileChange($event)"
+          (hideProjectsChange)="onHideProjectsChange($event)"
           (openCookieSettings)="openCookieSettingsDialog()"
         />
 
@@ -370,6 +372,7 @@ export class UserProfileConfigComponent {
     size: null as number | null,
     sex: null as Sex | null,
     isPrivate: false,
+    hideProjects: false,
     eightAnuUser: null as EightAnuUser | null,
     deleteEmail: '',
   });
@@ -603,6 +606,7 @@ export class UserProfileConfigComponent {
       size: profile.size || null,
       starting_climbing_year: profile.starting_climbing_year || null,
       isPrivate: !!profile.private,
+      hideProjects: !!profile.hide_projects,
       birth_date,
       eightAnuUser: this.selectedEightAnuUser.value() || null,
       deleteEmail: '',
@@ -1032,6 +1036,14 @@ export class UserProfileConfigComponent {
   onPrivateProfileChange(enabled: boolean): void {
     this.updateModel('isPrivate', enabled);
     void this.togglePrivateProfile(enabled);
+  }
+
+  onHideProjectsChange(enabled: boolean): void {
+    this.updateModel('hideProjects', enabled);
+    void this.updateProfile(
+      { hide_projects: enabled },
+      'profile.updated.private',
+    );
   }
 
   protected openCookieSettingsDialog(): void {

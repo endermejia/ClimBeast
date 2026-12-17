@@ -1264,6 +1264,8 @@
   "profile.editing.infoMonetization": "Configurar la recaudación de donativos para mantenimiento.",
   "profile.editing.infoRequestAdmin": "Solicita ser administrador de tus zonas locales para:",
   "profile.editing.infoTitle": "Ventajas del Modo Edición",
+  "profile.hideProjects": "Ocultar proyectos",
+  "profile.hideProjects.hint": "Oculta tus proyectos y tu pirámide de proyectos al resto de usuarios",
   "profile.name.equalsEmail": "Por favor, cambia tu nombre. No puede ser igual a tu correo electrónico.",
   "profile.name.length": "El nombre debe tener entre 3 y 50 caracteres.",
   "profile.name.required": "El nombre es obligatorio.",

@@ -6,6 +6,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 
+import { AdminPendingService } from '../../services/admin-pending.service';
 import { IndoorService } from '../../services/indoor.service';
 import { SupabaseService } from '../../services/supabase.service';
 
@@ -42,6 +43,7 @@ import { IS_BROWSER } from '../../app/is-browser';
 export class AdminIndoorAdminRequestsComponent {
   protected readonly supabase = inject(SupabaseService);
   protected readonly indoor = inject(IndoorService);
+  private readonly adminPending = inject(AdminPendingService);
   private readonly isBrowser = inject(IS_BROWSER);
 
   protected readonly loading: WritableSignal<boolean> = signal(true);
@@ -92,6 +94,7 @@ export class AdminIndoorAdminRequestsComponent {
     if (success) {
       this.requests.update((list) => list.filter((r) => r.id !== req.id));
       this.supabase.adminIndoorCentersResource.reload();
+      this.adminPending.refresh();
     }
   }
 
@@ -102,6 +105,7 @@ export class AdminIndoorAdminRequestsComponent {
     const success = await this.indoor.rejectIndoorCenterAdminRequest(req.id);
     if (success) {
       this.requests.update((list) => list.filter((r) => r.id !== req.id));
+      this.adminPending.refresh();
     }
   }
 }

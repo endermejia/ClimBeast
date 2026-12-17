@@ -3930,6 +3930,7 @@ export type Database = {
           editing_mode: boolean | null;
           first_steps: boolean | null;
           follow_news: boolean;
+          hide_projects: boolean;
           id: string;
           is_admin: boolean | null;
           language: Database['public']['Enums']['language'] | null;
@@ -3958,6 +3959,7 @@ export type Database = {
           editing_mode?: boolean | null;
           first_steps?: boolean | null;
           follow_news?: boolean;
+          hide_projects?: boolean;
           id?: string;
           is_admin?: boolean | null;
           language?: Database['public']['Enums']['language'] | null;
@@ -3985,6 +3987,7 @@ export type Database = {
           editing_mode?: boolean | null;
           first_steps?: boolean | null;
           follow_news?: boolean;
+          hide_projects?: boolean;
           id?: string;
           is_admin?: boolean | null;
           language?: Database['public']['Enums']['language'] | null;
@@ -4201,6 +4204,10 @@ export type Database = {
       accept_follow_request: {
         Args: { p_request_id: number };
         Returns: undefined;
+      };
+      are_projects_visible: {
+        Args: { p_user_id: string };
+        Returns: boolean;
       };
       addauth: { Args: { '': string }; Returns: boolean };
       addgeometrycolumn:

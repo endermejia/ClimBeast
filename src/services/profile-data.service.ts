@@ -297,6 +297,7 @@ export class ProfileDataService {
             return;
           }
 
+          const currentUserId = this.supabase.authUser()?.id;
           let query = this.supabase.client
             .from('route_ascents')
             .select(
@@ -319,6 +320,12 @@ export class ProfileDataService {
               { count: 'exact' },
             )
             .eq('user_id', userId);
+
+          if (currentUserId) {
+            query = query
+              .eq('routes.project.user_id', currentUserId)
+              .eq('routes.liked.user_id', currentUserId);
+          }
 
           if (queryText) {
             query = query.ilike('routes.search_text', `%${queryText}%`);

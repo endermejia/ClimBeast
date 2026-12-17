@@ -8,6 +8,7 @@ import {
   viewChild,
   WritableSignal,
 } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
@@ -16,7 +17,6 @@ import {
   TuiButton,
   type TuiDialogContext,
   TuiDialogService,
-  TuiFilterByInputPipe,
   TuiIcon,
   TuiInput,
   TuiLabel,
@@ -37,7 +37,7 @@ import {
 
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
-import { firstValueFrom } from 'rxjs';
+import { debounceTime, firstValueFrom } from 'rxjs';
 
 import { AppDialogsService } from '../../services/app-dialogs.service';
 import { OutdoorDataService } from '../../services/outdoor-data.service';
@@ -70,7 +70,6 @@ import { IS_BROWSER } from '../../app/is-browser';
     TuiButton,
     TuiComboBox,
     TuiDataListWrapper,
-    TuiFilterByInputPipe,
     TuiIcon,
     TuiInput,
     TuiLabel,
@@ -270,7 +269,7 @@ import { IS_BROWSER } from '../../app/is-browser';
           $event.preventDefault();
           observer.next({
             name: editName().trim(),
-            user_id: editUserId(),
+            user: editUser(),
             description: editDescription().trim() || null,
           });
           observer.complete()
@@ -295,6 +294,19 @@ import { IS_BROWSER } from '../../app/is-browser';
               />
             </tui-textfield>
 
+            <ng-template #userOptionTpl let-user>
+              <div class="flex items-center gap-2 min-w-0">
+                <span tuiAvatar size="xs" class="shrink-0">
+                  @if (user.avatar; as avatar) {
+                    <img [src]="avatar | avatarUrl" [alt]="user.name || ''" />
+                  } @else {
+                    <tui-icon icon="@tui.user" />
+                  }
+                </span>
+                <span class="truncate">{{ user.name || user.id }}</span>
+              </div>
+            </ng-template>
+
             <tui-textfield
               [stringify]="userStringify"
               [identityMatcher]="userIdMatcher"
@@ -307,14 +319,18 @@ import { IS_BROWSER } from '../../app/is-browser';
                 id="equipper-form-user"
                 name="equipperFormUser"
                 tuiComboBox
+                [matcher]="null"
                 [placeholder]="'searchUser' | translate"
-                [ngModel]="editUserId()"
-                (ngModelChange)="editUserId.set($event)"
+                [ngModel]="editUser()"
+                (ngModelChange)="onEditUserChange($event)"
+                (input.zoneless)="userSearchQuery.set(equipperUserInput.value)"
+                #equipperUserInput
                 autocomplete="off"
               />
               <tui-data-list-wrapper
                 *tuiDropdown
-                [items]="userOptions() | tuiFilterByInput"
+                [items]="userSearchOptions()"
+                [itemContent]="userOptionTpl"
               />
             </tui-textfield>
 
@@ -374,7 +390,11 @@ export class AdminEquippersListComponent {
     TemplateRef<
       TuiDialogContext<{
         name: string;
-        user_id: string | { id: string } | null;
+        user: {
+          id: string;
+          name: string | null;
+          avatar: string | null;
+        } | null;
         description: string | null;
       }>
     >
@@ -382,41 +402,84 @@ export class AdminEquippersListComponent {
 
   protected readonly isEditingEquipper = signal(false);
   protected readonly editName = signal('');
-  protected readonly editUserId = signal<string | { id: string } | null>(null);
+  protected readonly editUser = signal<{
+    id: string;
+    name: string | null;
+    avatar: string | null;
+  } | null>(null);
   protected readonly editDescription = signal('');
+  protected readonly userSearchQuery = signal('');
+  private readonly debouncedUserSearchQuery = toSignal(
+    toObservable(this.userSearchQuery).pipe(debounceTime(250)),
+    { initialValue: '' },
+  );
+  private readonly knownUsers = signal<
+    Record<string, { id: string; name: string | null; avatar: string | null }>
+  >({});
 
-  protected readonly usersResource = resource({
-    loader: async () => {
+  private readonly linkedUserIds = computed(() => {
+    const ids = new Set<string>();
+    for (const e of this.equippers()) {
+      if (e.user_id) ids.add(e.user_id);
+    }
+    return [...ids].sort();
+  });
+
+  protected readonly linkedUsersResource = resource({
+    params: () => (this.isBrowser ? this.linkedUserIds() : []),
+    loader: async ({ params: ids }) => {
+      if (ids.length === 0) return [];
       await this.supabase.whenReady();
       const { data, error } = await this.supabase.client
         .from('user_profiles')
         .select('id, name, avatar')
-        .order('name');
+        .in('id', ids);
       if (error) return [];
       return data || [];
     },
   });
 
-  /**
-   * Opciones del combo de usuario.
-   *
-   * Se lee con `safeResourceValue`: `resource.value()` lanza
-   * `ResourceValueError` cuando la query ha fallado y esa excepción se
-   * produce dentro del change detection, abortando el refresco de la vista
-   * entera (la pantalla se queda congelada hasta recargar).
-   */
-  protected readonly userOptions = computed(() =>
-    safeResourceValue(this.usersResource, []),
+  protected readonly searchedUsersResource = resource({
+    params: () => {
+      if (!this.isBrowser) return '';
+      return this.debouncedUserSearchQuery().trim();
+    },
+    loader: async ({ params: query }) => {
+      if (!query) return [];
+      await this.supabase.whenReady();
+      const { data, error } = await this.supabase.client
+        .from('user_profiles')
+        .select('id, name, avatar')
+        .ilike('name', `%${query}%`)
+        .order('name')
+        .limit(20);
+      if (error) return [];
+      return data || [];
+    },
+  });
+
+  protected readonly userSearchOptions = computed(() =>
+    safeResourceValue(this.searchedUsersResource, []),
   );
+
+  protected onEditUserChange(
+    value:
+      | { id: string; name: string | null; avatar: string | null }
+      | string
+      | null,
+  ): void {
+    if (!value || typeof value === 'string') {
+      this.editUser.set(null);
+      return;
+    }
+    this.editUser.set(value);
+  }
 
   protected readonly userStringify = (
     user: { id: string; name: string | null } | string | null,
   ): string => {
     if (!user) return '';
-    if (typeof user === 'string') {
-      const found = this.userOptions().find((u) => u.id === user);
-      return found?.name || user;
-    }
+    if (typeof user === 'string') return user;
     return user.name || user.id;
   };
 
@@ -438,7 +501,13 @@ export class AdminEquippersListComponent {
 
   protected readonly filteredEquippers = computed(() => {
     const query = this.searchQuery();
-    const userById = new Map(this.userOptions().map((u) => [u.id, u]));
+    const userById = new Map<
+      string,
+      { id: string; name: string | null; avatar: string | null }
+    >(Object.entries(this.knownUsers()));
+    for (const u of safeResourceValue(this.linkedUsersResource, [])) {
+      userById.set(u.id, u);
+    }
     return this.equippers()
       .filter(
         (e) =>
@@ -459,21 +528,38 @@ export class AdminEquippersListComponent {
   });
 
   protected async openEditEquipper(
-    item: EquipperDto & { routes_count: number },
+    item: EquipperDto & {
+      routes_count: number;
+      userName: string | null;
+      userAvatar: string | null;
+    },
   ): Promise<void> {
     const dialog = this.equipperFormDialog();
     if (!dialog) return;
 
     this.isEditingEquipper.set(true);
     this.editName.set(item.name);
-    this.editUserId.set(item.user_id ?? null);
+    this.editUser.set(
+      item.user_id
+        ? {
+            id: item.user_id,
+            name: item.userName,
+            avatar: item.userAvatar,
+          }
+        : null,
+    );
     this.editDescription.set(item.description ?? '');
+    this.userSearchQuery.set('');
 
     try {
       const result = await firstValueFrom(
         this.dialogs.open<{
           name: string;
-          user_id: string | { id: string } | null;
+          user: {
+            id: string;
+            name: string | null;
+            avatar: string | null;
+          } | null;
           description: string | null;
         }>(dialog, {
           size: 's',
@@ -484,14 +570,17 @@ export class AdminEquippersListComponent {
 
       if (!result || !result.name.trim()) return;
 
-      const userId =
-        result.user_id && typeof result.user_id === 'object'
-          ? result.user_id.id
-          : (result.user_id ?? null);
+      const selectedUser = result.user;
+      if (selectedUser) {
+        this.knownUsers.update((map) => ({
+          ...map,
+          [selectedUser.id]: selectedUser,
+        }));
+      }
 
       await this.updateEquipper(item.id, {
         name: result.name.trim(),
-        user_id: userId,
+        user_id: selectedUser?.id ?? null,
         description: result.description,
       });
     } catch (e) {
@@ -546,14 +635,19 @@ export class AdminEquippersListComponent {
 
     this.isEditingEquipper.set(false);
     this.editName.set('');
-    this.editUserId.set(null);
+    this.editUser.set(null);
     this.editDescription.set('');
+    this.userSearchQuery.set('');
 
     try {
       const result = await firstValueFrom(
         this.dialogs.open<{
           name: string;
-          user_id: string | { id: string } | null;
+          user: {
+            id: string;
+            name: string | null;
+            avatar: string | null;
+          } | null;
           description: string | null;
         }>(dialog, {
           size: 's',
@@ -564,16 +658,19 @@ export class AdminEquippersListComponent {
 
       if (!result || !result.name.trim()) return;
 
-      const userId =
-        result.user_id && typeof result.user_id === 'object'
-          ? result.user_id.id
-          : (result.user_id ?? null);
+      const selectedUser = result.user;
+      if (selectedUser) {
+        this.knownUsers.update((map) => ({
+          ...map,
+          [selectedUser.id]: selectedUser,
+        }));
+      }
 
       const { data, error } = await this.supabase.client
         .from('equippers')
         .insert({
           name: result.name.trim(),
-          user_id: userId,
+          user_id: selectedUser?.id ?? null,
           description: result.description,
         })
         .select()

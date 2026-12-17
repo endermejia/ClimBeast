@@ -1264,6 +1264,8 @@
   "profile.editing.infoMonetization": "Spenden für die Instandhaltung zu konfigurieren.",
   "profile.editing.infoRequestAdmin": "Beantrage Administratorenrechte für deine lokalen Gebiete, um:",
   "profile.editing.infoTitle": "Vorteile des Editiermodus",
+  "profile.hideProjects": "Projekte verbergen",
+  "profile.hideProjects.hint": "Verbirgt deine Projekte und Projektpyramide vor anderen Nutzern",
   "profile.name.equalsEmail": "Bitte ändern Sie Ihren Namen. Er darf nicht mit Ihrer E-Mail-Adresse identisch sein.",
   "profile.name.length": "Der Name muss zwischen 3 und 50 Zeichen lang sein.",
   "profile.name.required": "Der Name ist erforderlich.",

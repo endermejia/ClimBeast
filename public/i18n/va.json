@@ -1264,6 +1264,8 @@
   "profile.editing.infoMonetization": "Configurar la recaptació de donatius per a manteniment.",
   "profile.editing.infoRequestAdmin": "Sol·licita ser administrador de les teues zones locals per a:",
   "profile.editing.infoTitle": "Avantatges del Mode Edició",
+  "profile.hideProjects": "Amagar projectes",
+  "profile.hideProjects.hint": "Amaga els teus projectes i la teua piràmide de projectes a la resta d'usuaris",
   "profile.name.equalsEmail": "Per favor, canvia el teu nom. No pot ser igual al teu correu electrònic.",
   "profile.name.length": "El nom ha de tindre entre 3 i 50 caràcters.",
   "profile.name.required": "El nom és obligatori.",

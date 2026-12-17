@@ -1264,6 +1264,8 @@
   "profile.editing.infoMonetization": "Mantentze-lanetarako dohaintzak konfiguratzeko.",
   "profile.editing.infoRequestAdmin": "Eskatu zure inguruko guneen administrazioa honetarako:",
   "profile.editing.infoTitle": "Edizio-moduaren abantailak",
+  "profile.hideProjects": "Proiektuak ezkutatu",
+  "profile.hideProjects.hint": "Ezkutatu zure proiektuak eta proiektuen piramidea beste erabiltzaileei",
   "profile.name.equalsEmail": "Mesedez, aldatu zure izena. Ezin da zure helbide elektronikoaren berdina izan.",
   "profile.name.length": "Izenak 3 eta 50 karaktere artean izan behar ditu.",
   "profile.name.required": "Izena derrigorrezkoa da.",

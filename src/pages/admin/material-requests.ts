@@ -14,6 +14,7 @@ import { TuiAvatar, TuiBadge, TuiSkeleton } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { AdminPendingService } from '../../services/admin-pending.service';
 import { AreaMaterialRequestsService } from '../../services/area-material-requests.service';
 
 import { EmptyStateComponent } from '../../components/ui/empty-state';
@@ -370,6 +371,7 @@ import { AvatarUrlPipe } from '../../pipes';
 })
 export class AdminMaterialRequestsComponent {
   private readonly requestsService = inject(AreaMaterialRequestsService);
+  private readonly adminPending = inject(AdminPendingService);
 
   readonly statusFilters = [
     'all',
@@ -426,6 +428,7 @@ export class AdminMaterialRequestsComponent {
     );
     if (ok) {
       void this.requestsResource.reload();
+      this.adminPending.refresh();
     }
   }
 
@@ -449,6 +452,7 @@ export class AdminMaterialRequestsComponent {
       this.rejectModalOpen.set(false);
       this.rejectingRequestId.set(null);
       void this.requestsResource.reload();
+      this.adminPending.refresh();
     }
   }
 }

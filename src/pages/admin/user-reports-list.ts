@@ -19,6 +19,7 @@ import {
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { AdminPendingService } from '../../services/admin-pending.service';
 import { AppDialogsService } from '../../services/app-dialogs.service';
 import { UserReportsService } from '../../services/user-reports.service';
 
@@ -292,6 +293,7 @@ interface StatusFilter {
 })
 export class AdminUserReportsListComponent {
   private readonly userReportsService = inject(UserReportsService);
+  private readonly adminPending = inject(AdminPendingService);
   private readonly appDialogs = inject(AppDialogsService);
 
   protected readonly columns = [
@@ -355,6 +357,7 @@ export class AdminUserReportsListComponent {
     );
     if (success) {
       this.reloadTrigger.update((v) => v + 1);
+      this.adminPending.refresh();
     }
   }
 
@@ -372,6 +375,7 @@ export class AdminUserReportsListComponent {
     const success = await this.userReportsService.deleteReport(report.id);
     if (success) {
       this.reloadTrigger.update((v) => v + 1);
+      this.adminPending.refresh();
     }
   }
 }

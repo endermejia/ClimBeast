@@ -9,6 +9,15 @@
     "description": null
   },
   {
+    "name": "are_projects_visible",
+    "arguments": "p_user_id uuid",
+    "return_type": "boolean",
+    "security_definer": true,
+    "acl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}",
+    "definition": "\n  SELECT\n    (SELECT auth.uid()) = p_user_id\n    OR (\n      public.is_profile_public(p_user_id)\n      AND EXISTS (\n        SELECT 1\n        FROM public.user_profiles\n        WHERE id = p_user_id\n          AND hide_projects IS NOT TRUE\n      )\n    );\n",
+    "description": null
+  },
+  {
     "name": "backfill_ascent_photo_metadata",
     "arguments": "p_ascent_id text, p_is_indoor boolean, p_width integer, p_height integer, p_lqip text",
     "return_type": "void",

@@ -6,6 +6,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 
+import { AdminPendingService } from '../../services/admin-pending.service';
 import { AreasService } from '../../services/areas.service';
 import { SupabaseService } from '../../services/supabase.service';
 
@@ -42,6 +43,7 @@ import { IS_BROWSER } from '../../app/is-browser';
 export class AdminAreaRequestsComponent {
   protected readonly supabase = inject(SupabaseService);
   protected readonly areas = inject(AreasService);
+  private readonly adminPending = inject(AdminPendingService);
   private readonly isBrowser = inject(IS_BROWSER);
 
   protected readonly loading: WritableSignal<boolean> = signal(true);
@@ -87,6 +89,7 @@ export class AdminAreaRequestsComponent {
     if (success) {
       this.requests.update((list) => list.filter((r) => r.id !== req.id));
       this.supabase.adminAreasResource.reload();
+      this.adminPending.refresh();
     }
   }
 
@@ -97,6 +100,7 @@ export class AdminAreaRequestsComponent {
     const success = await this.areas.rejectAreaAdminRequest(req.id);
     if (success) {
       this.requests.update((list) => list.filter((r) => r.id !== req.id));
+      this.adminPending.refresh();
     }
   }
 }

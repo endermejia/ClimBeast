@@ -275,7 +275,8 @@ export class UserInfoHintComponent {
     loader: async ({ params: userId }) => {
       if (!userId) return null;
       await this.supabase.whenReady();
-      const { data, error } = await this.supabase.client
+      const currentUserId = this.supabase.authUserId();
+      let query = this.supabase.client
         .from('route_ascents')
         .select(
           `
@@ -295,7 +296,15 @@ export class UserInfoHintComponent {
           )
         `,
         )
-        .eq('user_id', userId)
+        .eq('user_id', userId);
+
+      if (currentUserId) {
+        query = query
+          .eq('routes.project.user_id', currentUserId)
+          .eq('routes.liked.user_id', currentUserId);
+      }
+
+      const { data, error } = await query
         .order('date', { ascending: false })
         .order('id', { ascending: false })
         .limit(1)

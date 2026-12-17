@@ -6,6 +6,7 @@ import {
   WritableSignal,
 } from '@angular/core';
 
+import { AdminPendingService } from '../../services/admin-pending.service';
 import { IndoorService } from '../../services/indoor.service';
 import { SupabaseService } from '../../services/supabase.service';
 
@@ -42,6 +43,7 @@ import { IS_BROWSER } from '../../app/is-browser';
 export class AdminRoutesetterRequestsComponent {
   protected readonly supabase = inject(SupabaseService);
   protected readonly indoor = inject(IndoorService);
+  private readonly adminPending = inject(AdminPendingService);
   private readonly isBrowser = inject(IS_BROWSER);
 
   protected readonly loading: WritableSignal<boolean> = signal(true);
@@ -92,6 +94,7 @@ export class AdminRoutesetterRequestsComponent {
     if (success) {
       this.requests.update((list) => list.filter((r) => r.id !== req.id));
       this.supabase.routesetterIndoorCentersResource.reload();
+      this.adminPending.refresh();
     }
   }
 
@@ -104,6 +107,7 @@ export class AdminRoutesetterRequestsComponent {
     );
     if (success) {
       this.requests.update((list) => list.filter((r) => r.id !== req.id));
+      this.adminPending.refresh();
     }
   }
 }

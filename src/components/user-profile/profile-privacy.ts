@@ -44,6 +44,30 @@ import { TranslatePipe } from '@ngx-translate/core';
           />
         </div>
 
+        <!-- Hide projects from other users -->
+        <div class="flex items-center justify-between gap-4 py-3">
+          <label
+            for="hideProjectsSwitch"
+            class="flex flex-col gap-0.5 min-w-0 cursor-pointer"
+          >
+            <span class="text-sm font-medium text-(--tui-text-primary)">
+              {{ 'profile.hideProjects' | translate }}
+            </span>
+            <span class="text-xs text-(--tui-text-secondary) leading-snug">
+              {{ 'profile.hideProjects.hint' | translate }}
+            </span>
+          </label>
+          <input
+            id="hideProjectsSwitch"
+            tuiSwitch
+            type="checkbox"
+            [ngModel]="hideProjects()"
+            (ngModelChange)="hideProjectsChange.emit($event)"
+            class="shrink-0"
+            autocomplete="off"
+          />
+        </div>
+
         <!-- Cookie preferences summary + Configure button (opens modal dialog) -->
         <div class="flex items-center justify-between gap-4 py-3">
           <div class="flex flex-col gap-0.5 min-w-0">
@@ -98,10 +122,12 @@ import { TranslatePipe } from '@ngx-translate/core';
 })
 export class ProfilePrivacyComponent {
   readonly isPrivate = input<boolean>(false);
+  readonly hideProjects = input<boolean>(false);
   readonly analytics = input<boolean>(false);
   readonly externalMedia = input<boolean>(false);
 
   readonly privateProfileChange = output<boolean>();
+  readonly hideProjectsChange = output<boolean>();
   readonly openCookieSettings = output<void>();
 
   protected readonly cookieSummaryKey = computed(() => {

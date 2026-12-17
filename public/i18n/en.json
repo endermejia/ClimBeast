@@ -1264,6 +1264,8 @@
   "profile.editing.infoMonetization": "Set up donation collection for route maintenance.",
   "profile.editing.infoRequestAdmin": "Request to become an administrator of your local areas to:",
   "profile.editing.infoTitle": "Benefits of Editing Mode",
+  "profile.hideProjects": "Hide projects",
+  "profile.hideProjects.hint": "Hide your projects and project pyramid from other users",
   "profile.name.equalsEmail": "Please change your name. It cannot be the same as your email.",
   "profile.name.length": "Name must be between 3 and 50 characters.",
   "profile.name.required": "Name is required.",
