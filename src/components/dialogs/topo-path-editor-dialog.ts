@@ -250,7 +250,9 @@ function formatTodayDate(): string {
             [canEditSelectedRoute]="canEditSelectedRoute()"
             [canEditSelectedLine]="canEditSelectedLine()"
             [canClearAllPaths]="canClearAllPaths()"
+            [addPointTipKey]="addPointTipKey()"
             [deletePointTipKey]="deletePointTipKey()"
+            [cyclePointStateTipKey]="cyclePointStateTipKey()"
             [selectedRouteIsTraverse]="selectedRouteIsTraverse()"
             [lineWidth]="lineWidth()"
             (toggleRouteSelector)="toggleRouteSelector()"
@@ -659,7 +661,7 @@ function formatTodayDate(): string {
                       icon="@tui.mouse-pointer-2"
                       class="shrink-0 opacity-75"
                     />
-                    <span>{{ 'topos.editor.addPoint' | translate }}</span>
+                    <span>{{ addPointTipKey() | translate }}</span>
                   </p>
                   <p class="m-0 flex items-center gap-2">
                     <tui-icon icon="@tui.move" class="shrink-0 opacity-75" />
@@ -675,9 +677,7 @@ function formatTodayDate(): string {
                       class="mt-0.5 shrink-0 opacity-75"
                     />
                     <div class="flex-1 flex flex-col gap-1.5 min-w-0">
-                      <span
-                        >{{ 'topos.editor.cyclePointState' | translate }}:</span
-                      >
+                      <span>{{ cyclePointStateTipKey() | translate }}:</span>
                       <div
                         class="flex items-center flex-wrap gap-x-1.5 gap-y-1"
                       >
@@ -1121,10 +1121,22 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       ),
   );
 
+  protected readonly addPointTipKey = computed(() =>
+    this.layoutService.isMobile()
+      ? 'topos.editor.addPointMobile'
+      : 'topos.editor.addPoint',
+  );
+
   protected readonly deletePointTipKey = computed(() =>
     this.layoutService.isMobile()
       ? 'topos.editor.deletePointMobile'
       : 'topos.editor.deletePoint',
+  );
+
+  protected readonly cyclePointStateTipKey = computed(() =>
+    this.layoutService.isMobile()
+      ? 'topos.editor.cyclePointStateMobile'
+      : 'topos.editor.cyclePointState',
   );
 
   protected readonly imageElement =

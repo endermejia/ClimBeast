@@ -148,18 +148,31 @@ export class AppNotificationsService {
   }
 
   async markAsRead(id: string): Promise<void> {
+    await this.markManyAsRead([id]);
+  }
+
+  async markManyAsRead(
+    ids: string[],
+    options: { bumpReadVersion?: boolean } = {},
+  ): Promise<void> {
     if (!this.isBrowser) return;
+    const uniqueIds = [...new Set(ids.filter(Boolean))];
+    if (uniqueIds.length === 0) return;
+
     await this.supabase.whenReady();
 
     const { error } = await this.supabase.client
       .from('notifications')
       .update({ read_at: new Date().toISOString() })
-      .eq('id', id);
+      .in('id', uniqueIds)
+      .is('read_at', null);
 
     if (error) {
-      console.error('[AppNotificationsService] markAsRead error', error);
+      console.error('[AppNotificationsService] markManyAsRead error', error);
     } else {
-      this.readVersion.update((v) => v + 1);
+      if (options.bumpReadVersion ?? true) {
+        this.readVersion.update((v) => v + 1);
+      }
       await this.refreshUnreadCount();
     }
   }

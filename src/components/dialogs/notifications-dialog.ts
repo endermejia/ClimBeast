@@ -1,10 +1,20 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, resource } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  resource,
+  untracked,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 import { Router } from '@angular/router';
 
 import {
   TuiAppearance,
-  TuiButton,
   TuiDialogContext,
   TuiIcon,
   TuiScrollbar,
@@ -58,32 +68,18 @@ interface GroupedNotification {
     TuiAppearance,
     TuiAvatar,
     TuiBadgeNotification,
-    TuiButton,
     TuiIcon,
     TuiScrollbar,
     TuiSkeleton,
   ],
   template: `
     <div class="flex flex-col h-[60dvh] min-h-[400px] -m-4">
-      <div
-        class="flex justify-end items-center p-4 border-b border-(--tui-border-normal)"
-      >
-        <button
-          tuiButton
-          type="button"
-          appearance="flat-grayscale"
-          size="xs"
-          (click)="onMarkAllRead()"
-          [disabled]="unreadCount() === 0"
-        >
-          {{ 'markAllRead' | translate }}
-        </button>
-      </div>
-
-      <tui-scrollbar class="grow min-h-0">
+      <tui-scrollbar #scrollContainer class="grow min-h-0">
         <div class="flex flex-col">
           @for (group of groupedNotifications(); track group.id) {
             <button
+              #notifRow
+              [attr.data-group-id]="group.id"
               class="relative flex gap-3 p-4 border-b border-(--tui-border-normal) last:border-0 text-left transition-colors w-full hover:bg-(--tui-background-neutral-1)"
               (click)="onNotificationClick(group)"
             >
@@ -164,6 +160,17 @@ export class NotificationsDialogComponent {
   protected readonly languageService = inject(LanguageService);
   protected readonly messagingService = inject(MessagingService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+
+  private readonly scrollContainer = viewChild('scrollContainer', {
+    read: ElementRef,
+  });
+  private readonly notifRows =
+    viewChildren<ElementRef<HTMLElement>>('notifRow');
+
+  private readonly markedIds = new Set<string>();
+  private readonly pendingReadIds = new Set<string>();
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly notificationsResource = resource<
     NotificationWithActor[],
@@ -187,11 +194,109 @@ export class NotificationsDialogComponent {
     this.notificationsResource.isLoading(),
   );
 
-  protected readonly unreadCount = computed(
-    () =>
-      (this.notificationsResource.value() ?? []).filter((n) => !n.read_at)
-        .length,
-  );
+  constructor() {
+    effect((onCleanup) => {
+      const rows = this.notifRows();
+      const rootEl = this.scrollContainer()?.nativeElement as
+        HTMLElement | undefined;
+      const groups = untracked(() => this.groupedNotifications());
+      const rawNotifications = untracked(
+        () => this.notificationsResource.value() ?? [],
+      );
+      if (rows.length === 0 || groups.length === 0) return;
+
+      const unreadSet = new Set(
+        rawNotifications.filter((n) => !n.read_at).map((n) => n.id),
+      );
+      if (unreadSet.size === 0) return;
+
+      const groupUnreadIds = new Map<string, string[]>();
+      for (const g of groups) {
+        const ids = g.ids.filter(
+          (id) => unreadSet.has(id) && !this.markedIds.has(id),
+        );
+        if (ids.length > 0) {
+          groupUnreadIds.set(g.id, ids);
+        }
+      }
+      if (groupUnreadIds.size === 0) return;
+
+      if (typeof IntersectionObserver === 'undefined') {
+        for (const ids of groupUnreadIds.values()) {
+          this.queueReadIds(ids);
+        }
+        return;
+      }
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            const el = entry.target as HTMLElement;
+            const groupId = el.dataset['groupId'];
+            if (groupId) {
+              const ids = groupUnreadIds.get(groupId);
+              if (ids) {
+                this.queueReadIds(ids);
+                groupUnreadIds.delete(groupId);
+              }
+            }
+            observer.unobserve(el);
+          }
+        },
+        {
+          root: rootEl ?? null,
+          threshold: 0.4,
+        },
+      );
+
+      for (const row of rows) {
+        const el = row.nativeElement;
+        const groupId = el.dataset['groupId'];
+        if (groupId && groupUnreadIds.has(groupId)) {
+          observer.observe(el);
+        }
+      }
+
+      onCleanup(() => observer.disconnect());
+    });
+
+    this.destroyRef.onDestroy(() => {
+      if (this.flushTimer !== null) {
+        clearTimeout(this.flushTimer);
+        this.flushTimer = null;
+      }
+      this.flushPendingReads();
+    });
+  }
+
+  private queueReadIds(ids: string[]): void {
+    let added = false;
+    for (const id of ids) {
+      if (!this.markedIds.has(id)) {
+        this.markedIds.add(id);
+        this.pendingReadIds.add(id);
+        added = true;
+      }
+    }
+    if (!added) return;
+    if (this.flushTimer !== null) {
+      clearTimeout(this.flushTimer);
+    }
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null;
+      this.flushPendingReads();
+    }, 450);
+  }
+
+  private flushPendingReads(): void {
+    if (this.pendingReadIds.size === 0) return;
+    const batch = Array.from(this.pendingReadIds);
+    this.pendingReadIds.clear();
+    void this.notificationsService.markManyAsRead(batch, {
+      bumpReadVersion: false,
+    });
+  }
 
   protected getNotificationText(group: GroupedNotification): string {
     const uniqueActorsCount = new Set(
@@ -250,26 +355,17 @@ export class NotificationsDialogComponent {
     return formatter.format(uniqueNames);
   }
 
-  protected onMarkAllRead() {
-    void this.notificationsService.markAllAsRead().then(() => {
-      this.notificationsResource.reload();
-    });
-  }
-
   protected onNotificationClick(group: GroupedNotification) {
-    // Mark all IDs in the group as read
+    // Mark any not-yet-flushed unread IDs in the group as read
     const unreadIds = group.ids.filter(
       (id) =>
+        !this.markedIds.has(id) &&
         !this.notificationsResource.value()?.find((n) => n.id === id)?.read_at,
     );
 
     if (unreadIds.length > 0) {
-      // Parallel execution
-      Promise.all(
-        unreadIds.map((id) => this.notificationsService.markAsRead(id)),
-      ).then(() => {
-        this.notificationsResource.reload();
-      });
+      unreadIds.forEach((id) => this.markedIds.add(id));
+      void this.notificationsService.markManyAsRead(unreadIds);
     }
 
     if (

@@ -14,6 +14,7 @@ describe('AppNotificationsService', () => {
   let updateEqUser: ReturnType<typeof vi.fn>;
   let updateEqResource: ReturnType<typeof vi.fn>;
   let updateInTypes: ReturnType<typeof vi.fn>;
+  let updateInIds: ReturnType<typeof vi.fn>;
   let updateIsNull: ReturnType<typeof vi.fn>;
   let countResult: { count: number; error: null };
   let authUserId: string | null;
@@ -23,6 +24,7 @@ describe('AppNotificationsService', () => {
     countResult = { count: 0, error: null };
 
     updateIsNull = vi.fn().mockResolvedValue({ error: null });
+    updateInIds = vi.fn().mockReturnValue({ is: updateIsNull });
     updateInTypes = vi.fn().mockReturnValue({ is: updateIsNull });
     updateEqResource = vi.fn().mockReturnValue({ in: updateInTypes });
     updateEqUser = vi.fn().mockReturnValue({ eq: updateEqResource });
@@ -31,7 +33,7 @@ describe('AppNotificationsService', () => {
     const selectEqUser = vi.fn().mockReturnValue({ is: selectIsNull });
 
     const from = vi.fn().mockReturnValue({
-      update: vi.fn().mockReturnValue({ eq: updateEqUser }),
+      update: vi.fn().mockReturnValue({ eq: updateEqUser, in: updateInIds }),
       select: vi.fn().mockReturnValue({ eq: selectEqUser }),
     });
 
@@ -86,5 +88,19 @@ describe('AppNotificationsService', () => {
     authUserId = 'user-1';
     await service.markAscentNotificationsAsRead('   ');
     expect(updateEqUser).not.toHaveBeenCalled();
+  });
+
+  it('batches markManyAsRead with deduplicated ids and optional readVersion bump', async () => {
+    service.unreadCount.set(4);
+    countResult = { count: 2, error: null };
+
+    await service.markManyAsRead(['n1', 'n2', 'n1'], {
+      bumpReadVersion: false,
+    });
+
+    expect(updateInIds).toHaveBeenCalledWith('id', ['n1', 'n2']);
+    expect(updateIsNull).toHaveBeenCalledWith('read_at', null);
+    expect(service.readVersion()).toBe(0);
+    expect(service.unreadCount()).toBe(2);
   });
 });

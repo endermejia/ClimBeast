@@ -291,7 +291,7 @@ import { RoutePathMeta } from './topo-path-editor.utils';
           <div class="tips">
             <p class="tip">
               <tui-icon icon="@tui.mouse-pointer-2" class="tip-icon" />
-              {{ 'topos.editor.addPoint' | translate }}
+              {{ addPointTipKey() | translate }}
             </p>
             <p class="tip">
               <tui-icon icon="@tui.move" class="tip-icon" />
@@ -307,7 +307,7 @@ import { RoutePathMeta } from './topo-path-editor.utils';
                 class="tip-icon mt-0.5 shrink-0"
               />
               <div class="flex-1 flex flex-col gap-1.5 min-w-0">
-                <span> {{ 'topos.editor.cyclePointState' | translate }}: </span>
+                <span> {{ cyclePointStateTipKey() | translate }}: </span>
                 <div
                   class="flex items-center justify-between flex-wrap gap-x-1.5 gap-y-1"
                 >
@@ -717,7 +717,11 @@ export class TopoPathEditorSidebarComponent {
   readonly canEditSelectedRoute = input<boolean>(false);
   readonly canEditSelectedLine = input<boolean>(false);
   readonly canClearAllPaths = input<boolean>(false);
+  readonly addPointTipKey = input<string>('topos.editor.addPoint');
   readonly deletePointTipKey = input.required<string>();
+  readonly cyclePointStateTipKey = input<string>(
+    'topos.editor.cyclePointState',
+  );
   readonly selectedRouteIsTraverse = input.required<boolean>();
   readonly lineWidth = input.required<number>();
 

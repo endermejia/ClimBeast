@@ -21,7 +21,6 @@ import {
   TuiTextfield,
 } from '@taiga-ui/core';
 import {
-  TuiBadge,
   TuiChevron,
   TuiDataListWrapper,
   TuiInputNumber,
@@ -37,6 +36,7 @@ import {
   HoldDetectorService,
 } from '../../services/hold-detector.service';
 import { IndoorService } from '../../services/indoor.service';
+import { LayoutService } from '../../services/layout.service';
 import { ToastService } from '../../services/toast.service';
 import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
@@ -94,7 +94,6 @@ const DIFFICULTY_COLORS: Record<number, string> = {
     FormsModule,
     GradeComponent,
     TranslatePipe,
-    TuiBadge,
     TuiButton,
     TuiCheckbox,
     TuiChevron,
@@ -120,49 +119,16 @@ const DIFFICULTY_COLORS: Record<number, string> = {
     <div
       class="flex flex-col w-dvw h-dvh min-h-0 overflow-hidden bg-(--tui-background-base) text-(--tui-text-primary)"
     >
-      <!-- Compact responsive header -->
-      <div
-        class="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-2 border-b border-(--tui-border-normal)"
-      >
-        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-          <h2 class="text-sm sm:text-base font-bold truncate mr-1">
-            {{ 'autoRoutes.dialogTitle' | translate }}
-          </h2>
-          @if (mode !== 'routes-only') {
-            <span
-              tuiBadge
-              size="s"
-              [appearance]="step() === 'holds' ? 'accent' : 'neutral'"
-            >
-              1. {{ 'autoRoutes.stepHolds' | translate }}
-            </span>
-          }
-          @if (mode === 'full') {
-            <tui-icon icon="@tui.chevron-right" class="text-xs opacity-50" />
-          }
-          @if (mode !== 'holds-only') {
-            <span
-              tuiBadge
-              size="s"
-              [appearance]="step() === 'routes' ? 'accent' : 'neutral'"
-            >
-              2. {{ 'autoRoutes.stepRoutes' | translate }}
-            </span>
-          }
-        </div>
-        <span class="text-xs opacity-70 shrink-0">
-          {{ 'autoRoutes.holdsCount' | translate: { count: holds().length } }}
-        </span>
-      </div>
-
       <!-- Main content -->
-      <div class="flex-1 min-h-0 flex flex-col gap-3 p-4 overflow-hidden">
+      <div
+        class="flex-1 min-h-0 flex flex-col gap-3 p-3 sm:p-4 overflow-hidden"
+      >
         @if (step() === 'holds') {
           <!-- Hold editor toolbar & visual legend -->
           <div class="flex flex-wrap items-center justify-between gap-2">
             @if (isEraserMode()) {
               <p class="text-xs opacity-80">
-                {{ 'autoRoutes.eraserHint' | translate }}
+                {{ eraserHintKey() | translate }}
               </p>
             } @else {
               <div class="flex flex-col gap-1 min-w-0">
@@ -207,18 +173,20 @@ const DIFFICULTY_COLORS: Record<number, string> = {
                   </div>
                 </div>
                 <p class="text-[11px] opacity-70">
-                  {{ 'autoRoutes.holdsHint' | translate }}
+                  {{ holdsHintKey() | translate }}
                 </p>
               </div>
             }
 
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <button
                 tuiIconButton
                 type="button"
                 size="s"
                 appearance="secondary"
                 iconStart="@tui.undo-2"
+                [title]="'autoRoutes.undoPoint' | translate"
+                [attr.aria-label]="'autoRoutes.undoPoint' | translate"
                 [disabled]="
                   isDetecting() || isSaving() || holdsHistory().length === 0
                 "
@@ -232,10 +200,14 @@ const DIFFICULTY_COLORS: Record<number, string> = {
                 size="s"
                 [appearance]="isEraserMode() ? 'accent' : 'secondary'"
                 iconStart="@tui.eraser"
+                [title]="'autoRoutes.eraserAction' | translate"
+                [attr.aria-label]="'autoRoutes.eraserAction' | translate"
                 [disabled]="isDetecting() || isSaving() || holds().length === 0"
                 (click.zoneless)="toggleEraserMode()"
               >
-                {{ 'autoRoutes.eraserAction' | translate }}
+                <span class="hidden sm:inline">{{
+                  'autoRoutes.eraserAction' | translate
+                }}</span>
               </button>
               <button
                 tuiButton
@@ -243,10 +215,14 @@ const DIFFICULTY_COLORS: Record<number, string> = {
                 size="s"
                 appearance="secondary"
                 iconStart="@tui.scan-search"
+                [title]="'autoRoutes.detectHolds' | translate"
+                [attr.aria-label]="'autoRoutes.detectHolds' | translate"
                 [disabled]="isDetecting() || isSaving()"
                 (click.zoneless)="runDetection()"
               >
-                {{ 'autoRoutes.detectHolds' | translate }}
+                <span class="hidden sm:inline">{{
+                  'autoRoutes.detectHolds' | translate
+                }}</span>
               </button>
               @if (holds().length > 0 && hasExistingRoutes()) {
                 <button
@@ -255,10 +231,14 @@ const DIFFICULTY_COLORS: Record<number, string> = {
                   size="s"
                   appearance="flat"
                   iconStart="@tui.refresh-cw"
+                  [title]="'autoRoutes.recalibrate' | translate"
+                  [attr.aria-label]="'autoRoutes.recalibrate' | translate"
                   [disabled]="isDetecting() || isRecalibrating()"
                   (click.zoneless)="recalibrateFromAscents()"
                 >
-                  {{ 'autoRoutes.recalibrate' | translate }}
+                  <span class="hidden sm:inline">{{
+                    'autoRoutes.recalibrate' | translate
+                  }}</span>
                 </button>
               }
             </div>
@@ -299,7 +279,7 @@ const DIFFICULTY_COLORS: Record<number, string> = {
                     [src]="data.imageUrl"
                     [alt]="data.topoName"
                     draggable="false"
-                    class="block max-h-[calc(100dvh-13rem)] max-w-full w-auto h-auto pointer-events-none"
+                    class="block max-h-[calc(100dvh-10rem)] max-w-full w-auto h-auto pointer-events-none"
                     (load)="onImageLoad($event)"
                   />
                   <svg
@@ -830,6 +810,9 @@ const DIFFICULTY_COLORS: Record<number, string> = {
             {{ 'autoRoutes.backToHolds' | translate }}
           </button>
         }
+        <span class="text-xs opacity-70 shrink-0 tabular-nums">
+          {{ 'autoRoutes.holdsCount' | translate: { count: holds().length } }}
+        </span>
         <div class="grow"></div>
         <button
           tuiButton
@@ -894,8 +877,20 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     injectContext<TuiDialogContext<number, AutoGenerateRoutesDialogData>>();
   private readonly holdDetector = inject(HoldDetectorService);
   private readonly indoor = inject(IndoorService);
+  private readonly layoutService = inject(LayoutService);
   private readonly toast = inject(ToastService);
   private readonly unsavedChanges = inject(UnsavedChangesService);
+
+  protected readonly holdsHintKey = computed(() =>
+    this.layoutService.isMobile()
+      ? 'autoRoutes.holdsHintMobile'
+      : 'autoRoutes.holdsHint',
+  );
+  protected readonly eraserHintKey = computed(() =>
+    this.layoutService.isMobile()
+      ? 'autoRoutes.eraserHintMobile'
+      : 'autoRoutes.eraserHint',
+  );
 
   private readonly unsavedGuard = this.unsavedChanges.register(
     () => this.holdsDirty || this.step() === 'routes',
@@ -1498,8 +1493,13 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     event.stopPropagation();
     if (this.zoomPan.wasRecentlyDragging()) return;
 
+    // First click on an unselected hold only selects it without changing difficulty.
+    if (this.selectedHoldId() !== hold.id) {
+      this.selectedHoldId.set(hold.id);
+      return;
+    }
+
     this.pushHoldsSnapshot();
-    this.selectedHoldId.set(hold.id);
     this.holds.update((list) =>
       list.map((h) => {
         if (h.id !== hold.id) return h;
