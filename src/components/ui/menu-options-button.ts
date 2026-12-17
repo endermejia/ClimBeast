@@ -11,12 +11,20 @@ import {
 import { Router } from '@angular/router';
 
 import { TuiAppearance, TuiButton, TuiDropdown, TuiIcon } from '@taiga-ui/core';
-import { TuiAvatar, TuiPulse, TuiSkeleton } from '@taiga-ui/kit';
+import {
+  TuiAvatar,
+  TuiBadgedContent,
+  TuiBadgeNotification,
+  TuiPulse,
+  TuiSkeleton,
+} from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { AdminPendingService } from '../../services/admin-pending.service';
 import { AuthStateService } from '../../services/auth-state.service';
 import { AvatarImageCacheService } from '../../services/avatar-image-cache.service';
+import { LayoutService } from '../../services/layout.service';
 import { ScrollService } from '../../services/scroll.service';
 
 import { MenuOptionsDropdownComponent } from './menu-options-dropdown';
@@ -28,6 +36,8 @@ import { MenuOptionsDropdownComponent } from './menu-options-dropdown';
     TranslatePipe,
     TuiAppearance,
     TuiAvatar,
+    TuiBadgedContent,
+    TuiBadgeNotification,
     TuiButton,
     TuiDropdown,
     TuiIcon,
@@ -61,32 +71,44 @@ import { MenuOptionsDropdownComponent } from './menu-options-dropdown';
           [attr.aria-label]="label() || ('nav.profile' | translate)"
         >
           <span class="relative inline-flex">
-            <span
-              tuiAvatar
-              [tuiSkeleton]="loading()"
-              [class.ring-2]="isActive()"
-              [class.ring-offset-2]="isActive()"
-              [style.--tw-ring-color]="
-                isActive() ? 'var(--tui-text-negative)' : ''
-              "
-              size="xs"
-            >
-              @if (avatarUrl()) {
-                <img
-                  [src]="cachedAvatarUrl.value() || avatarUrl()"
-                  [alt]="userName() || ''"
-                />
-              } @else {
-                <tui-icon
-                  icon="@tui.user"
-                  [style.color]="
-                    isActive()
-                      ? 'var(--tui-text-negative)'
-                      : 'var(--tui-text-primary)'
-                  "
-                />
+            <tui-badged-content>
+              @if (
+                layoutService.isMobile() && adminPendingCount();
+                as pending
+              ) {
+                <ng-container tuiSlot="top">
+                  <tui-badge-notification tuiAppearance="accent" size="s">
+                    {{ pending }}
+                  </tui-badge-notification>
+                </ng-container>
               }
-            </span>
+              <span
+                tuiAvatar
+                [tuiSkeleton]="loading()"
+                [class.ring-2]="isActive()"
+                [class.ring-offset-2]="isActive()"
+                [style.--tw-ring-color]="
+                  isActive() ? 'var(--tui-text-negative)' : ''
+                "
+                size="xs"
+              >
+                @if (avatarUrl()) {
+                  <img
+                    [src]="cachedAvatarUrl.value() || avatarUrl()"
+                    [alt]="userName() || ''"
+                  />
+                } @else {
+                  <tui-icon
+                    icon="@tui.user"
+                    [style.color]="
+                      isActive()
+                        ? 'var(--tui-text-negative)'
+                        : 'var(--tui-text-primary)'
+                    "
+                  />
+                }
+              </span>
+            </tui-badged-content>
             @if (hasPulse()) {
               <span
                 class="absolute bottom-0 left-0 pointer-events-none z-10 size-0"
@@ -104,17 +126,26 @@ import { MenuOptionsDropdownComponent } from './menu-options-dropdown';
           }
         </button>
       } @else if (iconOnly()) {
-        <button
-          [appearance]="appearance()"
-          [size]="size()"
-          tuiIconButton
-          [iconStart]="icon()"
-          [tuiSkeleton]="loading()"
-          type="button"
-          (click)="open.set(!open())"
-        >
-          <span class="tui-sr-only">{{ 'more' | translate }}</span>
-        </button>
+        <tui-badged-content>
+          @if (adminPendingCount(); as pending) {
+            <ng-container tuiSlot="top">
+              <tui-badge-notification tuiAppearance="accent" size="s">
+                {{ pending }}
+              </tui-badge-notification>
+            </ng-container>
+          }
+          <button
+            [appearance]="appearance()"
+            [size]="size()"
+            tuiIconButton
+            [iconStart]="icon()"
+            [tuiSkeleton]="loading()"
+            type="button"
+            (click)="open.set(!open())"
+          >
+            <span class="tui-sr-only">{{ 'more' | translate }}</span>
+          </button>
+        </tui-badged-content>
       } @else {
         <button
           type="button"
@@ -177,12 +208,20 @@ export class MenuOptionsButtonComponent {
   });
 
   protected open = signal(false);
+  private readonly adminPending = inject(AdminPendingService);
   private readonly avatarImageCache = inject(AvatarImageCacheService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly elementRef = inject(ElementRef);
   private readonly authState = inject(AuthStateService);
+  protected readonly layoutService = inject(LayoutService);
   private readonly scrollService = inject(ScrollService);
+
+  protected readonly adminPendingCount = computed(() =>
+    this.showAdminOptions() && this.authState.isAdmin()
+      ? this.adminPending.totalPendingCount()
+      : 0,
+  );
 
   private holdTimeoutId: ReturnType<typeof setTimeout> | null = null;
   private isHeld = false;

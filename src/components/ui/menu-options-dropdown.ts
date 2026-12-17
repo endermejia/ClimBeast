@@ -3,10 +3,11 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
 import { TuiAppearance, TuiIcon } from '@taiga-ui/core';
-import { TuiSegmented } from '@taiga-ui/kit';
+import { TuiBadgeNotification, TuiSegmented } from '@taiga-ui/kit';
 
 import { TranslatePipe } from '@ngx-translate/core';
 
+import { AdminPendingService } from '../../services/admin-pending.service';
 import { AuthStateService } from '../../services/auth-state.service';
 import { ScrollService } from '../../services/scroll.service';
 import { SupabaseService } from '../../services/supabase.service';
@@ -20,7 +21,14 @@ import { ThemeTransitionEvent } from '../../utils';
 
 @Component({
   selector: 'app-menu-options-dropdown',
-  imports: [FormsModule, TranslatePipe, TuiAppearance, TuiIcon, TuiSegmented],
+  imports: [
+    FormsModule,
+    TranslatePipe,
+    TuiAppearance,
+    TuiBadgeNotification,
+    TuiIcon,
+    TuiSegmented,
+  ],
   template: `
     <div
       role="menu"
@@ -99,7 +107,16 @@ import { ThemeTransitionEvent } from '../../utils';
             class="flex items-center gap-3 px-3 py-2 text-sm hover:bg-(--tui-background-neutral-hover) rounded-lg transition-colors text-left text-inherit outline-none cursor-pointer"
           >
             <tui-icon icon="@tui.shield" class="opacity-70" />
-            {{ 'admin.title' | translate }}
+            <span>{{ 'admin.title' | translate }}</span>
+            @if (adminPending.totalPendingCount(); as pendingAdmin) {
+              <tui-badge-notification
+                tuiAppearance="accent"
+                size="s"
+                class="ml-auto"
+              >
+                {{ pendingAdmin }}
+              </tui-badge-notification>
+            }
           </button>
         }
 
@@ -202,6 +219,7 @@ export class MenuOptionsDropdownComponent {
   readonly closeDropdown = output<void>();
 
   protected lastEvent?: ThemeTransitionEvent;
+  protected readonly adminPending = inject(AdminPendingService);
   protected readonly authState = inject(AuthStateService);
   protected readonly themeService = inject(ThemeService);
   protected readonly Themes = Themes;

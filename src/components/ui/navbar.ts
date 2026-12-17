@@ -20,6 +20,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 
 import { filter, map } from 'rxjs';
 
+import { AdminPendingService } from '../../services/admin-pending.service';
 import { AppNotificationsService } from '../../services/app-notifications.service';
 import { AuthStateService } from '../../services/auth-state.service';
 import { CartService } from '../../services/cart.service';
@@ -227,14 +228,23 @@ import { TourHintComponent } from './tour-hint';
               class="hidden md:flex items-center gap-4 p-3 md:p-3 no-underline text-inherit rounded-xl transition-colors w-fit md:w-full group"
               [attr.aria-label]="'admin.title' | translate"
             >
-              <tui-icon
-                icon="@tui.shield"
-                [style.color]="
-                  adminNav.isActive
-                    ? 'var(--tui-text-negative)'
-                    : 'var(--tui-text-primary)'
-                "
-              />
+              <tui-badged-content>
+                @if (adminPending.totalPendingCount(); as pendingAdmin) {
+                  <ng-container tuiSlot="top">
+                    <tui-badge-notification tuiAppearance="accent" size="s">
+                      {{ pendingAdmin }}
+                    </tui-badge-notification>
+                  </ng-container>
+                }
+                <tui-icon
+                  icon="@tui.shield"
+                  [style.color]="
+                    adminNav.isActive
+                      ? 'var(--tui-text-negative)'
+                      : 'var(--tui-text-primary)'
+                  "
+                />
+              </tui-badged-content>
               <span
                 class="hidden md:group-hover:block transition-opacity duration-300 whitespace-nowrap overflow-hidden"
               >
@@ -451,6 +461,7 @@ export class NavbarComponent {
   protected readonly loading = computed(
     () => this.isLoading() || this.layoutService.isNavLoading(),
   );
+  protected readonly adminPending = inject(AdminPendingService);
   protected readonly layoutService = inject(LayoutService);
   protected readonly authState = inject(AuthStateService);
   protected readonly messagingService = inject(MessagingService);

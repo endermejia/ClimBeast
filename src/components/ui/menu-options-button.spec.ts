@@ -5,8 +5,10 @@ import { provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { describe, expect, it, vi } from 'vitest';
 
+import { AdminPendingService } from '../../services/admin-pending.service';
 import { AuthStateService } from '../../services/auth-state.service';
 import { AvatarImageCacheService } from '../../services/avatar-image-cache.service';
+import { LayoutService } from '../../services/layout.service';
 import { ScrollService } from '../../services/scroll.service';
 
 import { MenuOptionsButtonComponent } from './menu-options-button';
@@ -17,6 +19,10 @@ describe('MenuOptionsButtonComponent', () => {
       imports: [MenuOptionsButtonComponent, TranslateModule.forRoot()],
       providers: [
         provideRouter([]),
+        {
+          provide: AdminPendingService,
+          useValue: { totalPendingCount: signal(0), refresh: vi.fn() },
+        },
         {
           provide: AvatarImageCacheService,
           useValue: { resolve: vi.fn().mockResolvedValue(null) },
@@ -30,6 +36,10 @@ describe('MenuOptionsButtonComponent', () => {
             isIndoorRoutesetter: signal(false),
             userProfile: signal(null),
           },
+        },
+        {
+          provide: LayoutService,
+          useValue: { isMobile: signal(false) },
         },
         {
           provide: ScrollService,

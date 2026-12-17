@@ -111,7 +111,11 @@ export class EquipperRequestsService {
     return list;
   }
 
-  /** Aprobar solicitud: asigna user_id al equipador y elimina la solicitud */
+  /**
+   * Aprobar solicitud: si el usuario ya tiene otro equipador asignado, unifica
+   * el equipador solicitado dentro del existente (reasignando vías outdoor e
+   * indoor y eliminando el duplicado); en caso contrario, asigna user_id.
+   */
   async approveRequest(
     requestId: number,
     equipperId: number,
@@ -119,23 +123,137 @@ export class EquipperRequestsService {
   ): Promise<boolean> {
     await this.supabase.whenReady();
 
-    // 1. Asignar el propietario al equipador
-    const { error: updateError } = await this.client
+    // Comprobar si el usuario ya está vinculado a otro equipador
+    const { data: existingEquipper, error: existingError } = await this.client
       .from('equippers')
-      .update({ user_id: userId })
-      .eq('id', equipperId);
+      .select('id')
+      .eq('user_id', userId)
+      .neq('id', equipperId)
+      .maybeSingle();
 
-    if (updateError) {
+    if (existingError) {
       this.toast.error('errors.unexpected');
       return false;
     }
 
-    // 2. Eliminar la solicitud aprobada
-    await this.client.from('equipper_requests').delete().eq('id', requestId);
+    if (existingEquipper) {
+      const merged = await this.mergeEquipperInto(
+        equipperId,
+        existingEquipper.id,
+      );
+      if (!merged) {
+        this.toast.error('errors.unexpected');
+        return false;
+      }
+    } else {
+      // 1. Asignar el propietario al equipador
+      const { error: updateError } = await this.client
+        .from('equippers')
+        .update({ user_id: userId })
+        .eq('id', equipperId);
+
+      if (updateError) {
+        this.toast.error('errors.unexpected');
+        return false;
+      }
+
+      // 2. Eliminar la solicitud aprobada
+      await this.client.from('equipper_requests').delete().eq('id', requestId);
+    }
 
     this.pendingCount.update((c) => Math.max(0, c - 1));
     this.toast.success('adminEquipperRequests.approveSuccess');
     return true;
+  }
+
+  /**
+   * Unifica `sourceEquipperId` dentro de `targetEquipperId`, moviendo sus
+   * relaciones en `route_equippers` e `indoor_route_equippers` sin duplicados
+   * y eliminando el equipador origen y sus solicitudes pendientes.
+   */
+  private async mergeEquipperInto(
+    sourceEquipperId: number,
+    targetEquipperId: number,
+  ): Promise<boolean> {
+    // 1. Reasignar vías outdoor (route_equippers)
+    const [{ data: sourceOutdoor }, { data: targetOutdoor }] =
+      await Promise.all([
+        this.client
+          .from('route_equippers')
+          .select('route_id')
+          .eq('equipper_id', sourceEquipperId),
+        this.client
+          .from('route_equippers')
+          .select('route_id')
+          .eq('equipper_id', targetEquipperId),
+      ]);
+
+    const targetOutdoorIds = new Set(
+      (targetOutdoor ?? []).map((r) => r.route_id),
+    );
+    const outdoorToInsert = (sourceOutdoor ?? [])
+      .filter((r) => !targetOutdoorIds.has(r.route_id))
+      .map((r) => ({ route_id: r.route_id, equipper_id: targetEquipperId }));
+
+    if (outdoorToInsert.length > 0) {
+      const { error } = await this.client
+        .from('route_equippers')
+        .insert(outdoorToInsert);
+      if (error) return false;
+    }
+
+    const { error: delOutdoorError } = await this.client
+      .from('route_equippers')
+      .delete()
+      .eq('equipper_id', sourceEquipperId);
+    if (delOutdoorError) return false;
+
+    // 2. Reasignar vías indoor (indoor_route_equippers)
+    const [{ data: sourceIndoor }, { data: targetIndoor }] = await Promise.all([
+      this.client
+        .from('indoor_route_equippers')
+        .select('route_id')
+        .eq('equipper_id', sourceEquipperId),
+      this.client
+        .from('indoor_route_equippers')
+        .select('route_id')
+        .eq('equipper_id', targetEquipperId),
+    ]);
+
+    const targetIndoorIds = new Set(
+      (targetIndoor ?? []).map((r) => r.route_id),
+    );
+    const indoorToInsert = (sourceIndoor ?? [])
+      .filter((r) => !targetIndoorIds.has(r.route_id))
+      .map((r) => ({
+        route_id: r.route_id,
+        equipper_id: targetEquipperId,
+      }));
+
+    if (indoorToInsert.length > 0) {
+      const { error } = await this.client
+        .from('indoor_route_equippers')
+        .insert(indoorToInsert);
+      if (error) return false;
+    }
+
+    const { error: delIndoorError } = await this.client
+      .from('indoor_route_equippers')
+      .delete()
+      .eq('equipper_id', sourceEquipperId);
+    if (delIndoorError) return false;
+
+    // 3. Eliminar solicitudes pendientes y el equipador duplicado
+    await this.client
+      .from('equipper_requests')
+      .delete()
+      .eq('equipper_id', sourceEquipperId);
+
+    const { error: delEquipperError } = await this.client
+      .from('equippers')
+      .delete()
+      .eq('id', sourceEquipperId);
+    return !delEquipperError;
   }
 
   /** Rechazar solicitud: borra la solicitud pendiente */

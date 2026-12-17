@@ -82,7 +82,7 @@ const AREA_TYPE_APPEARANCE_MAP: Record<AreaType, string> = {
     <section class="flex flex-col w-full max-w-7xl mx-auto p-4 grow min-h-0">
       <!-- Header -->
       <header class="mb-4 flex flex-wrap items-center justify-between gap-4">
-        <h1 class="text-2xl font-bold m-0">
+        <h1 class="text-2xl font-bold m-0 flex flex-wrap items-center gap-2">
           <a
             routerLink="/admin"
             class="no-underline text-inherit flex items-center gap-2"
@@ -104,13 +104,6 @@ const AREA_TYPE_APPEARANCE_MAP: Record<AreaType, string> = {
             </tui-badged-content>
             {{ 'admin.areaFunds.title' | translate }}
           </a>
-        </h1>
-
-        <!-- Overall Balance Badge -->
-        <div class="flex items-center gap-2">
-          <span class="text-sm text-(--tui-text-secondary)">
-            {{ 'admin.areaFunds.totalBalance' | translate }}:
-          </span>
           <span
             tuiBadge
             size="l"
@@ -119,7 +112,7 @@ const AREA_TYPE_APPEARANCE_MAP: Record<AreaType, string> = {
           >
             {{ totalCollected() | currency: 'EUR' : 'symbol' : '1.2-2' }}
           </span>
-        </div>
+        </h1>
       </header>
 
       <p class="mb-6 text-tui-text-secondary opacity-60">
@@ -285,7 +278,7 @@ export class AdminAreaFundsComponent {
   private readonly isBrowser = inject(IS_BROWSER);
 
   readonly query: WritableSignal<string> = signal('');
-  readonly onlyWithDonations: WritableSignal<boolean> = signal(false);
+  readonly onlyWithDonations: WritableSignal<boolean> = signal(true);
   readonly selectedAreaType: WritableSignal<AreaTypeFilter> = signal('all');
 
   readonly areaTypeFilters: AreaTypeFilter[] = [

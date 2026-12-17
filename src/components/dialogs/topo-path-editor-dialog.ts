@@ -1707,10 +1707,11 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   });
 
   protected readonly visibleRouteIds = computed(() => {
-    const isIndoor = this.context.data.isIndoor;
-    const selected = this.selectedRoute();
-    if (isIndoor && selected) {
-      return new Set<string | number>([selected.route_id]);
+    if (this.context.data.isIndoor) {
+      const selected = this.selectedRoute();
+      return selected
+        ? new Set<string | number>([selected.route_id])
+        : new Set<string | number>();
     }
     return null;
   });

@@ -12,13 +12,6 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
 import {
-  TuiSortDirection,
-  TuiTable,
-  TuiTableSortChange,
-} from '@taiga-ui/addon-table';
-import type { TuiComparator } from '@taiga-ui/addon-table/types';
-import { tuiDefaultSort } from '@taiga-ui/cdk';
-import {
   TuiAppearance,
   TuiButton,
   type TuiDialogContext,
@@ -32,9 +25,11 @@ import {
   TuiTextfield,
 } from '@taiga-ui/core';
 import {
-  TuiBadgeNotification,
+  TuiAvatar,
+  TuiBadge,
   TuiBadgedContentComponent,
   TuiBadgedContentDirective,
+  TuiBadgeNotification,
   TuiComboBox,
   TuiDataListWrapper,
   TuiSkeleton,
@@ -45,7 +40,6 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 
 import { AppDialogsService } from '../../services/app-dialogs.service';
-import { LayoutService } from '../../services/layout.service'; // Only for non-delegated properties
 import { OutdoorDataService } from '../../services/outdoor-data.service';
 import { SupabaseService } from '../../services/supabase.service';
 import { ToastService } from '../../services/toast.service';
@@ -54,6 +48,7 @@ import { EmptyStateComponent } from '../../components/ui/empty-state';
 
 import { EquipperDto } from '../../models';
 
+import { AvatarUrlPipe } from '../../pipes';
 import { handleErrorToast, matchesQuery, safeResourceValue } from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
@@ -61,11 +56,14 @@ import { IS_BROWSER } from '../../app/is-browser';
 @Component({
   selector: 'app-admin-equippers-list',
   imports: [
+    AvatarUrlPipe,
     EmptyStateComponent,
     FormsModule,
     RouterLink,
     TranslatePipe,
     TuiAppearance,
+    TuiAvatar,
+    TuiBadge,
     TuiBadgedContentComponent,
     TuiBadgedContentDirective,
     TuiBadgeNotification,
@@ -79,243 +77,260 @@ import { IS_BROWSER } from '../../app/is-browser';
     TuiLink,
     TuiScrollbar,
     TuiSkeleton,
-    TuiTable,
     TuiTextfield,
   ],
   template: `
-    <section class="flex flex-col w-full max-w-7xl mx-auto p-4">
-      <header class="mb-4 flex items-center justify-between gap-2">
-        <h1 class="text-2xl font-bold">
-          <a
-            routerLink="/admin"
-            class="no-underline text-inherit flex items-center gap-2"
+    <tui-scrollbar class="flex grow">
+      <section class="flex flex-col w-full max-w-5xl mx-auto p-4 pb-24 gap-4">
+        <header class="flex items-center justify-between gap-2">
+          <h1 class="text-2xl font-bold m-0">
+            <a
+              routerLink="/admin"
+              class="no-underline text-inherit flex items-center gap-2"
+            >
+              <tui-icon icon="@tui.arrow-left" />
+              <tui-badged-content [style.--tui-radius.%]="50" class="shrink-0">
+                @if (equippers().length; as equippersCount) {
+                  <ng-container tuiSlot="top">
+                    <tui-badge-notification tuiAppearance="accent" size="s">
+                      {{ equippersCount }}
+                    </tui-badge-notification>
+                  </ng-container>
+                }
+                <div
+                  class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"
+                >
+                  <tui-icon icon="@tui.hammer" />
+                </div>
+              </tui-badged-content>
+              {{ 'admin.equippers.title' | translate }}
+            </a>
+          </h1>
+
+          <button
+            tuiButton
+            size="s"
+            appearance="textfield"
+            iconStart="@tui.plus"
+            (click.zoneless)="addNewEquipper()"
           >
-            <tui-icon icon="@tui.arrow-left" />
-            <tui-badged-content [style.--tui-radius.%]="50">
-              @if (equippers().length; as equippersCount) {
-                <ng-container tuiSlot="top">
-                  <tui-badge-notification tuiAppearance="accent" size="s">
-                    {{ equippersCount }}
-                  </tui-badge-notification>
-                </ng-container>
-              }
-              <div
-                class="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"
-              >
-                <tui-icon icon="@tui.hammer" />
-              </div>
-            </tui-badged-content>
+            {{ 'new' | translate }}
+          </button>
+        </header>
 
-            {{ 'admin.equippers.title' | translate }}
-          </a>
-        </h1>
+        <p class="m-0 text-sm text-(--tui-text-secondary)">
+          {{ 'admin.equippers.description' | translate }}
+        </p>
 
-        <button
-          tuiButton
-          size="s"
-          appearance="textfield"
-          iconStart="@tui.plus"
-          (click.zoneless)="addNewEquipper()"
+        <!-- Sticky Search Bar -->
+        <div
+          class="sticky top-0 z-10 -mx-4 px-4 py-2 bg-(--tui-background-base)/95 backdrop-blur-xs flex items-center gap-2"
         >
-          {{ 'new' | translate }}
-        </button>
-      </header>
-
-      <p class="mb-6 text-tui-text-secondary opacity-60">
-        {{ 'admin.equippers.description' | translate }}
-      </p>
-
-      <div class="mb-6">
-        <tui-textfield class="grow" [tuiTextfieldCleaner]="true">
-          <label tuiLabel for="equipper-search">{{
-            'search' | translate
-          }}</label>
-          <input
-            id="equipper-search"
-            tuiInput
-            type="text"
-            [ngModel]="searchQuery()"
-            (ngModelChange)="searchQuery.set($event)"
-            [placeholder]="'name' | translate"
-            autocomplete="off"
-          />
-        </tui-textfield>
-      </div>
-
-      <tui-scrollbar class="flex grow">
-        @if (filteredEquippers().length > 0) {
-          <table
-            [size]="layout.isMobile() ? 's' : 'l'"
-            tuiTable
-            class="w-full"
-            [columns]="columns"
-            [direction]="direction()"
-            [sorter]="sorter()"
-            (sortChange)="onSortChange($event)"
+          <tui-textfield
+            class="grow min-w-0"
+            tuiTextfieldSize="m"
+            [tuiTextfieldCleaner]="true"
           >
-            @let list = filteredEquippers() | tuiTableSort;
-            <thead tuiThead>
-              <tr tuiThGroup>
-                <th
-                  *tuiHead="'name'"
-                  tuiTh
-                  [sorter]="nameSorter"
-                  class="min-w-[200px]"
-                >
-                  {{ 'name' | translate }}
-                </th>
-                <th
-                  *tuiHead="'user_id'"
-                  tuiTh
-                  [sorter]="null"
-                  class="min-w-[220px]"
-                >
-                  {{ 'user' | translate }}
-                </th>
-                <th
-                  *tuiHead="'description'"
-                  tuiTh
-                  [sorter]="descriptionSorter"
-                  class="min-w-[220px]"
-                >
-                  {{ 'description' | translate }}
-                </th>
-                <th
-                  *tuiHead="'actions'"
-                  tuiTh
-                  [sorter]="null"
-                  class="w-20! min-w-[80px] text-right"
-                ></th>
-              </tr>
-            </thead>
+            <label tuiLabel for="equipper-search">{{
+              'search' | translate
+            }}</label>
+            <input
+              id="equipper-search"
+              tuiInput
+              type="text"
+              [ngModel]="searchQuery()"
+              (ngModelChange)="searchQuery.set($event)"
+              [placeholder]="'name' | translate"
+              autocomplete="off"
+            />
+          </tui-textfield>
+        </div>
 
-            <tbody tuiTbody [data]="list">
-              @if (loading()) {
-                @for (_item of skeletons; track $index) {
-                  <tr tuiTr>
-                    <td *tuiCell="'name'" tuiTd>
-                      <div [tuiSkeleton]="true" class="w-full h-10"></div>
-                    </td>
-                    <td *tuiCell="'user_id'" tuiTd>
-                      <div [tuiSkeleton]="true" class="w-full h-10"></div>
-                    </td>
-                    <td *tuiCell="'description'" tuiTd>
-                      <div [tuiSkeleton]="true" class="w-full h-10"></div>
-                    </td>
-                    <td *tuiCell="'actions'" tuiTd>
-                      <div [tuiSkeleton]="true" class="w-10 h-10"></div>
-                    </td>
-                  </tr>
-                }
-              } @else {
-                @for (item of list; track item.id) {
-                  <tr tuiTr>
-                    <td *tuiCell="'name'" tuiTd>
-                      <div class="flex h-full items-center gap-2">
-                        @if (item.id) {
-                          <a
-                            tuiLink
-                            [routerLink]="['/equipper', item.id]"
-                            class="font-medium shrink-0"
-                            [title]="'view' | translate"
-                          >
-                            <tui-icon icon="@tui.external-link" size="s" />
-                          </a>
+        <!-- List Content -->
+        @if (loading()) {
+          <div class="flex flex-col gap-2.5" aria-busy="true">
+            @for (_item of skeletons; track $index) {
+              <div
+                class="flex items-center justify-between gap-3 p-4 rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-base)"
+              >
+                <div class="flex flex-col gap-1.5 min-w-0 flex-1">
+                  <div
+                    [tuiSkeleton]="true"
+                    class="h-4 w-40 max-w-full rounded-full"
+                  ></div>
+                  <div
+                    [tuiSkeleton]="true"
+                    class="h-3 w-56 max-w-full rounded-full"
+                  ></div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <div [tuiSkeleton]="true" class="h-7 w-16 rounded-xl"></div>
+                  <div [tuiSkeleton]="true" class="h-8 w-8 rounded-xl"></div>
+                </div>
+              </div>
+            }
+          </div>
+        } @else if (filteredEquippers().length > 0) {
+          <div class="flex flex-col gap-2.5">
+            @for (item of filteredEquippers(); track item.id) {
+              <article
+                class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 sm:p-4 rounded-2xl border border-(--tui-border-normal) bg-(--tui-background-base) hover:border-(--tui-border-hover) transition-colors"
+              >
+                <div class="flex flex-col min-w-0 flex-1 gap-1">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <a
+                      tuiLink
+                      [routerLink]="['/equipper', item.id]"
+                      class="font-semibold text-sm sm:text-base truncate"
+                    >
+                      {{ item.name }}
+                    </a>
+                  </div>
+
+                  @if (item.user_id && item.userName) {
+                    <a
+                      tuiLink
+                      [routerLink]="['/profile', item.user_id]"
+                      class="inline-flex items-center gap-1.5 text-xs min-w-0 w-fit"
+                    >
+                      <span tuiAvatar size="xs" class="shrink-0">
+                        @if (item.userAvatar; as avatar) {
+                          <img [src]="avatar | avatarUrl" alt="avatar" />
+                        } @else {
+                          <tui-icon icon="@tui.user" />
                         }
-                        <tui-textfield class="grow">
-                          <input
-                            tuiInput
-                            [ngModel]="item.name"
-                            [ngModelOptions]="options"
-                            (ngModelChange)="
-                              updateEquipper(item.id, { name: $event })
-                            "
-                            autocomplete="off"
-                          />
-                        </tui-textfield>
-                      </div>
-                    </td>
-                    <td *tuiCell="'user_id'" tuiTd>
-                      <tui-textfield
-                        [stringify]="userStringify"
-                        [identityMatcher]="userIdMatcher"
-                      >
-                        <input
-                          tuiComboBox
-                          [placeholder]="'searchUser' | translate"
-                          [ngModel]="item.user_id"
-                          (ngModelChange)="
-                            updateEquipper(item.id, { user_id: $event })
-                          "
-                          autocomplete="off"
-                        />
-                        <tui-data-list-wrapper
-                          *tuiDropdown
-                          [items]="userOptions() | tuiFilterByInput"
-                        />
-                      </tui-textfield>
-                    </td>
-                    <td *tuiCell="'description'" tuiTd>
-                      <tui-textfield>
-                        <input
-                          tuiInput
-                          [ngModel]="item.description"
-                          [ngModelOptions]="options"
-                          (ngModelChange)="
-                            updateEquipper(item.id, { description: $event })
-                          "
-                          autocomplete="off"
-                        />
-                      </tui-textfield>
-                    </td>
-                    <td *tuiCell="'actions'" tuiTd>
-                      <button
-                        tuiIconButton
-                        size="s"
-                        appearance="negative"
-                        iconStart="@tui.trash"
-                        (click.zoneless)="deleteEquipper(item)"
-                      >
-                        {{ 'delete' | translate }}
-                      </button>
-                    </td>
-                  </tr>
-                }
-              }
-            </tbody>
-          </table>
+                      </span>
+                      <span class="truncate">{{ item.userName }}</span>
+                    </a>
+                  }
+
+                  @if (item.description) {
+                    <p
+                      class="m-0 text-xs text-(--tui-text-tertiary) line-clamp-2"
+                    >
+                      {{ item.description }}
+                    </p>
+                  }
+                </div>
+
+                <div
+                  class="flex items-center gap-1.5 shrink-0 self-end sm:self-center"
+                >
+                  <span
+                    tuiBadge
+                    appearance="neutral"
+                    size="s"
+                    class="shrink-0 tabular-nums"
+                  >
+                    {{ item.routes_count }} {{ 'routes' | translate }}
+                  </span>
+
+                  <button
+                    tuiIconButton
+                    type="button"
+                    size="s"
+                    appearance="secondary"
+                    iconStart="@tui.pencil"
+                    [title]="'edit' | translate"
+                    [attr.aria-label]="'edit' | translate"
+                    (click.zoneless)="openEditEquipper(item)"
+                  >
+                    {{ 'edit' | translate }}
+                  </button>
+
+                  @if (item.routes_count === 0) {
+                    <button
+                      tuiIconButton
+                      type="button"
+                      size="s"
+                      appearance="negative"
+                      iconStart="@tui.trash"
+                      [title]="'delete' | translate"
+                      [attr.aria-label]="'delete' | translate"
+                      (click.zoneless)="deleteEquipper(item)"
+                    >
+                      {{ 'delete' | translate }}
+                    </button>
+                  }
+                </div>
+              </article>
+            }
+          </div>
         } @else {
           <app-empty-state icon="@tui.hammer" />
         }
-      </tui-scrollbar>
-    </section>
+      </section>
+    </tui-scrollbar>
 
-    <!-- Modal dialog for adding a new equipper -->
-    <ng-template #addEquipperDialog let-observer>
+    <!-- Shared modal dialog for creating or editing an equipper -->
+    <ng-template #equipperFormDialog let-observer>
       <form
         class="lw-form-sheet"
         (submit.zoneless)="
           $event.preventDefault();
-          observer.next(equipperName());
+          observer.next({
+            name: editName().trim(),
+            user_id: editUserId(),
+            description: editDescription().trim() || null,
+          });
           observer.complete()
         "
       >
         <tui-scrollbar class="lw-form-sheet-body">
           <div class="flex flex-col gap-4">
             <tui-textfield>
-              <label tuiLabel for="new-equipper-name">{{
+              <label tuiLabel for="equipper-form-name">{{
                 'name' | translate
               }}</label>
               <input
-                id="new-equipper-name"
-                name="equipperName"
+                id="equipper-form-name"
+                name="equipperFormName"
                 tuiInput
                 type="text"
-                [ngModel]="equipperName()"
-                (ngModelChange)="equipperName.set($event)"
+                [ngModel]="editName()"
+                (ngModelChange)="editName.set($event)"
                 [placeholder]="'name' | translate"
                 autocomplete="off"
                 required
+              />
+            </tui-textfield>
+
+            <tui-textfield
+              [stringify]="userStringify"
+              [identityMatcher]="userIdMatcher"
+              [tuiTextfieldCleaner]="true"
+            >
+              <label tuiLabel for="equipper-form-user">{{
+                'user' | translate
+              }}</label>
+              <input
+                id="equipper-form-user"
+                name="equipperFormUser"
+                tuiComboBox
+                [placeholder]="'searchUser' | translate"
+                [ngModel]="editUserId()"
+                (ngModelChange)="editUserId.set($event)"
+                autocomplete="off"
+              />
+              <tui-data-list-wrapper
+                *tuiDropdown
+                [items]="userOptions() | tuiFilterByInput"
+              />
+            </tui-textfield>
+
+            <tui-textfield>
+              <label tuiLabel for="equipper-form-desc">{{
+                'description' | translate
+              }}</label>
+              <input
+                id="equipper-form-desc"
+                name="equipperFormDesc"
+                tuiInput
+                type="text"
+                [ngModel]="editDescription()"
+                (ngModelChange)="editDescription.set($event)"
+                [placeholder]="'description' | translate"
+                autocomplete="off"
               />
             </tui-textfield>
           </div>
@@ -336,9 +351,9 @@ import { IS_BROWSER } from '../../app/is-browser';
             type="submit"
             appearance="primary"
             size="m"
-            [disabled]="!equipperName().trim()"
+            [disabled]="!editName().trim()"
           >
-            {{ 'create' | translate }}
+            {{ (isEditingEquipper() ? 'save' : 'create') | translate }}
           </button>
         </div>
       </form>
@@ -348,7 +363,6 @@ import { IS_BROWSER } from '../../app/is-browser';
 })
 export class AdminEquippersListComponent {
   protected readonly outdoorData = inject(OutdoorDataService);
-  protected readonly layout = inject(LayoutService); // Only for non-delegated properties
   protected readonly supabase = inject(SupabaseService);
   private readonly isBrowser = inject(IS_BROWSER);
   private readonly translate = inject(TranslateService);
@@ -356,19 +370,27 @@ export class AdminEquippersListComponent {
   private readonly appDialogs = inject(AppDialogsService);
   private readonly dialogs = inject(TuiDialogService);
 
-  private readonly addEquipperDialog =
-    viewChild<TemplateRef<TuiDialogContext<string>>>('addEquipperDialog');
+  private readonly equipperFormDialog = viewChild<
+    TemplateRef<
+      TuiDialogContext<{
+        name: string;
+        user_id: string | { id: string } | null;
+        description: string | null;
+      }>
+    >
+  >('equipperFormDialog');
 
-  protected readonly equipperName = signal('');
-
-  protected readonly options = { updateOn: 'blur' } as const;
+  protected readonly isEditingEquipper = signal(false);
+  protected readonly editName = signal('');
+  protected readonly editUserId = signal<string | { id: string } | null>(null);
+  protected readonly editDescription = signal('');
 
   protected readonly usersResource = resource({
     loader: async () => {
       await this.supabase.whenReady();
       const { data, error } = await this.supabase.client
         .from('user_profiles')
-        .select('id, name')
+        .select('id, name, avatar')
         .order('name');
       if (error) return [];
       return data || [];
@@ -407,34 +429,74 @@ export class AdminEquippersListComponent {
     return idA === idB;
   };
 
-  protected readonly columns = ['name', 'user_id', 'description', 'actions'];
-
   protected readonly loading = signal(true);
-  protected readonly equippers: WritableSignal<EquipperDto[]> = signal([]);
+  protected readonly equippers: WritableSignal<
+    (EquipperDto & { routes_count: number })[]
+  > = signal([]);
   protected readonly searchQuery = signal('');
-  protected readonly skeletons = Array(10).fill(0);
-  protected readonly defaultSorter: TuiComparator<EquipperDto> = () => 0;
-
-  protected readonly direction = signal<TuiSortDirection>(TuiSortDirection.Asc);
-  protected readonly sorter = signal<TuiComparator<EquipperDto>>(
-    this.defaultSorter,
-  );
-
-  protected readonly nameSorter: TuiComparator<EquipperDto> = (a, b) =>
-    tuiDefaultSort(a.name, b.name);
-  protected readonly descriptionSorter: TuiComparator<EquipperDto> = (a, b) =>
-    tuiDefaultSort(a.description || '', b.description || '');
+  protected readonly skeletons = Array(8).fill(0);
 
   protected readonly filteredEquippers = computed(() => {
     const query = this.searchQuery();
-    return this.equippers().filter(
-      (e) => matchesQuery(e.name, query) || matchesQuery(e.description, query),
-    );
+    const userById = new Map(this.userOptions().map((u) => [u.id, u]));
+    return this.equippers()
+      .filter(
+        (e) =>
+          matchesQuery(e.name, query) || matchesQuery(e.description, query),
+      )
+      .sort(
+        (a, b) =>
+          a.routes_count - b.routes_count || a.name.localeCompare(b.name),
+      )
+      .map((e) => {
+        const user = e.user_id ? userById.get(e.user_id) : undefined;
+        return {
+          ...e,
+          userName: e.user_id ? user?.name || e.user_id : null,
+          userAvatar: user?.avatar ?? null,
+        };
+      });
   });
 
-  protected onSortChange(sort: TuiTableSortChange<EquipperDto>): void {
-    this.direction.set(sort.sortDirection);
-    this.sorter.set(sort.sortComparator || this.defaultSorter);
+  protected async openEditEquipper(
+    item: EquipperDto & { routes_count: number },
+  ): Promise<void> {
+    const dialog = this.equipperFormDialog();
+    if (!dialog) return;
+
+    this.isEditingEquipper.set(true);
+    this.editName.set(item.name);
+    this.editUserId.set(item.user_id ?? null);
+    this.editDescription.set(item.description ?? '');
+
+    try {
+      const result = await firstValueFrom(
+        this.dialogs.open<{
+          name: string;
+          user_id: string | { id: string } | null;
+          description: string | null;
+        }>(dialog, {
+          size: 's',
+          label: this.translate.instant('edit'),
+        }),
+        { defaultValue: undefined },
+      );
+
+      if (!result || !result.name.trim()) return;
+
+      const userId =
+        result.user_id && typeof result.user_id === 'object'
+          ? result.user_id.id
+          : (result.user_id ?? null);
+
+      await this.updateEquipper(item.id, {
+        name: result.name.trim(),
+        user_id: userId,
+        description: result.description,
+      });
+    } catch (e) {
+      handleErrorToast(e, this.toast);
+    }
   }
 
   constructor() {
@@ -450,10 +512,26 @@ export class AdminEquippersListComponent {
       await this.supabase.whenReady();
       const { data, error } = await this.supabase.client
         .from('equippers')
-        .select('*');
+        .select('*, route_equippers(count), indoor_route_equippers(count)');
 
       if (error) throw error;
-      this.equippers.set(data || []);
+      const rows = (data || []).map((row) => {
+        const outdoorCount =
+          (row.route_equippers as { count: number }[] | null)?.[0]?.count ?? 0;
+        const indoorCount =
+          (row.indoor_route_equippers as { count: number }[] | null)?.[0]
+            ?.count ?? 0;
+        const {
+          route_equippers: _re,
+          indoor_route_equippers: _ire,
+          ...equipper
+        } = row;
+        return {
+          ...equipper,
+          routes_count: outdoorCount + indoorCount,
+        };
+      });
+      this.equippers.set(rows);
     } catch (e) {
       console.error('[AdminEquippersList] Error loading equippers:', e);
       handleErrorToast(e, this.toast);
@@ -463,30 +541,50 @@ export class AdminEquippersListComponent {
   }
 
   protected async addNewEquipper(): Promise<void> {
-    const dialog = this.addEquipperDialog();
+    const dialog = this.equipperFormDialog();
     if (!dialog) return;
-    this.equipperName.set('');
+
+    this.isEditingEquipper.set(false);
+    this.editName.set('');
+    this.editUserId.set(null);
+    this.editDescription.set('');
 
     try {
-      const name = await firstValueFrom(
-        this.dialogs.open<string>(dialog, {
+      const result = await firstValueFrom(
+        this.dialogs.open<{
+          name: string;
+          user_id: string | { id: string } | null;
+          description: string | null;
+        }>(dialog, {
           size: 's',
           label: this.translate.instant('admin.equippers.newEquipperTitle'),
         }),
         { defaultValue: undefined },
       );
 
-      if (!name || !name.trim()) return;
+      if (!result || !result.name.trim()) return;
+
+      const userId =
+        result.user_id && typeof result.user_id === 'object'
+          ? result.user_id.id
+          : (result.user_id ?? null);
 
       const { data, error } = await this.supabase.client
         .from('equippers')
-        .insert({ name: name.trim() })
+        .insert({
+          name: result.name.trim(),
+          user_id: userId,
+          description: result.description,
+        })
         .select()
         .single();
 
       if (error) throw error;
       if (data) {
-        this.equippers.update((list) => [...list, data as EquipperDto]);
+        this.equippers.update((list) => [
+          ...list,
+          { ...(data as EquipperDto), routes_count: 0 },
+        ]);
       }
     } catch (e) {
       handleErrorToast(e, this.toast);
