@@ -1288,40 +1288,44 @@ const POINT_STATE_OPTIONS: readonly {
               >
                 {{ 'back' | translate }}
               </button>
-              <div class="grid grid-cols-2 gap-2" data-foot-types>
-                @for (option of footTypeOptions; track option.value) {
-                  <button
-                    tuiButton
-                    type="button"
-                    size="l"
-                    class="w-full justify-start"
-                    [appearance]="
-                      pendingFootTypes().includes(option.value)
-                        ? 'primary'
-                        : 'secondary'
-                    "
-                    [iconStart]="
-                      pendingFootTypes().includes(option.value)
-                        ? '@tui.check'
-                        : '@tui.footprints'
-                    "
-                    [attr.data-foot-type]="option.value"
-                    [attr.aria-pressed]="
-                      pendingFootTypes().includes(option.value)
-                    "
-                    (click)="togglePendingFootType(option.value)"
-                  >
-                    @if (option.color) {
-                      <span
-                        class="inline-block w-4 h-4 rounded-full border border-black/25 shrink-0"
-                        [style.background]="option.color"
-                        aria-hidden="true"
-                      ></span>
-                    }
-                    {{ option.labelKey | translate }}
-                  </button>
-                }
-              </div>
+              <!-- Options scroll in a tui-scrollbar faded at the bottom,
+                   like app-stats-route-hint; Apply stays outside the fade. -->
+              <tui-scrollbar class="foot-types-scroll">
+                <div class="grid grid-cols-2 gap-2 pr-3 pb-10" data-foot-types>
+                  @for (option of footTypeOptions; track option.value) {
+                    <button
+                      tuiButton
+                      type="button"
+                      size="l"
+                      class="w-full justify-start"
+                      [appearance]="
+                        pendingFootTypes().includes(option.value)
+                          ? 'primary'
+                          : 'secondary'
+                      "
+                      [iconStart]="
+                        pendingFootTypes().includes(option.value)
+                          ? '@tui.check'
+                          : '@tui.footprints'
+                      "
+                      [attr.data-foot-type]="option.value"
+                      [attr.aria-pressed]="
+                        pendingFootTypes().includes(option.value)
+                      "
+                      (click)="togglePendingFootType(option.value)"
+                    >
+                      @if (option.color) {
+                        <span
+                          class="inline-block w-4 h-4 rounded-full border border-black/25 shrink-0"
+                          [style.background]="option.color"
+                          aria-hidden="true"
+                        ></span>
+                      }
+                      {{ option.labelKey | translate }}
+                    </button>
+                  }
+                </div>
+              </tui-scrollbar>
               <button
                 tuiButton
                 type="button"
@@ -1351,6 +1355,31 @@ const POINT_STATE_OPTIONS: readonly {
       inset: 0;
       z-index: 10000;
       font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    /* Foot-type options: tui-scrollbar faded at the bottom, same
+       technique as app-stats-route-hint (.trend-scroll--scrollable).
+       The inner grid keeps bottom padding so the last row can scroll
+       clear of the fade; Apply sits below, outside the scrollbar. */
+    .foot-types-scroll {
+      display: flex;
+      width: 100%;
+      height: min(46dvh, 21rem);
+      mask-image: linear-gradient(to bottom, #000 84%, transparent 100%);
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        #000 84%,
+        transparent 100%
+      );
+    }
+    .foot-types-scroll ::ng-deep tui-scroll-controls {
+      color: currentColor;
+    }
+    .foot-types-scroll ::ng-deep .t-hover-mode {
+      opacity: 1 !important;
+    }
+    .foot-types-scroll ::ng-deep .t-thumb {
+      opacity: calc(0.45 * var(--t-opacity));
     }
 
     /* ── Root layout ── */
