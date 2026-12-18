@@ -118,10 +118,12 @@ describe('TopoPathEditorSidebarComponent', () => {
     const traverseSpy = vi.fn<(isTraverse: boolean) => void>();
     const selectorSpy = vi.fn();
     const createSpy = vi.fn();
+    const footRuleSpy = vi.fn();
 
     component.traverseChange.subscribe(traverseSpy);
     component.toggleRouteSelector.subscribe(selectorSpy);
     component.createNewRoute.subscribe(createSpy);
+    component.footRuleClick.subscribe(footRuleSpy);
 
     const headerButtons = Array.from(
       fixture.nativeElement.querySelectorAll('aside > div:first-child button'),
@@ -137,7 +139,9 @@ describe('TopoPathEditorSidebarComponent', () => {
     fixture.detectChanges();
 
     const modeButtons = Array.from(
-      fixture.nativeElement.querySelectorAll('.path-type-control button'),
+      fixture.nativeElement.querySelectorAll(
+        '.path-type-control tui-segmented button',
+      ),
     ) as HTMLButtonElement[];
     expect(modeButtons).toHaveLength(2);
 
@@ -146,6 +150,12 @@ describe('TopoPathEditorSidebarComponent', () => {
 
     expect(traverseSpy).toHaveBeenNthCalledWith(1, false);
     expect(traverseSpy).toHaveBeenNthCalledWith(2, true);
+
+    const footRuleButton = fixture.nativeElement.querySelector(
+      '.path-type-control [data-foot-rule-button]',
+    ) as HTMLButtonElement;
+    footRuleButton.click();
+    expect(footRuleSpy).toHaveBeenCalledTimes(1);
   });
 
   it('emits pathRemove and routeEdit for the selected route', () => {
