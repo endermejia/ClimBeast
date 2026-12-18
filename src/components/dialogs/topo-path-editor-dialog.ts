@@ -1066,27 +1066,51 @@ const POINT_STATE_OPTIONS: readonly {
         @if (isQuickAiMode()) {
           <div class="footer-actions-left">
             @if (context.data.isIndoor) {
-              <button
-                tuiButton
-                type="button"
-                size="m"
-                iconStart="@tui.footprints"
-                data-foot-rule-button
-                [appearance]="showFootPanel() ? 'primary' : 'secondary'"
-                [title]="
-                  ('autoRoutes.footLabel' | translate) +
-                  ': ' +
-                  (footSelectionLabelKey() | translate)
-                "
-                [attr.aria-label]="
-                  ('autoRoutes.footLabel' | translate) +
-                  ': ' +
-                  (footSelectionLabelKey() | translate)
-                "
-                (click)="toggleFootPanel()"
-              >
-                {{ 'autoRoutes.footLabel' | translate }}
-              </button>
+              <span class="sm:hidden">
+                <button
+                  tuiIconButton
+                  type="button"
+                  size="m"
+                  iconStart="@tui.footprints"
+                  [appearance]="showFootPanel() ? 'primary' : 'secondary'"
+                  [title]="
+                    ('autoRoutes.footLabel' | translate) +
+                    ': ' +
+                    (footSelectionLabelKey() | translate)
+                  "
+                  [attr.aria-label]="
+                    ('autoRoutes.footLabel' | translate) +
+                    ': ' +
+                    (footSelectionLabelKey() | translate)
+                  "
+                  (click)="toggleFootPanel()"
+                >
+                  {{ 'autoRoutes.footLabel' | translate }}
+                </button>
+              </span>
+              <span class="hidden sm:inline-flex">
+                <button
+                  tuiButton
+                  type="button"
+                  size="m"
+                  iconStart="@tui.footprints"
+                  data-foot-rule-button
+                  [appearance]="showFootPanel() ? 'primary' : 'secondary'"
+                  [title]="
+                    ('autoRoutes.footLabel' | translate) +
+                    ': ' +
+                    (footSelectionLabelKey() | translate)
+                  "
+                  [attr.aria-label]="
+                    ('autoRoutes.footLabel' | translate) +
+                    ': ' +
+                    (footSelectionLabelKey() | translate)
+                  "
+                  (click)="toggleFootPanel()"
+                >
+                  {{ 'autoRoutes.footLabel' | translate }}
+                </button>
+              </span>
             }
           </div>
           <div class="footer-actions-right">
@@ -1117,27 +1141,51 @@ const POINT_STATE_OPTIONS: readonly {
           @if (isSingleRouteMode()) {
             <div class="footer-actions-left">
               @if (context.data.isIndoor) {
-                <button
-                  tuiButton
-                  type="button"
-                  size="m"
-                  iconStart="@tui.footprints"
-                  data-foot-rule-button
-                  [appearance]="showFootPanel() ? 'primary' : 'secondary'"
-                  [title]="
-                    ('autoRoutes.footLabel' | translate) +
-                    ': ' +
-                    (footSelectionLabelKey() | translate)
-                  "
-                  [attr.aria-label]="
-                    ('autoRoutes.footLabel' | translate) +
-                    ': ' +
-                    (footSelectionLabelKey() | translate)
-                  "
-                  (click)="toggleFootPanel()"
-                >
-                  {{ 'autoRoutes.footLabel' | translate }}
-                </button>
+                <span class="sm:hidden">
+                  <button
+                    tuiIconButton
+                    type="button"
+                    size="m"
+                    iconStart="@tui.footprints"
+                    [appearance]="showFootPanel() ? 'primary' : 'secondary'"
+                    [title]="
+                      ('autoRoutes.footLabel' | translate) +
+                      ': ' +
+                      (footSelectionLabelKey() | translate)
+                    "
+                    [attr.aria-label]="
+                      ('autoRoutes.footLabel' | translate) +
+                      ': ' +
+                      (footSelectionLabelKey() | translate)
+                    "
+                    (click)="toggleFootPanel()"
+                  >
+                    {{ 'autoRoutes.footLabel' | translate }}
+                  </button>
+                </span>
+                <span class="hidden sm:inline-flex">
+                  <button
+                    tuiButton
+                    type="button"
+                    size="m"
+                    iconStart="@tui.footprints"
+                    data-foot-rule-button
+                    [appearance]="showFootPanel() ? 'primary' : 'secondary'"
+                    [title]="
+                      ('autoRoutes.footLabel' | translate) +
+                      ': ' +
+                      (footSelectionLabelKey() | translate)
+                    "
+                    [attr.aria-label]="
+                      ('autoRoutes.footLabel' | translate) +
+                      ': ' +
+                      (footSelectionLabelKey() | translate)
+                    "
+                    (click)="toggleFootPanel()"
+                  >
+                    {{ 'autoRoutes.footLabel' | translate }}
+                  </button>
+                </span>
               } @else {
                 <div
                   class="text-xs font-medium text-(--tui-text-secondary) truncate"
@@ -1213,7 +1261,7 @@ const POINT_STATE_OPTIONS: readonly {
           role="presentation"
         >
           <div
-            class="absolute inset-x-0 bottom-0 sm:inset-x-auto sm:right-4 sm:bottom-20 sm:w-96 rounded-t-3xl sm:rounded-3xl bg-(--tui-background-base) border border-(--tui-border-normal) shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-2 max-h-[85dvh] overflow-y-auto"
+            class="absolute inset-x-0 bottom-0 sm:inset-x-auto sm:left-4 sm:bottom-20 sm:w-96 rounded-t-3xl sm:rounded-3xl bg-(--tui-background-base) border border-(--tui-border-normal) shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-2 max-h-[85dvh] overflow-y-auto"
             (click)="$event.stopPropagation()"
             (keydown.escape)="showFootPanel.set(false)"
             role="dialog"
@@ -1413,7 +1461,9 @@ const POINT_STATE_OPTIONS: readonly {
     }
 
     .footer-actions-left {
-      display: none;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
     }
 
     .footer-actions-right {
@@ -1442,10 +1492,6 @@ const POINT_STATE_OPTIONS: readonly {
 
     @media (min-width: 1280px) {
       .mobile-backdrop {
-        display: none !important;
-      }
-
-      .footer-actions-left {
         display: none !important;
       }
     }
