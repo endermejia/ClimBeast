@@ -748,12 +748,17 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     // The top form keeps only grade and moves: no foot selector up there.
     expect(el.querySelector('#quick-ai-foot-rule')).toBeNull();
 
-    // Foot panel: three options, and the by-type list scrolls inside a
+    // Foot panel: four options, and the by-type list scrolls inside a
     // tui-scrollbar (faded at the bottom) with Apply outside the fade.
     (footButton as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(el.querySelector('[data-foot-option="free"]')).not.toBeNull();
     expect(el.querySelector('[data-foot-option="marked"]')).not.toBeNull();
+    // Campus option with crossed foot, plus the on-canvas rule indicator.
+    const campus = el.querySelector('[data-foot-option="campus"]');
+    expect(campus).not.toBeNull();
+    expect(campus?.querySelector('.campus-icon')).not.toBeNull();
+    expect(el.querySelector('[data-foot-rule-indicator]')).not.toBeNull();
     const byType = el.querySelector(
       '[data-foot-by-type]',
     ) as HTMLButtonElement | null;

@@ -48,6 +48,15 @@ export interface TopoPath {
   width?: number;
   type?: 'line' | 'circle';
   isTraverse?: boolean;
+  /**
+   * Foot rule the route must be climbed with (FootRule). Stored in the path
+   * JSON so manual and generated routes alike can show the indication;
+   * generated routes also keep it in generated_metadata. Only 'marked'
+   * draws foot points on the image.
+   */
+  foot_rule?: 'free' | 'marked' | 'type' | 'campus' | null;
+  /** Selected types/colours when foot_rule is 'type' (wooden/small/hex). */
+  foot_types?: string[] | null;
   [key: string]: unknown;
 }
 

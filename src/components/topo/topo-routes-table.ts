@@ -42,6 +42,7 @@ import { PaywallComponent } from '../paywall/paywall';
 import { RouteAscentActionMenuComponent } from '../route/route-ascent-action-menu';
 import { GradeComponent } from '../ui/avatar-grade';
 import { EmptyStateComponent } from '../ui/empty-state';
+import { FootRuleHintComponent } from './foot-rule-hint';
 import type { TopoRouteRow } from './topo.types';
 
 @Component({
@@ -109,6 +110,7 @@ import type { TopoRouteRow } from './topo.types';
   imports: [
     ButtonAscentTypeComponent,
     EmptyStateComponent,
+    FootRuleHintComponent,
     GradeComponent,
     PaywallComponent,
     RouteAscentActionMenuComponent,
@@ -341,7 +343,12 @@ import type { TopoRouteRow } from './topo.types';
                                     @let showCrag =
                                       hasMultipleCrags() &&
                                       !!item._ref.route.crag_name;
-                                    @if (showCrag || showHeight || showMoves) {
+                                    @if (
+                                      showCrag ||
+                                      showHeight ||
+                                      showMoves ||
+                                      (isIndoor() && item._ref.path)
+                                    ) {
                                       <div
                                         class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs opacity-75 mt-0.5 min-w-0"
                                       >
@@ -366,6 +373,14 @@ import type { TopoRouteRow } from './topo.types';
                                             >{{ item.moves }}
                                             {{ 'moves' | translate }}</span
                                           >
+                                        }
+                                        @if (isIndoor()) {
+                                          <app-foot-rule-hint
+                                            [path]="item._ref.path"
+                                            [metadata]="
+                                              item._ref.route.generated_metadata
+                                            "
+                                          />
                                         }
                                       </div>
                                     }

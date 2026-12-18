@@ -212,6 +212,35 @@ describe('TopoRoutesTableComponent', () => {
     });
   });
 
+  it('shows the foot-rule indication next to the moves on indoor rows', async () => {
+    const fixture = TestBed.createComponent(TestHostComponent);
+    fixture.componentInstance.isIndoor.set(true);
+    fixture.componentInstance.columns.set(['index', 'grade', 'name']);
+    const byType = createMockTopoRouteRow(101, 'Via Tipos');
+    byType._ref.path = {
+      points: [],
+      foot_rule: 'type',
+      foot_types: ['wooden', '#3B82F6'],
+    };
+    const campus = createMockTopoRouteRow(102, 'Via Campus');
+    campus._ref.path = { points: [], foot_rule: 'campus' };
+    const marked = createMockTopoRouteRow(103, 'Via Marcados');
+    marked._ref.path = { points: [], foot_rule: 'marked' };
+    fixture.componentInstance.data.set([byType, campus, marked]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const hints = fixture.nativeElement.querySelectorAll(
+      '[data-foot-rule-hint]',
+    );
+    expect(hints.length).toBe(2);
+    expect(hints[0].getAttribute('data-foot-rule')).toBe('type');
+    expect(hints[0].textContent).toContain('autoRoutes.footRule.wooden');
+    expect(hints[0].textContent).toContain('autoRoutes.footOnly.blue');
+    expect(hints[1].getAttribute('data-foot-rule')).toBe('campus');
+    expect(hints[1].textContent).toContain('autoRoutes.footRule.campus');
+  });
+
   it('compacts height and moves under bold name without horizontal table scroll', async () => {
     const fixture = TestBed.createComponent(TestHostComponent);
     fixture.componentInstance.columns.set([

@@ -31,6 +31,7 @@ export * from './rem-to-px';
 export * from './resource-helpers';
 export * from './react-to-observable';
 export * from './route-filters';
+export * from './foot-rule.utils';
 export * from './route-body.utils';
 export * from './route-feedback-calibration.utils';
 export * from './route-generator.utils';

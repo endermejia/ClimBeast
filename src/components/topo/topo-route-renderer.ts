@@ -14,7 +14,9 @@ import {
   computeRouteRenderMetrics,
   computeTopoPathVisuals,
   findNearestPolylineItem,
+  getPointsString,
   isRouteClimbed,
+  visiblePathPoints,
 } from '../../utils';
 
 export interface RenderedRoute extends TopoRouteWithRoute {
@@ -604,7 +606,11 @@ export class TopoRouteRendererComponent {
         };
       }
 
-      const points = tr.path?.points ?? [];
+      // Only marked feet are drawn: by type/colour, free and campus hide
+      // stored foot points and show an indication instead (route list /
+      // route view), also for routes saved before this semantics.
+      const points = visiblePathPoints(tr.path, tr.route.generated_metadata);
+      const path = tr.path ? { ...tr.path, points } : tr.path;
       const visuals = computeTopoPathVisuals(points, {
         type: tr.path?.type,
         isTraverse: tr.path?.isTraverse,
@@ -616,6 +622,8 @@ export class TopoRouteRendererComponent {
 
       return {
         ...tr,
+        path,
+        pointsString: getPointsString(points, 1000, hScale),
         climbed,
         climbedBadge,
         ...visuals,

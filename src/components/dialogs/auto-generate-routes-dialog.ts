@@ -46,6 +46,7 @@ import { LayoutService } from '../../services/layout.service';
 import { ToastService } from '../../services/toast.service';
 import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
+import { FootRuleHintComponent } from '../topo/foot-rule-hint';
 import { GradeComponent } from '../ui/avatar-grade';
 
 import {
@@ -156,6 +157,7 @@ const HOLD_LEVEL_OPTIONS: readonly {
 @Component({
   selector: 'app-auto-generate-routes-dialog',
   imports: [
+    FootRuleHintComponent,
     FormsModule,
     GradeComponent,
     TranslatePipe,
@@ -1168,6 +1170,10 @@ const HOLD_LEVEL_OPTIONS: readonly {
                           }}
                           · {{ p.movesCount }}
                           {{ 'autoRoutes.movesUnit' | translate }}
+                          <app-foot-rule-hint
+                            [path]="p.path"
+                            [metadata]="p.metadata"
+                          />
                         </div>
                       </div>
                     </div>
@@ -1442,12 +1448,17 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   protected readonly includeTraverses = signal<boolean>(
     DEFAULT_ROUTE_GENERATION_CONFIG.includeTraverses,
   );
-  /** Three foot options: free, marked, or delimit by type (multi). */
+  /** Foot options: free, marked, delimit by type (multi), or campus. */
   protected readonly footRuleBoulder = signal<FootRule>('marked');
   protected readonly footRuleTraverse = signal<FootRule>('free');
   protected readonly footTypesBoulder = signal<string[]>(['small']);
   protected readonly footTypesTraverse = signal<string[]>(['small']);
-  protected readonly footRuleValues: FootRule[] = ['free', 'marked', 'type'];
+  protected readonly footRuleValues: FootRule[] = [
+    'free',
+    'marked',
+    'type',
+    'campus',
+  ];
   /** Types and colours mixed at the same level, several selectable. */
   protected readonly footTypeValues: string[] = [
     'wooden',
@@ -1460,7 +1471,9 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         ? 'autoRoutes.footRule.free'
         : value === 'marked'
           ? 'autoRoutes.footMarked'
-          : 'autoRoutes.footByType',
+          : value === 'campus'
+            ? 'autoRoutes.footRule.campus'
+            : 'autoRoutes.footByType',
     );
   protected readonly footTypeStringify = (value: string): string => {
     const color = INDOOR_ROUTE_COLORS_LIST.find((c) => c.value === value);

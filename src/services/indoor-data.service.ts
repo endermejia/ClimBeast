@@ -9,6 +9,7 @@ import {
 
 import {
   ClimbingKind,
+  type GeneratedRouteMetadata,
   ClimbingKinds,
   IndoorAscentDto,
   IndoorCenterDto,
@@ -267,7 +268,7 @@ export class IndoorDataService {
         `
         *,
         route: indoor_routes!inner (
-          id, name, slug, grade, climbing_kind, color, user_creator_id,
+          id, name, slug, grade, climbing_kind, color, user_creator_id, generated_metadata,
           own_ascent: indoor_ascents!left (*)
         )
       `,
@@ -318,6 +319,9 @@ export class IndoorDataService {
               climbing_kind: (tr.route.climbing_kind ??
                 ClimbingKinds.SPORT) as ClimbingKind,
               color: tr.route.color ?? null,
+              generated_metadata:
+                (tr.route
+                  .generated_metadata as GeneratedRouteMetadata | null) ?? null,
               own_ascent: bestAscent,
               project: false,
             },

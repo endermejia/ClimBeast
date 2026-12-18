@@ -120,6 +120,22 @@ describe('foot rule delta', () => {
     expect(
       footRuleDifficultyDelta('type', ['wooden', '#EF4444', 'small']),
     ).toBeGreaterThan(footRuleDifficultyDelta('type', ['small']));
+    // Campus (no feet) is by far the hardest rule.
+    expect(footRuleDifficultyDelta('campus')).toBeGreaterThan(
+      footRuleDifficultyDelta('type', ['small']) + 0.5,
+    );
+  });
+
+  it('campus plans no feet and demands no foot support', () => {
+    const sequence = [
+      hold('a', 0.4, 0.8),
+      hold('b', 0.6, 0.5),
+      hold('c', 0.5, 0.2),
+    ];
+    const plan = planFootSequence(sequence, sequence, [], 'campus', 1, 1, []);
+    expect(plan.steps).toEqual([]);
+    expect(plan.unsupportedMoves).toBe(0);
+    expect(plan.feasible).toBe(true);
   });
 });
 
@@ -156,29 +172,23 @@ describe('applyFootRuleToPoints', () => {
     expect(back.points.slice(0, 3)).toEqual(hands);
   });
 
-  it('only-yellow-feet paints marked feet in the chosen colour', () => {
-    const result = applyFootRuleToPoints([...hands, ...feet], 'type', holds, {
-      footTypes: ['#EAB308', '#EF4444'],
-    });
-    const shown = result.points.filter((pt) => pt.state === 'foot');
-    expect(shown).toHaveLength(2);
-    expect(shown.map((pt) => pt.color)).toEqual(['#EAB308', '#EF4444']);
-    const delimited = applyFootRuleToPoints(result.points, 'marked', holds);
-    for (const foot of delimited.points.filter((pt) => pt.state === 'foot')) {
-      expect(foot.color).toBeUndefined();
+  it('delimiting by type/colour draws no feet, whatever the types', () => {
+    for (const footTypes of [['#EAB308', '#EF4444'], ['wooden'], ['small']]) {
+      const result = applyFootRuleToPoints([...hands, ...feet], 'type', holds, {
+        footTypes,
+      });
+      expect(result.points).toEqual(hands);
+      expect(result.removedFeet).toHaveLength(2);
     }
   });
 
-  it('wooden type keeps only foot-only holds, mixed with a colour keeps both', () => {
-    const result = applyFootRuleToPoints([...hands, ...feet], 'type', holds, {
-      footTypes: ['wooden'],
+  it('campus draws no feet and marked restores them afterwards', () => {
+    const campus = applyFootRuleToPoints([...hands, ...feet], 'campus', holds);
+    expect(campus.points).toEqual(hands);
+    const back = applyFootRuleToPoints(campus.points, 'marked', holds, {
+      rememberedFeet: campus.removedFeet,
     });
-    const shown = result.points.filter((pt) => pt.state === 'foot');
-    expect(shown.map((pt) => pt.hold_id)).toEqual(['f1']);
-    const mixed = applyFootRuleToPoints([...hands, ...feet], 'type', holds, {
-      footTypes: ['wooden', '#EF4444'],
-    });
-    expect(mixed.points.filter((pt) => pt.state === 'foot')).toHaveLength(2);
+    expect(back.points.filter((pt) => pt.state === 'foot')).toHaveLength(2);
   });
 
   it('plans feet from identified holds when none are marked', () => {

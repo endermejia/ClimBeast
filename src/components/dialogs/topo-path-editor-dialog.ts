@@ -48,6 +48,7 @@ import { ToastService } from '../../services/toast.service';
 import { ToposService } from '../../services/topos.service';
 import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
+import { FootRuleHintComponent } from '../topo/foot-rule-hint';
 import { GradeComponent } from '../ui/avatar-grade';
 
 import {
@@ -92,6 +93,7 @@ import {
   POINT_STATE_COLORS,
   recognizePathHolds,
   removePoint,
+  resolveFootRule,
   setupEditorMousePan,
   setupEditorTouchPanPinch,
   snapPointToHold,
@@ -208,6 +210,7 @@ const POINT_STATE_OPTIONS: readonly {
 @Component({
   selector: 'app-topo-path-editor-dialog',
   imports: [
+    FootRuleHintComponent,
     FormsModule,
     GradeComponent,
     TopoPathEditorSidebarComponent,
@@ -327,6 +330,25 @@ const POINT_STATE_OPTIONS: readonly {
 
         <!-- ── CANVAS AREA ── -->
         <div class="canvas-area" #editorArea>
+          @if (context.data.isIndoor && selectedRoute()) {
+            <div
+              class="absolute top-3 left-3 z-20 pointer-events-none rounded-full bg-(--tui-background-base) border border-(--tui-border-normal) shadow px-3 py-1.5 text-sm font-semibold"
+              data-foot-rule-indicator
+            >
+              <app-foot-rule-hint
+                [resolved]="{
+                  rule: aiFootRule(),
+                  footTypes: aiFootTypes(),
+                }"
+              />
+              @if (aiFootRule() === 'marked') {
+                <span class="inline-flex items-center gap-1.5">
+                  <tui-icon icon="@tui.footprints" />
+                  {{ 'autoRoutes.footMarked' | translate }}
+                </span>
+              }
+            </div>
+          }
           <div
             #container
             class="canvas-container"
@@ -1328,6 +1350,22 @@ const POINT_STATE_OPTIONS: readonly {
               >
                 {{ 'autoRoutes.footByType' | translate }}
               </button>
+              <button
+                tuiButton
+                type="button"
+                size="l"
+                class="w-full justify-start"
+                [appearance]="
+                  aiFootRule() === 'campus' ? 'primary' : 'secondary'
+                "
+                data-foot-option="campus"
+                (click)="onFootSelectionChange('campus')"
+              >
+                <span class="campus-icon" aria-hidden="true">
+                  <tui-icon icon="@tui.footprints" />
+                </span>
+                {{ 'autoRoutes.footRule.campus' | translate }}
+              </button>
             } @else {
               <!-- Submenu: types and colours mixed, several selectable. -->
               <button
@@ -1415,6 +1453,22 @@ const POINT_STATE_OPTIONS: readonly {
        technique as app-stats-route-hint (.trend-scroll--scrollable).
        The inner grid keeps bottom padding so the last row can scroll
        clear of the fade; Apply sits below, outside the scrollbar. */
+    .campus-icon {
+      position: relative;
+      display: inline-flex;
+      flex-shrink: 0;
+    }
+    .campus-icon::after {
+      content: '';
+      position: absolute;
+      left: -12%;
+      right: -12%;
+      top: 50%;
+      height: 2px;
+      border-radius: 2px;
+      background: currentColor;
+      transform: rotate(-38deg);
+    }
     .foot-types-scroll {
       display: flex;
       width: 100%;
@@ -2239,11 +2293,12 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   protected footSelectionLabelKey(): string {
     if (this.aiFootRule() === 'free') return 'autoRoutes.footRule.free';
     if (this.aiFootRule() === 'marked') return 'autoRoutes.footMarked';
+    if (this.aiFootRule() === 'campus') return 'autoRoutes.footRule.campus';
     return 'autoRoutes.footByType';
   }
 
   /** Picks free/marked feet from the root level and closes. */
-  protected onFootSelectionChange(value: 'free' | 'marked'): void {
+  protected onFootSelectionChange(value: 'free' | 'marked' | 'campus'): void {
     this.onFootRuleChange(value);
     this.showFootPanel.set(false);
     this.footPanelLevel.set('root');
@@ -2308,13 +2363,18 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
         rememberedFeet: this.rememberedFeet.get(key) ?? [],
       },
     );
-    if (rule === 'free' && result.removedFeet.length > 0) {
+    if (rule !== 'marked' && result.removedFeet.length > 0) {
       this.rememberedFeet.set(key, result.removedFeet);
     }
     entry.points = result.points;
+    entry.footRule = rule;
+    entry.footTypes = rule === 'type' ? [...this.aiFootTypes()] : null;
     this.pathsMap.set(selected.route_id, { ...entry });
     if (selected.path) {
       selected.path.points = result.points.map((pt) => cloneTopoPoint(pt));
+      selected.path.foot_rule = rule;
+      selected.path.foot_types =
+        rule === 'type' ? [...this.aiFootTypes()] : null;
     }
     const matchingTopoRoute = this.topoRoutes.find(
       (r) => r.route_id === selected.route_id,
@@ -2323,6 +2383,9 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       matchingTopoRoute.path.points = result.points.map((pt) =>
         cloneTopoPoint(pt),
       );
+      matchingTopoRoute.path.foot_rule = rule;
+      matchingTopoRoute.path.foot_types =
+        rule === 'type' ? [...this.aiFootTypes()] : null;
     }
     this.selectedPoint.set(null);
     this.hasManualEditsSinceRoll = true;
@@ -2542,6 +2605,8 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       type: generated.type,
       width,
       isTraverse: generated.isTraverse,
+      footRule: generated.foot_rule ?? this.aiFootRule(),
+      footTypes: generated.foot_types ?? null,
       _ref: selected,
     });
     if (selected.path) {
@@ -2549,6 +2614,8 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       selected.path.type = generated.type;
       selected.path.width = width;
       selected.path.isTraverse = generated.isTraverse;
+      selected.path.foot_rule = generated.foot_rule ?? this.aiFootRule();
+      selected.path.foot_types = generated.foot_types ?? null;
     }
     const matchingTopoRoute = this.topoRoutes.find(
       (r) => r.route_id === selected.route_id,
@@ -2560,6 +2627,9 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       matchingTopoRoute.path.type = generated.type;
       matchingTopoRoute.path.width = width;
       matchingTopoRoute.path.isTraverse = generated.isTraverse;
+      matchingTopoRoute.path.foot_rule =
+        generated.foot_rule ?? this.aiFootRule();
+      matchingTopoRoute.path.foot_types = generated.foot_types ?? null;
     }
 
     this.rememberedFeet.delete(String(selected.route_id));
@@ -2778,12 +2848,25 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
           if (tr.path.width) {
             this.lineWidth.set(tr.path.width);
           }
+          const resolved = resolveFootRule(
+            tr.path,
+            tr.route.generated_metadata,
+          );
           this.pathsMap.set(tr.route_id, {
-            points: tr.path.points.map(cloneTopoPoint),
+            points: tr.path.points
+              .filter(
+                (pt) =>
+                  !resolved ||
+                  resolved.rule === 'marked' ||
+                  pt.state !== 'foot',
+              )
+              .map(cloneTopoPoint),
             color: this.context.data.isIndoor ? tr.path.color : undefined,
             width: tr.path.width,
             type: tr.path.type || 'line',
             isTraverse: tr.path.isTraverse || false,
+            footRule: resolved?.rule ?? null,
+            footTypes: resolved?.footTypes ?? null,
             _ref: tr,
           });
           this.initialPathsSerialized.set(
@@ -3304,6 +3387,17 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
 
   selectRoute(tr: TopoRouteWithRoute, fromList = false): void {
     const selected = this.selectedRoute();
+    const entry = this.pathsMap.get(tr.route_id);
+    const resolved =
+      entry?.footRule != null
+        ? { rule: entry.footRule, footTypes: entry.footTypes ?? [] }
+        : resolveFootRule(tr.path, tr.route.generated_metadata);
+    if (resolved) {
+      this.aiFootRule.set(resolved.rule);
+      if (resolved.footTypes.length > 0) {
+        this.aiFootTypes.set([...resolved.footTypes]);
+      }
+    }
 
     if (fromList) {
       if (selected?.route_id === tr.route_id) {
@@ -3781,11 +3875,22 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     },
   ): Promise<void> {
     const builtPath: TopoPath = {
-      points: entry.points.map(cloneTopoPoint),
+      points: entry.points
+        .filter(
+          (pt) =>
+            (entry.footRule ?? this.aiFootRule()) === 'marked' ||
+            pt.state !== 'foot',
+        )
+        .map(cloneTopoPoint),
       color: options?.color,
       width: this.lineWidth(),
       type: entry.type || 'circle',
       isTraverse: entry.isTraverse || false,
+      foot_rule: entry.footRule ?? this.aiFootRule(),
+      foot_types:
+        (entry.footRule ?? this.aiFootRule()) === 'type'
+          ? [...(entry.footTypes ?? this.aiFootTypes())]
+          : null,
     };
 
     const { error } = await this.supabase.client
