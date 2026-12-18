@@ -367,7 +367,7 @@ const POINT_STATE_OPTIONS: readonly {
                     [attr.stroke-dasharray]="h.dash"
                     [attr.stroke-width]="h.strokeW"
                     fill="transparent"
-                    opacity="0.85"
+                    [attr.opacity]="h.circleOpacity"
                   />
                   <text
                     [attr.x]="h.cx"
@@ -379,7 +379,7 @@ const POINT_STATE_OPTIONS: readonly {
                     stroke="#000000"
                     stroke-width="2"
                     paint-order="stroke"
-                    opacity="0.9"
+                    [attr.opacity]="h.labelOpacity"
                   >
                     {{ h.label }}
                   </text>
@@ -586,36 +586,6 @@ const POINT_STATE_OPTIONS: readonly {
                     }}</span>
                   </button>
                 </tui-segmented>
-                <button
-                  tuiButton
-                  type="button"
-                  size="xs"
-                  [appearance]="showFootPanel() ? 'primary' : 'flat'"
-                  iconStart="@tui.footprints"
-                  data-foot-rule-button
-                  [title]="
-                    ('autoRoutes.footLabel' | translate) +
-                    ': ' +
-                    (footSelectionLabelKey() | translate)
-                  "
-                  [attr.aria-label]="
-                    ('autoRoutes.footLabel' | translate) +
-                    ': ' +
-                    (footSelectionLabelKey() | translate)
-                  "
-                  (click)="toggleFootPanel()"
-                >
-                  <span class="hidden sm:inline">{{
-                    'autoRoutes.footLabel' | translate
-                  }}</span>
-                  @for (color of aiFootColors(); track color) {
-                    <span
-                      class="inline-block w-3 h-3 rounded-full border border-black/25"
-                      [style.background]="color"
-                      aria-hidden="true"
-                    ></span>
-                  }
-                </button>
               }
               @if (!isQuickAiMode() && canUseAiRouteGenerator()) {
                 <button
@@ -890,13 +860,6 @@ const POINT_STATE_OPTIONS: readonly {
                   <span class="hidden sm:inline">{{
                     'autoRoutes.footLabel' | translate
                   }}</span>
-                  @for (color of aiFootColors(); track color) {
-                    <span
-                      class="inline-block w-3 h-3 rounded-full border border-black/25"
-                      [style.background]="color"
-                      aria-hidden="true"
-                    ></span>
-                  }
                 </button>
               </div>
 
@@ -1101,6 +1064,31 @@ const POINT_STATE_OPTIONS: readonly {
       <!-- ═══════════════════════ FOOTER ═══════════════════════ -->
       <footer class="editor-footer">
         @if (isQuickAiMode()) {
+          <div class="footer-actions-left">
+            @if (context.data.isIndoor) {
+              <button
+                tuiButton
+                type="button"
+                size="m"
+                iconStart="@tui.footprints"
+                data-foot-rule-button
+                [appearance]="showFootPanel() ? 'primary' : 'secondary'"
+                [title]="
+                  ('autoRoutes.footLabel' | translate) +
+                  ': ' +
+                  (footSelectionLabelKey() | translate)
+                "
+                [attr.aria-label]="
+                  ('autoRoutes.footLabel' | translate) +
+                  ': ' +
+                  (footSelectionLabelKey() | translate)
+                "
+                (click)="toggleFootPanel()"
+              >
+                {{ 'autoRoutes.footLabel' | translate }}
+              </button>
+            }
+          </div>
           <div class="footer-actions-right">
             <button
               tuiButton
@@ -1127,16 +1115,42 @@ const POINT_STATE_OPTIONS: readonly {
           </div>
         } @else {
           @if (isSingleRouteMode()) {
-            <div
-              class="text-xs font-medium text-(--tui-text-secondary) truncate"
-            >
-              @if (draftPointCount() >= 2) {
-                {{
-                  'topos.editor.pointsCount'
-                    | translate: { count: draftPointCount() }
-                }}
+            <div class="footer-actions-left">
+              @if (context.data.isIndoor) {
+                <button
+                  tuiButton
+                  type="button"
+                  size="m"
+                  iconStart="@tui.footprints"
+                  data-foot-rule-button
+                  [appearance]="showFootPanel() ? 'primary' : 'secondary'"
+                  [title]="
+                    ('autoRoutes.footLabel' | translate) +
+                    ': ' +
+                    (footSelectionLabelKey() | translate)
+                  "
+                  [attr.aria-label]="
+                    ('autoRoutes.footLabel' | translate) +
+                    ': ' +
+                    (footSelectionLabelKey() | translate)
+                  "
+                  (click)="toggleFootPanel()"
+                >
+                  {{ 'autoRoutes.footLabel' | translate }}
+                </button>
               } @else {
-                {{ 'topos.editor.drawAtLeastOnePoint' | translate }}
+                <div
+                  class="text-xs font-medium text-(--tui-text-secondary) truncate"
+                >
+                  @if (draftPointCount() >= 2) {
+                    {{
+                      'topos.editor.pointsCount'
+                        | translate: { count: draftPointCount() }
+                    }}
+                  } @else {
+                    {{ 'topos.editor.drawAtLeastOnePoint' | translate }}
+                  }
+                </div>
               }
             </div>
           } @else {
@@ -1264,15 +1278,6 @@ const POINT_STATE_OPTIONS: readonly {
                 (click)="openFootTypeLevel()"
               >
                 {{ 'autoRoutes.footByType' | translate }}
-                @if (aiFootRule() === 'type') {
-                  @for (color of aiFootColors(); track color) {
-                    <span
-                      class="inline-block w-3.5 h-3.5 rounded-full border border-black/25"
-                      [style.background]="color"
-                      aria-hidden="true"
-                    ></span>
-                  }
-                }
               </button>
             } @else {
               <!-- Submenu: types and colours mixed, several selectable. -->
@@ -1956,13 +1961,19 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
 
   protected readonly showCalibratedHolds = signal(false);
 
-  protected readonly calibratedHoldsOverlay = computed(() =>
-    computeCalibratedHoldOverlayItems(
+  protected readonly calibratedHoldsOverlay = computed(() => {
+    this.pathsVersion();
+    const route = this.selectedRoute();
+    const usedPoints = route
+      ? (this.pathsMap.get(route.route_id)?.points ?? [])
+      : [];
+    return computeCalibratedHoldOverlayItems(
       this.effectiveAiHolds(),
       this.width(),
       this.height(),
-    ),
-  );
+      usedPoints,
+    );
+  });
 
   protected readonly pointStateOptions = POINT_STATE_OPTIONS;
 
@@ -2144,9 +2155,9 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   protected readonly aiIsTraverse = signal<boolean>(false);
   protected readonly aiFootRule = signal<FootRule>('marked');
   /** Selected types/colours when delimiting by type (several allowed). */
-  protected readonly aiFootTypes = signal<string[]>(['#EAB308']);
+  protected readonly aiFootTypes = signal<string[]>(['small']);
   /** Type multi-selection being edited in the submenu, before applying. */
-  protected readonly pendingFootTypes = signal<string[]>(['#EAB308']);
+  protected readonly pendingFootTypes = signal<string[]>(['small']);
   protected readonly footColorOptions = INDOOR_ROUTE_COLORS_LIST;
   protected readonly showFootPanel = signal(false);
   protected readonly footPanelLevel = signal<'root' | 'type'>('root');
@@ -2156,12 +2167,6 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     this.showFootPanel.update((v) => !v);
   }
 
-  /** Colours inside the current type selection, for the button dots. */
-  protected aiFootColors(): string[] {
-    return this.aiFootRule() === 'type'
-      ? footColorsFromTypes(this.aiFootTypes())
-      : [];
-  }
   /** Feet removed by the free rule, per route, to restore them in-session. */
   private readonly rememberedFeet = new Map<string, TopoPoint[]>();
 
@@ -2508,6 +2513,9 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       matchingTopoRoute.path.width = width;
       matchingTopoRoute.path.isTraverse = generated.isTraverse;
     }
+
+    this.rememberedFeet.delete(String(selected.route_id));
+    this.applyFootRuleToSelectedRoute();
     if (this.isSingleRouteMode() && selected.route) {
       selected.route.grade = this.aiGrade();
     }

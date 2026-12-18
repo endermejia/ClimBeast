@@ -900,7 +900,7 @@ const HOLD_LEVEL_OPTIONS: readonly {
                         [attr.stroke-dasharray]="h.dash"
                         [attr.stroke-width]="h.strokeW"
                         fill="transparent"
-                        opacity="0.85"
+                        [attr.opacity]="h.circleOpacity"
                       />
                       <text
                         [attr.x]="h.cx"
@@ -912,7 +912,7 @@ const HOLD_LEVEL_OPTIONS: readonly {
                         stroke="#000000"
                         stroke-width="2"
                         paint-order="stroke"
-                        opacity="0.9"
+                        [attr.opacity]="h.labelOpacity"
                       >
                         {{ h.label }}
                       </text>
@@ -1283,13 +1283,16 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   protected readonly canShowPreviewCalibratedHolds = computed(
     () => this.authState.isAdmin() && this.holds().length > 0,
   );
-  protected readonly previewCalibratedHolds = computed(() =>
-    computeCalibratedHoldOverlayItems(
+  protected readonly previewCalibratedHolds = computed(() => {
+    const activeId = this.activeProposalId();
+    const active = this.proposals().find((p) => p.id === activeId);
+    return computeCalibratedHoldOverlayItems(
       this.holds(),
       this.svgViewBoxWidth,
       this.svgViewBoxHeight(),
-    ),
-  );
+      active?.path.points ?? [],
+    );
+  });
 
   protected togglePreviewCalibratedHolds(): void {
     this.showPreviewCalibratedHolds.update((v) => !v);
@@ -1441,8 +1444,8 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   /** Three foot options: free, marked, or delimit by type (multi). */
   protected readonly footRuleBoulder = signal<FootRule>('marked');
   protected readonly footRuleTraverse = signal<FootRule>('free');
-  protected readonly footTypesBoulder = signal<string[]>(['#EAB308']);
-  protected readonly footTypesTraverse = signal<string[]>(['#EAB308']);
+  protected readonly footTypesBoulder = signal<string[]>(['small']);
+  protected readonly footTypesTraverse = signal<string[]>(['small']);
   protected readonly footRuleValues: FootRule[] = ['free', 'marked', 'type'];
   /** Types and colours mixed at the same level, several selectable. */
   protected readonly footTypeValues: string[] = [

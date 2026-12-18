@@ -735,20 +735,16 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     const footerButtons = Array.from(
       el.querySelectorAll('footer.editor-footer button[tuiButton]'),
     );
-    // Only cancel and create stay in the footer.
-    expect(footerButtons).toHaveLength(2);
-    expect(
-      el.querySelector('footer.editor-footer [data-foot-rule-button]'),
-    ).toBeNull();
-    // Foot button sits in the toolbar, right after the boulder/traverse
-    // segmented and before the rest of the buttons, icon + label.
-    const toolbar = el.querySelector('[data-single-route-toolbar]');
-    const segmented = toolbar?.querySelector('tui-segmented');
-    const footButton = toolbar?.querySelector('[data-foot-rule-button]');
-    expect(segmented).not.toBeNull();
+    // Foot rule on the left of the footer, cancel and create on the right.
+    expect(footerButtons).toHaveLength(3);
+    const footButton = el.querySelector(
+      'footer.editor-footer [data-foot-rule-button]',
+    );
     expect(footButton).not.toBeNull();
-    expect(segmented?.nextElementSibling).toBe(footButton);
     expect(footButton?.textContent).toContain('autoRoutes.footLabel');
+    const toolbar = el.querySelector('[data-single-route-toolbar]');
+    expect(toolbar?.querySelector('tui-segmented')).not.toBeNull();
+    expect(toolbar?.querySelector('[data-foot-rule-button]')).toBeNull();
     // The top form keeps only grade and moves: no foot selector up there.
     expect(el.querySelector('#quick-ai-foot-rule')).toBeNull();
 
