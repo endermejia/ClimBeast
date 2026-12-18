@@ -918,7 +918,8 @@ describe('route-generator.utils', () => {
         totalCount: 4,
         includeTraverses: false,
         aspectRatio: 1.2,
-        footRuleBoulder: 'wooden',
+        footRuleBoulder: 'type',
+        footTypesBoulder: ['wooden'],
         wallAngleDegrees: 20,
       },
       [],
@@ -926,7 +927,8 @@ describe('route-generator.utils', () => {
     );
     expect(proposals.length).toBeGreaterThan(0);
     for (const proposal of proposals) {
-      expect(proposal.metadata?.foot_rule).toBe('wooden');
+      expect(proposal.metadata?.foot_rule).toBe('type');
+      expect(proposal.metadata?.foot_types).toEqual(['wooden']);
       expect(proposal.metadata?.wall_angle_degrees).toBe(20);
       expect(proposal.metadata?.generated_path.points.length).toBe(
         proposal.path.points.length,
@@ -977,7 +979,7 @@ describe('route-generator.utils', () => {
     );
   });
 
-  it('defaults to delimited feet on boulders and free feet on traverses', () => {
+  it('defaults to marked feet on boulders and free feet on traverses', () => {
     const holds = createDenseSprayWallHolds();
     const proposals = generateSprayWallRoutes(
       holds,
@@ -988,7 +990,7 @@ describe('route-generator.utils', () => {
     expect(proposals.length).toBeGreaterThan(0);
     for (const proposal of proposals) {
       expect(proposal.metadata?.foot_rule).toBe(
-        proposal.isTraverse ? 'free' : 'delimited',
+        proposal.isTraverse ? 'free' : 'marked',
       );
     }
   });
@@ -1002,7 +1004,8 @@ describe('route-generator.utils', () => {
         includeTraverses: true,
         boulderRatio: 0,
         aspectRatio: 1.2,
-        footRuleTraverse: 'small',
+        footRuleTraverse: 'type',
+        footTypesTraverse: ['small'],
       },
       [],
       777,
@@ -1010,7 +1013,8 @@ describe('route-generator.utils', () => {
     const traverses = proposals.filter((p) => p.isTraverse);
     expect(traverses.length).toBeGreaterThan(0);
     for (const traverse of traverses) {
-      expect(traverse.metadata?.foot_rule).toBe('small');
+      expect(traverse.metadata?.foot_rule).toBe('type');
+      expect(traverse.metadata?.foot_types).toEqual(['small']);
       const feet = traverse.path.points.filter((pt) => pt.state === 'foot');
       expect(feet.length).toBeGreaterThanOrEqual(2);
       for (const foot of feet) expect(foot.hold_id).toBeTruthy();
@@ -1025,15 +1029,20 @@ describe('route-generator.utils', () => {
         totalCount: 4,
         includeTraverses: false,
         aspectRatio: 1.2,
-        footRuleBoulder: 'color',
-        footColorsBoulder: ['#EF4444', '#EAB308'],
+        footRuleBoulder: 'type',
+        footTypesBoulder: ['wooden', '#EF4444', '#EAB308'],
       },
       [],
       2468,
     );
     expect(proposals.length).toBeGreaterThan(0);
     for (const proposal of proposals) {
-      expect(proposal.metadata?.foot_rule).toBe('color');
+      expect(proposal.metadata?.foot_rule).toBe('type');
+      expect(proposal.metadata?.foot_types).toEqual([
+        'wooden',
+        '#EF4444',
+        '#EAB308',
+      ]);
       expect(proposal.metadata?.foot_colors).toEqual(['#EF4444', '#EAB308']);
       for (const foot of proposal.path.points.filter(
         (pt) => pt.state === 'foot',

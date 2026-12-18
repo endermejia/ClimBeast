@@ -2,7 +2,9 @@ import {
   DEFAULT_ROUTE_GENERATION_CONFIG,
   DetectedHold,
   defaultFootRule,
+  footColorsFromTypes,
   FootRule,
+  FootType,
   GENERATOR_VERSION,
   GeneratedRouteMetadata,
   GeneratedRouteProposal,
@@ -1150,8 +1152,8 @@ function selectFootHolds(
 
 export interface GenerationBodyOptions {
   footRule?: FootRule;
-  /** Foot colours when footRule is 'color' (one or more). */
-  footColors?: string[] | null;
+  /** Selected types/colours when footRule is 'type' (several allowed). */
+  footTypes?: FootType[] | null;
   wallAngleDegrees?: number | null;
   /** Automatic calibration scale from feedback and ascents (1 = neutral). */
   calibrationScale?: number | null;
@@ -1217,7 +1219,7 @@ function estimateSequenceDifficulty(
       0.38 * avgStep +
       0.2 * fatigueComponent +
       traverseLengthLoad +
-      footRuleDifficultyDelta(body.footRule),
+      footRuleDifficultyDelta(body.footRule, body.footTypes ?? []),
     1,
     5,
   );
@@ -2271,6 +2273,7 @@ function finalizeCandidate(
     body.footRule ?? defaultFootRule(isTraverse),
     startCount,
     aspect,
+    body.footTypes ?? [],
   );
   const cheat = detectCheatBeta(sequence, allHolds, aspect);
   const rawPoints: TopoPoint[] = sequence.map((h, idx) => ({
@@ -2284,7 +2287,8 @@ function finalizeCandidate(
           ? 'top'
           : 'neutral',
   }));
-  const footColors = body.footRule === 'color' ? (body.footColors ?? []) : [];
+  const footColors =
+    body.footRule === 'type' ? footColorsFromTypes(body.footTypes) : [];
   let footPaintIndex = 0;
   const nextFootColor = (): string | undefined =>
     footColors.length > 0
@@ -2356,7 +2360,9 @@ function buildMetadata(
     generator_version: GENERATOR_VERSION,
     target_grade: targetGrade,
     foot_rule: body.footRule ?? defaultFootRule(path.isTraverse ?? false),
-    foot_colors: body.footRule === 'color' ? (body.footColors ?? null) : null,
+    foot_types: body.footRule === 'type' ? [...(body.footTypes ?? [])] : null,
+    foot_colors:
+      body.footRule === 'type' ? footColorsFromTypes(body.footTypes) : null,
     wall_angle_degrees: body.wallAngleDegrees ?? null,
     estimated_difficulty: Number(candidate.estimatedDifficulty.toFixed(3)),
     cheat_beta_risk: Number(candidate.cheatBetaRisk.toFixed(3)),
@@ -2694,9 +2700,7 @@ export function generateSprayWallRoutes(
   const geometry = estimateWallGeometry(holds, aspect, config.wallHeightMeters);
   const bodyFor = (isTraverse: boolean): GenerationBodyOptions => ({
     footRule: isTraverse ? config.footRuleTraverse : config.footRuleBoulder,
-    footColors: isTraverse
-      ? config.footColorsTraverse
-      : config.footColorsBoulder,
+    footTypes: isTraverse ? config.footTypesTraverse : config.footTypesBoulder,
     wallAngleDegrees: config.wallAngleDegrees,
     calibrationScale: config.calibrationScale,
   });
@@ -2906,7 +2910,7 @@ export interface SingleRouteGenerationOptions {
   /** Physical wall height in meters (typical gym range: 3.5–4.5 m, default 4.0). */
   wallHeightMeters?: number;
   footRule?: FootRule;
-  footColors?: string[] | null;
+  footTypes?: FootType[] | null;
   wallAngleDegrees?: number | null;
   calibrationScale?: number | null;
 }
@@ -2934,7 +2938,7 @@ export function generateSingleSprayWallRoute(
   );
   const body: GenerationBodyOptions = {
     footRule: options.footRule ?? defaultFootRule(options.isTraverse),
-    footColors: options.footColors,
+    footTypes: options.footTypes,
     wallAngleDegrees: options.wallAngleDegrees,
     calibrationScale: options.calibrationScale,
   };

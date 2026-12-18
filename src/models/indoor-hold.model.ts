@@ -1,4 +1,8 @@
-import type { FootRule, GeneratedRouteMetadata } from './generated-route.model';
+import type {
+  FootRule,
+  FootType,
+  GeneratedRouteMetadata,
+} from './generated-route.model';
 import type { Database } from './supabase-generated';
 import type { TopoPath } from './topo.model';
 
@@ -49,10 +53,10 @@ export interface RouteGenerationConfig {
   footRuleBoulder?: FootRule;
   /** Foot rule for traverses. Defaults to free feet. */
   footRuleTraverse?: FootRule;
-  /** Foot colours for boulders when their foot rule is 'color'. */
-  footColorsBoulder?: string[] | null;
-  /** Foot colours for traverses when their foot rule is 'color'. */
-  footColorsTraverse?: string[] | null;
+  /** Selected foot types/colours for boulders when delimiting by type. */
+  footTypesBoulder?: FootType[] | null;
+  /** Selected foot types/colours for traverses when delimiting by type. */
+  footTypesTraverse?: FootType[] | null;
   /** Automatic calibration scale for this wall, from feedback and ascents. */
   calibrationScale?: number | null;
   /**

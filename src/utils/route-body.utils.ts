@@ -1,4 +1,10 @@
-import { DetectedHold, FootRule, TopoPoint } from '../models';
+import {
+  DetectedHold,
+  footColorsFromTypes,
+  FootRule,
+  FootType,
+  TopoPoint,
+} from '../models';
 
 import { getEffectiveHoldDifficulty } from './yolo-holds.utils';
 
@@ -174,9 +180,10 @@ export interface FootSequenceResult {
 
 /**
  * Works out a foot sequence under the foot rule: free feet may use any hold,
- * delimited feet may only use the marked feet plus earlier hand holds,
- * wooden feet only the foot-only holds (the wooden screw-on footholds) and
- * small feet only small holds. A foot must sit below the hands it supports
+ * marked feet may only use the marked feet plus earlier hand holds, and
+ * delimiting by type unions the selected types (wooden = foot-only holds,
+ * small = small holds, colours = marked feet painted in those colours, as
+ * identified holds carry no colour). A foot must sit below the hands it supports
  * and not too far sideways from the body's line, or the move barn-doors.
  */
 export function planFootSequence(
@@ -186,6 +193,7 @@ export function planFootSequence(
   footRule: FootRule,
   startCount: number,
   aspectRatio = 1,
+  footTypes: readonly FootType[] = [],
 ): FootSequenceResult {
   const aspect = aspectRatio > 0 ? aspectRatio : 1;
   const steps: FootStep[] = [];
@@ -198,13 +206,26 @@ export function planFootSequence(
     const prevHand = sequence[i - 1];
     const bodyX = ((hand.x + prevHand.x) / 2) * aspect;
     const pool: DetectedHold[] =
-      footRule === 'delimited' || footRule === 'color'
+      footRule === 'marked'
         ? [...markedFeet, ...sequence.slice(0, i)]
-        : footRule === 'wooden'
-          ? allHolds.filter((h) => h.role === 'foot')
-          : footRule === 'small'
-            ? allHolds.filter((h) => isSmallFootHold(h))
-            : allHolds.filter((h) => h.id !== hand.id);
+        : footRule === 'type'
+          ? [
+              ...new Map(
+                [
+                  ...(footTypes.includes('wooden')
+                    ? allHolds.filter((h) => h.role === 'foot')
+                    : []),
+                  ...(footTypes.includes('small')
+                    ? allHolds.filter((h) => isSmallFootHold(h))
+                    : []),
+                  ...(footColorsFromTypes(footTypes).length > 0 ||
+                  footTypes.length === 0
+                    ? [...markedFeet, ...sequence.slice(0, i)]
+                    : []),
+                ].map((h) => [h.id, h] as const),
+              ).values(),
+            ]
+          : allHolds.filter((h) => h.id !== hand.id);
     const viable = pool
       .filter((h) => h.y >= hand.y + 0.04 && h.y <= hand.y + 0.62)
       .map((h) => ({
@@ -323,19 +344,18 @@ export function detectCheatBeta(
 /** Foot-rule difficulty delta: stricter feet make the same line harder. */
 export function footRuleDifficultyDelta(
   footRule: FootRule | undefined,
+  footTypes: readonly FootType[] = [],
 ): number {
-  switch (footRule) {
-    case 'small':
-      return 0.38;
-    case 'wooden':
-      return 0.3;
-    case 'color':
-      return 0.22;
-    case 'delimited':
-      return 0.18;
-    default:
-      return 0;
-  }
+  if (footRule === 'marked') return 0.18;
+  if (footRule !== 'type') return 0;
+  const parts: number[] = [];
+  if (footTypes.includes('small')) parts.push(0.38);
+  if (footTypes.includes('wooden')) parts.push(0.3);
+  if (footColorsFromTypes(footTypes).length > 0) parts.push(0.22);
+  if (parts.length === 0) return 0.18;
+  parts.sort((a, b) => b - a);
+  // The strictest selected type dominates; extra types add a little.
+  return Math.min(0.5, parts[0] + 0.04 * (parts.length - 1));
 }
 
 /** Applies hand/foot suggestions onto generated points, in place order. */
@@ -367,19 +387,18 @@ export interface ApplyFootRuleResult {
  * Applies a foot rule to the route currently in the editor, without touching
  * the hand sequence. Free feet make every foot point disappear (they are
  * returned so the editor can restore them in the same session). Delimiting
- * keeps or restores the marked feet, filtered by the rule, and paints them
- * with the chosen colour when delimiting by colour. When no marked feet are
- * available, a foot sequence is planned from the identified holds.
- * Identified holds carry no colour, so 'color' delimits which marked feet
- * are shown and saved, painted in that colour, exactly like 'delimited'
- * restricts the pool.
+ * keeps or restores the marked feet, filtered by the selected types when
+ * delimiting by type, and paints them cycling the chosen colours. When no
+ * marked feet are available, a foot sequence is planned from the identified
+ * holds. Identified holds carry no colour, so colour types delimit which
+ * marked feet are shown and saved, painted in those colours.
  */
 export function applyFootRuleToPoints(
   points: readonly TopoPoint[],
   footRule: FootRule,
   holds: readonly DetectedHold[],
   options: {
-    footColors?: readonly string[] | null;
+    footTypes?: readonly FootType[] | null;
     aspectRatio?: number;
     rememberedFeet?: readonly TopoPoint[];
   } = {},
@@ -394,18 +413,22 @@ export function applyFootRuleToPoints(
   }
 
   const holdById = new Map(holds.map((h) => [h.id, h]));
+  const footTypes = options.footTypes ?? [];
   const fitsRule = (pt: TopoPoint): boolean => {
+    if (footRule !== 'type' || footTypes.length === 0) return true;
     const hold = pt.hold_id ? holdById.get(pt.hold_id) : undefined;
-    if (!hold) return footRule === 'delimited' || footRule === 'color';
-    if (footRule === 'wooden') return hold.role === 'foot';
-    if (footRule === 'small') return isSmallFootHold(hold);
-    return true;
+    return footTypes.some((type) => {
+      if (type === 'wooden') return hold?.role === 'foot';
+      if (type === 'small') return !!hold && isSmallFootHold(hold);
+      // Colour type: identified holds carry no colour, marked feet qualify.
+      return true;
+    });
   };
   let paintIndex = 0;
   const paint = (pt: TopoPoint): TopoPoint => {
     const next = { ...pt, state: 'foot' as const };
-    const colors = options.footColors ?? [];
-    if (footRule === 'color' && colors.length > 0) {
+    const colors = footColorsFromTypes(footTypes);
+    if (footRule === 'type' && colors.length > 0) {
       // Identified holds carry no colour, so marked feet are painted cycling
       // through the chosen colours to show the allowed set on the route.
       next.color = colors[paintIndex++ % colors.length];
@@ -435,6 +458,7 @@ export function applyFootRuleToPoints(
         footRule,
         startCount,
         options.aspectRatio ?? 1,
+        footTypes,
       );
       const seen = new Set<string>();
       feet = plan.steps

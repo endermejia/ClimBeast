@@ -7,11 +7,24 @@ export type GeneratedRouteStatus = 'proposal' | 'validated' | 'discarded';
 export type IndoorRouteOrigin = 'manual' | 'generated';
 
 /** Foot rule the route was generated and must be climbed with. */
-export type FootRule = 'free' | 'delimited' | 'wooden' | 'small' | 'color';
+export type FootRule = 'free' | 'marked' | 'type';
 
-/** Default foot rule per route kind: traverses free, boulders delimited. */
+/**
+ * One entry of the "delimit by type" multi-selection: 'wooden', 'small' or a
+ * foot colour hex (e.g. '#EF4444'). Several may be selected at once.
+ */
+export type FootType = string;
+
+/** Colours inside a foot-type selection, in selection order. */
+export function footColorsFromTypes(
+  footTypes: readonly FootType[] | null | undefined,
+): string[] {
+  return (footTypes ?? []).filter((t) => t.startsWith('#'));
+}
+
+/** Default foot rule per route kind: traverses free, boulders marked feet. */
 export function defaultFootRule(isTraverse: boolean): FootRule {
-  return isTraverse ? 'free' : 'delimited';
+  return isTraverse ? 'free' : 'marked';
 }
 
 /** Answer to "is it climbable?" in the validation step. */
@@ -26,7 +39,9 @@ export interface GeneratedRouteMetadata {
   generator_version: string;
   target_grade: number;
   foot_rule: FootRule;
-  /** Chosen foot colours when foot_rule is 'color' (hex list, one or more). */
+  /** Selected types/colours when foot_rule is 'type' (wooden/small/hex). */
+  foot_types?: FootType[] | null;
+  /** Colour subset of foot_types, kept for readers that only need colours. */
   foot_colors?: string[] | null;
   wall_angle_degrees: number | null;
   estimated_difficulty: number | null;

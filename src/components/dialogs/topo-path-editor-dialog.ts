@@ -67,6 +67,7 @@ import {
   TopoRouteWithRoute,
   VERTICAL_LIFE_GRADES,
   defaultFootRule,
+  footColorsFromTypes,
   FootRule,
   INDOOR_ROUTE_COLORS_LIST,
   TopoPoint,
@@ -309,6 +310,7 @@ const POINT_STATE_OPTIONS: readonly {
             (clearAllPaths)="clearAllPaths()"
             (routeUnlink)="unlinkRoute($event.route, $event.event)"
             (traverseChange)="setSelectedRouteIsTraverse($event)"
+            (footRuleClick)="toggleFootPanel()"
             (lineWidthChange)="lineWidth.set($event)"
           />
 
@@ -584,6 +586,36 @@ const POINT_STATE_OPTIONS: readonly {
                     }}</span>
                   </button>
                 </tui-segmented>
+                <button
+                  tuiButton
+                  type="button"
+                  size="xs"
+                  [appearance]="showFootPanel() ? 'primary' : 'flat'"
+                  iconStart="@tui.footprints"
+                  data-foot-rule-button
+                  [title]="
+                    ('autoRoutes.footLabel' | translate) +
+                    ': ' +
+                    (footSelectionLabelKey() | translate)
+                  "
+                  [attr.aria-label]="
+                    ('autoRoutes.footLabel' | translate) +
+                    ': ' +
+                    (footSelectionLabelKey() | translate)
+                  "
+                  (click)="toggleFootPanel()"
+                >
+                  <span class="hidden sm:inline">{{
+                    'autoRoutes.footLabel' | translate
+                  }}</span>
+                  @for (color of aiFootColors(); track color) {
+                    <span
+                      class="inline-block w-3 h-3 rounded-full border border-black/25"
+                      [style.background]="color"
+                      aria-hidden="true"
+                    ></span>
+                  }
+                </button>
               }
               @if (!isQuickAiMode() && canUseAiRouteGenerator()) {
                 <button
@@ -813,28 +845,60 @@ const POINT_STATE_OPTIONS: readonly {
                 </tui-textfield>
               </div>
 
-              <tui-segmented
-                size="s"
-                class="w-full"
-                [activeItemIndex]="aiIsTraverse() ? 1 : 0"
-              >
-                <button
-                  type="button"
-                  class="flex-1 flex items-center justify-center gap-1.5"
-                  (click)="onAiTraverseChange(false)"
+              <div class="flex items-center gap-2">
+                <tui-segmented
+                  size="s"
+                  class="flex-1"
+                  [activeItemIndex]="aiIsTraverse() ? 1 : 0"
                 >
-                  <tui-icon icon="@tui.circle" class="text-xs" />
-                  <span>{{ 'autoRoutes.boulderLabel' | translate }}</span>
-                </button>
+                  <button
+                    type="button"
+                    class="flex-1 flex items-center justify-center gap-1.5"
+                    (click)="onAiTraverseChange(false)"
+                  >
+                    <tui-icon icon="@tui.circle" class="text-xs" />
+                    <span>{{ 'autoRoutes.boulderLabel' | translate }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="flex-1 flex items-center justify-center gap-1.5"
+                    (click)="onAiTraverseChange(true)"
+                  >
+                    <tui-icon icon="@tui.arrow-right-left" class="text-xs" />
+                    <span>{{ 'topos.editor.traverse' | translate }}</span>
+                  </button>
+                </tui-segmented>
                 <button
+                  tuiButton
                   type="button"
-                  class="flex-1 flex items-center justify-center gap-1.5"
-                  (click)="onAiTraverseChange(true)"
+                  size="s"
+                  [appearance]="showFootPanel() ? 'primary' : 'flat'"
+                  iconStart="@tui.footprints"
+                  data-foot-rule-button
+                  [title]="
+                    ('autoRoutes.footLabel' | translate) +
+                    ': ' +
+                    (footSelectionLabelKey() | translate)
+                  "
+                  [attr.aria-label]="
+                    ('autoRoutes.footLabel' | translate) +
+                    ': ' +
+                    (footSelectionLabelKey() | translate)
+                  "
+                  (click)="toggleFootPanel()"
                 >
-                  <tui-icon icon="@tui.arrow-right-left" class="text-xs" />
-                  <span>{{ 'topos.editor.traverse' | translate }}</span>
+                  <span class="hidden sm:inline">{{
+                    'autoRoutes.footLabel' | translate
+                  }}</span>
+                  @for (color of aiFootColors(); track color) {
+                    <span
+                      class="inline-block w-3 h-3 rounded-full border border-black/25"
+                      [style.background]="color"
+                      aria-hidden="true"
+                    ></span>
+                  }
                 </button>
-              </tui-segmented>
+              </div>
 
               <button
                 tuiButton
@@ -1036,32 +1100,6 @@ const POINT_STATE_OPTIONS: readonly {
 
       <!-- ═══════════════════════ FOOTER ═══════════════════════ -->
       <footer class="editor-footer">
-        @if (context.data.isIndoor) {
-          <button
-            tuiButton
-            type="button"
-            size="m"
-            [appearance]="showFootPanel() ? 'primary' : 'secondary'"
-            iconStart="@tui.footprints"
-            data-foot-rule-button
-            [title]="'autoRoutes.footRule' | translate"
-            [attr.aria-label]="'autoRoutes.footRule' | translate"
-            (click)="toggleFootPanel()"
-          >
-            <span class="hidden sm:inline">{{
-              footSelectionLabelKey() | translate
-            }}</span>
-            @if (aiFootRule() === 'color') {
-              @for (color of aiFootColors(); track color) {
-                <span
-                  class="inline-block w-3.5 h-3.5 rounded-full border border-black/25"
-                  [style.background]="color"
-                  aria-hidden="true"
-                ></span>
-              }
-            }
-          </button>
-        }
         @if (isQuickAiMode()) {
           <div class="footer-actions-right">
             <button
@@ -1184,7 +1222,7 @@ const POINT_STATE_OPTIONS: readonly {
               </button>
             </div>
             @if (footPanelLevel() === 'root') {
-              <!-- First level: three clear ways to delimit feet. -->
+              <!-- Three options: free feet, marked feet, delimit by type. -->
               <button
                 tuiButton
                 type="button"
@@ -1197,24 +1235,7 @@ const POINT_STATE_OPTIONS: readonly {
                 data-foot-option="free"
                 (click)="onFootSelectionChange('free')"
               >
-                {{ 'autoRoutes.footNone' | translate }}
-              </button>
-              <button
-                tuiButton
-                type="button"
-                size="l"
-                class="w-full justify-start"
-                [appearance]="isFootByType() ? 'primary' : 'secondary'"
-                iconEnd="@tui.chevron-right"
-                data-foot-by-type
-                (click)="footPanelLevel.set('type')"
-              >
-                {{ 'autoRoutes.footByType' | translate }}
-                @if (isFootByType()) {
-                  <span class="opacity-80">
-                    · {{ footSelectionLabelKey() | translate }}
-                  </span>
-                }
+                {{ 'autoRoutes.footRule.free' | translate }}
               </button>
               <button
                 tuiButton
@@ -1222,32 +1243,28 @@ const POINT_STATE_OPTIONS: readonly {
                 size="l"
                 class="w-full justify-start"
                 [appearance]="
-                  aiFootRule() === 'delimited' ? 'primary' : 'secondary'
+                  aiFootRule() === 'marked' ? 'primary' : 'secondary'
                 "
                 [iconStart]="
-                  aiFootRule() === 'delimited'
-                    ? '@tui.check'
-                    : '@tui.footprints'
+                  aiFootRule() === 'marked' ? '@tui.check' : '@tui.footprints'
                 "
-                data-foot-option="delimited"
-                (click)="onFootSelectionChange('delimited')"
+                data-foot-option="marked"
+                (click)="onFootSelectionChange('marked')"
               >
-                {{ 'autoRoutes.footByHolds' | translate }}
+                {{ 'autoRoutes.footMarked' | translate }}
               </button>
               <button
                 tuiButton
                 type="button"
                 size="l"
                 class="w-full justify-start"
-                [appearance]="
-                  aiFootRule() === 'color' ? 'primary' : 'secondary'
-                "
+                [appearance]="aiFootRule() === 'type' ? 'primary' : 'secondary'"
                 iconEnd="@tui.chevron-right"
-                data-foot-by-color
-                (click)="openFootColorLevel()"
+                data-foot-by-type
+                (click)="openFootTypeLevel()"
               >
-                {{ 'autoRoutes.footByColor' | translate }}
-                @if (aiFootRule() === 'color') {
+                {{ 'autoRoutes.footByType' | translate }}
+                @if (aiFootRule() === 'type') {
                   @for (color of aiFootColors(); track color) {
                     <span
                       class="inline-block w-3.5 h-3.5 rounded-full border border-black/25"
@@ -1257,49 +1274,8 @@ const POINT_STATE_OPTIONS: readonly {
                   }
                 }
               </button>
-            } @else if (footPanelLevel() === 'type') {
-              <!-- Submenu: foot types, all at the same level. -->
-              <button
-                tuiButton
-                type="button"
-                size="m"
-                appearance="flat"
-                class="w-full justify-start"
-                iconStart="@tui.chevron-left"
-                data-foot-back
-                (click)="footPanelLevel.set('root')"
-              >
-                {{ 'back' | translate }}
-              </button>
-              @for (option of footTypeOptions; track option.value) {
-                <button
-                  tuiButton
-                  type="button"
-                  size="l"
-                  class="w-full justify-start"
-                  [appearance]="
-                    footSelection() === option.value ? 'primary' : 'secondary'
-                  "
-                  [iconStart]="
-                    footSelection() === option.value
-                      ? '@tui.check'
-                      : '@tui.footprints'
-                  "
-                  [attr.data-foot-option]="option.value"
-                  (click)="onFootSelectionChange(option.value)"
-                >
-                  @if (option.color) {
-                    <span
-                      class="inline-block w-4 h-4 rounded-full border border-black/25 shrink-0"
-                      [style.background]="option.color"
-                      aria-hidden="true"
-                    ></span>
-                  }
-                  {{ option.labelKey | translate }}
-                </button>
-              }
             } @else {
-              <!-- Submenu: delimit by colour, one or several colours. -->
+              <!-- Submenu: types and colours mixed, several selectable. -->
               <button
                 tuiButton
                 type="button"
@@ -1312,35 +1288,37 @@ const POINT_STATE_OPTIONS: readonly {
               >
                 {{ 'back' | translate }}
               </button>
-              <div class="grid grid-cols-2 gap-2" data-foot-colors>
-                @for (color of footColorOptions; track color.value) {
+              <div class="grid grid-cols-2 gap-2" data-foot-types>
+                @for (option of footTypeOptions; track option.value) {
                   <button
                     tuiButton
                     type="button"
                     size="l"
                     class="w-full justify-start"
                     [appearance]="
-                      pendingFootColors().includes(color.value)
+                      pendingFootTypes().includes(option.value)
                         ? 'primary'
                         : 'secondary'
                     "
                     [iconStart]="
-                      pendingFootColors().includes(color.value)
+                      pendingFootTypes().includes(option.value)
                         ? '@tui.check'
                         : '@tui.footprints'
                     "
-                    [attr.data-foot-color]="color.name"
+                    [attr.data-foot-type]="option.value"
                     [attr.aria-pressed]="
-                      pendingFootColors().includes(color.value)
+                      pendingFootTypes().includes(option.value)
                     "
-                    (click)="togglePendingFootColor(color.value)"
+                    (click)="togglePendingFootType(option.value)"
                   >
-                    <span
-                      class="inline-block w-4 h-4 rounded-full border border-black/25 shrink-0"
-                      [style.background]="color.value"
-                      aria-hidden="true"
-                    ></span>
-                    {{ 'autoRoutes.footOnly.' + color.name | translate }}
+                    @if (option.color) {
+                      <span
+                        class="inline-block w-4 h-4 rounded-full border border-black/25 shrink-0"
+                        [style.background]="option.color"
+                        aria-hidden="true"
+                      ></span>
+                    }
+                    {{ option.labelKey | translate }}
                   </button>
                 }
               </div>
@@ -1351,9 +1329,9 @@ const POINT_STATE_OPTIONS: readonly {
                 appearance="primary"
                 class="w-full"
                 iconStart="@tui.check"
-                data-foot-color-apply
-                [disabled]="pendingFootColors().length === 0"
-                (click)="applyFootColors()"
+                data-foot-type-apply
+                [disabled]="pendingFootTypes().length === 0"
+                (click)="applyFootTypes()"
               >
                 {{ 'apply' | translate }}
               </button>
@@ -2135,27 +2113,33 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   protected readonly aiGrade = signal<number>(16);
   protected readonly aiMovesCount = signal<number>(7);
   protected readonly aiIsTraverse = signal<boolean>(false);
-  protected readonly aiFootRule = signal<FootRule>('delimited');
-  /** Chosen foot colours when the rule delimits by colour (one or more). */
-  protected readonly aiFootColors = signal<string[]>(['#EAB308']);
-  /** Colour multi-selection being edited in the submenu, before applying. */
-  protected readonly pendingFootColors = signal<string[]>(['#EAB308']);
+  protected readonly aiFootRule = signal<FootRule>('marked');
+  /** Selected types/colours when delimiting by type (several allowed). */
+  protected readonly aiFootTypes = signal<string[]>(['#EAB308']);
+  /** Type multi-selection being edited in the submenu, before applying. */
+  protected readonly pendingFootTypes = signal<string[]>(['#EAB308']);
   protected readonly footColorOptions = INDOOR_ROUTE_COLORS_LIST;
   protected readonly showFootPanel = signal(false);
-  protected readonly footPanelLevel = signal<'root' | 'type' | 'color'>('root');
+  protected readonly footPanelLevel = signal<'root' | 'type'>('root');
 
   protected toggleFootPanel(): void {
     this.footPanelLevel.set('root');
     this.showFootPanel.update((v) => !v);
   }
 
-  protected isFootByType(): boolean {
-    return ['wooden', 'small'].includes(this.aiFootRule());
+  /** Colours inside the current type selection, for the button dots. */
+  protected aiFootColors(): string[] {
+    return this.aiFootRule() === 'type'
+      ? footColorsFromTypes(this.aiFootTypes())
+      : [];
   }
   /** Feet removed by the free rule, per route, to restore them in-session. */
   private readonly rememberedFeet = new Map<string, TopoPoint[]>();
 
-  /** Foot-type submenu options, at the same level as each other. */
+  /**
+   * "Delimit by type" multi-selection options, all at the same level:
+   * wooden, small and one entry per foot colour.
+   */
   protected readonly footTypeOptions: readonly {
     value: string;
     labelKey: string;
@@ -2163,47 +2147,44 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   }[] = [
     { value: 'wooden', labelKey: 'autoRoutes.footRule.wooden' },
     { value: 'small', labelKey: 'autoRoutes.footRule.small' },
+    ...INDOOR_ROUTE_COLORS_LIST.map((c) => ({
+      value: c.value,
+      labelKey: `autoRoutes.footOnly.${c.name}`,
+      color: c.value,
+    })),
   ];
 
-  protected footSelection(): string {
-    return this.aiFootRule();
-  }
-
   protected footSelectionLabelKey(): string {
-    if (this.aiFootRule() === 'free') return 'autoRoutes.footNone';
-    if (this.aiFootRule() === 'delimited') return 'autoRoutes.footByHolds';
-    if (this.aiFootRule() === 'color') return 'autoRoutes.footByColor';
-    return (
-      this.footTypeOptions.find((o) => o.value === this.footSelection())
-        ?.labelKey ?? 'autoRoutes.footRule'
-    );
+    if (this.aiFootRule() === 'free') return 'autoRoutes.footRule.free';
+    if (this.aiFootRule() === 'marked') return 'autoRoutes.footMarked';
+    return 'autoRoutes.footByType';
   }
 
-  /** Picks a foot option from the root or type submenu and closes. */
-  protected onFootSelectionChange(value: string): void {
-    this.onFootRuleChange(value as FootRule);
+  /** Picks free/marked feet from the root level and closes. */
+  protected onFootSelectionChange(value: 'free' | 'marked'): void {
+    this.onFootRuleChange(value);
     this.showFootPanel.set(false);
     this.footPanelLevel.set('root');
   }
 
-  protected openFootColorLevel(): void {
-    this.pendingFootColors.set([...this.aiFootColors()]);
-    this.footPanelLevel.set('color');
+  protected openFootTypeLevel(): void {
+    this.pendingFootTypes.set([...this.aiFootTypes()]);
+    this.footPanelLevel.set('type');
   }
 
-  protected togglePendingFootColor(color: string): void {
-    this.pendingFootColors.update((colors) =>
-      colors.includes(color)
-        ? colors.filter((c) => c !== color)
-        : [...colors, color],
+  protected togglePendingFootType(value: string): void {
+    this.pendingFootTypes.update((types) =>
+      types.includes(value)
+        ? types.filter((t) => t !== value)
+        : [...types, value],
     );
   }
 
-  /** Confirms the colour multi-selection and closes the panel. */
-  protected applyFootColors(): void {
-    if (this.pendingFootColors().length === 0) return;
-    this.aiFootColors.set([...this.pendingFootColors()]);
-    this.onFootRuleChange('color');
+  /** Confirms the type multi-selection and closes the panel. */
+  protected applyFootTypes(): void {
+    if (this.pendingFootTypes().length === 0) return;
+    this.aiFootTypes.set([...this.pendingFootTypes()]);
+    this.onFootRuleChange('type');
     this.showFootPanel.set(false);
     this.footPanelLevel.set('root');
   }
@@ -2211,8 +2192,8 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   /**
    * Changes the foot rule from the bottom bar and applies it to the current
    * route at once: free feet make foot points disappear, delimiting shows
-   * only the feet allowed by the rule (painted in the chosen colour when
-   * delimiting by colour). The hand sequence is never touched.
+   * only the feet allowed by the rule (painted cycling the chosen colours
+   * when delimiting by type). The hand sequence is never touched.
    */
   protected onFootRuleChange(rule: FootRule): void {
     this.aiFootRule.set(rule);
@@ -2226,7 +2207,9 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.lastGeneratedMetadata = {
         ...this.lastGeneratedMetadata,
         foot_rule: rule,
-        foot_colors: rule === 'color' ? [...this.aiFootColors()] : null,
+        foot_types: rule === 'type' ? [...this.aiFootTypes()] : null,
+        foot_colors:
+          rule === 'type' ? footColorsFromTypes(this.aiFootTypes()) : null,
       };
     }
     if (!selected) return;
@@ -2238,7 +2221,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       rule,
       this.effectiveAiHolds(),
       {
-        footColors: this.aiFootColors(),
+        footTypes: this.aiFootTypes(),
         aspectRatio: this.editorAspectRatio(),
         rememberedFeet: this.rememberedFeet.get(key) ?? [],
       },
@@ -2448,7 +2431,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
             ? this.width() / this.height()
             : undefined,
         footRule: this.aiFootRule(),
-        footColors: this.aiFootColors(),
+        footTypes: this.aiFootTypes(),
         wallAngleDegrees: this.wallAngleDegrees,
         calibrationScale: this.calibrationScale,
       },

@@ -71,8 +71,10 @@ describe('planFootSequence', () => {
       sequence,
       [...sequence, ...wooden],
       wooden,
-      'wooden',
+      'type',
       1,
+      1,
+      ['wooden'],
     );
     expect(result.unsupportedMoves).toBeGreaterThan(0);
     expect(result.feasible).toBe(false);
@@ -105,16 +107,19 @@ describe('detectCheatBeta', () => {
 });
 
 describe('foot rule delta', () => {
-  it('orders free < delimited < wooden < small', () => {
+  it('orders free < marked < wooden < small, mixed types add a little', () => {
     expect(footRuleDifficultyDelta('free')).toBeLessThan(
-      footRuleDifficultyDelta('delimited'),
+      footRuleDifficultyDelta('marked'),
     );
-    expect(footRuleDifficultyDelta('delimited')).toBeLessThan(
-      footRuleDifficultyDelta('wooden'),
+    expect(footRuleDifficultyDelta('marked')).toBeLessThan(
+      footRuleDifficultyDelta('type', ['wooden']),
     );
-    expect(footRuleDifficultyDelta('wooden')).toBeLessThan(
-      footRuleDifficultyDelta('small'),
+    expect(footRuleDifficultyDelta('type', ['wooden'])).toBeLessThan(
+      footRuleDifficultyDelta('type', ['small']),
     );
+    expect(
+      footRuleDifficultyDelta('type', ['wooden', '#EF4444', 'small']),
+    ).toBeGreaterThan(footRuleDifficultyDelta('type', ['small']));
   });
 });
 
@@ -144,7 +149,7 @@ describe('applyFootRuleToPoints', () => {
 
   it('delimiting again restores remembered feet', () => {
     const free = applyFootRuleToPoints([...hands, ...feet], 'free', holds);
-    const back = applyFootRuleToPoints(free.points, 'delimited', holds, {
+    const back = applyFootRuleToPoints(free.points, 'marked', holds, {
       rememberedFeet: free.removedFeet,
     });
     expect(back.points.filter((pt) => pt.state === 'foot')).toHaveLength(2);
@@ -152,26 +157,32 @@ describe('applyFootRuleToPoints', () => {
   });
 
   it('only-yellow-feet paints marked feet in the chosen colour', () => {
-    const result = applyFootRuleToPoints([...hands, ...feet], 'color', holds, {
-      footColors: ['#EAB308', '#EF4444'],
+    const result = applyFootRuleToPoints([...hands, ...feet], 'type', holds, {
+      footTypes: ['#EAB308', '#EF4444'],
     });
     const shown = result.points.filter((pt) => pt.state === 'foot');
     expect(shown).toHaveLength(2);
     expect(shown.map((pt) => pt.color)).toEqual(['#EAB308', '#EF4444']);
-    const delimited = applyFootRuleToPoints(result.points, 'delimited', holds);
+    const delimited = applyFootRuleToPoints(result.points, 'marked', holds);
     for (const foot of delimited.points.filter((pt) => pt.state === 'foot')) {
       expect(foot.color).toBeUndefined();
     }
   });
 
-  it('wooden feet keep only foot-only holds', () => {
-    const result = applyFootRuleToPoints([...hands, ...feet], 'wooden', holds);
+  it('wooden type keeps only foot-only holds, mixed with a colour keeps both', () => {
+    const result = applyFootRuleToPoints([...hands, ...feet], 'type', holds, {
+      footTypes: ['wooden'],
+    });
     const shown = result.points.filter((pt) => pt.state === 'foot');
     expect(shown.map((pt) => pt.hold_id)).toEqual(['f1']);
+    const mixed = applyFootRuleToPoints([...hands, ...feet], 'type', holds, {
+      footTypes: ['wooden', '#EF4444'],
+    });
+    expect(mixed.points.filter((pt) => pt.state === 'foot')).toHaveLength(2);
   });
 
   it('plans feet from identified holds when none are marked', () => {
-    const result = applyFootRuleToPoints(hands, 'delimited', holds);
+    const result = applyFootRuleToPoints(hands, 'marked', holds);
     expect(
       result.points.filter((pt) => pt.state === 'foot').length,
     ).toBeGreaterThan(0);
