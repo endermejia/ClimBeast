@@ -70,6 +70,7 @@ import {
   TopoRouteWithRoute,
   TopoUpdateDto,
   VERTICAL_LIFE_GRADES,
+  WallPanel,
 } from '../../models';
 
 import { ShadeInfoPipe } from '../../pipes';
@@ -127,6 +128,117 @@ import { GradeComponent } from '../ui/avatar-grade';
                 autocomplete="off"
               />
             </tui-textfield>
+
+            @if (isIndoor()) {
+              <section class="flex flex-col gap-3">
+                <tui-textfield>
+                  <label tuiLabel for="wallAngle">{{
+                    'topos.wallAngle' | translate
+                  }}</label>
+                  <input
+                    tuiInput
+                    id="wallAngle"
+                    type="number"
+                    min="-35"
+                    max="60"
+                    step="1"
+                    [ngModel]="wallAngleDegrees()"
+                    (ngModelChange)="onWallAngleChange($event)"
+                    [ngModelOptions]="{ standalone: true }"
+                    autocomplete="off"
+                  />
+                </tui-textfield>
+                <p class="text-xs opacity-70 m-0 px-1">
+                  {{ 'topos.wallAngleHint' | translate }}
+                </p>
+
+                <div class="flex items-center justify-between px-1">
+                  <p class="text-sm font-bold m-0">
+                    {{ 'topos.wallPanels' | translate }}
+                  </p>
+                  <button
+                    tuiButton
+                    type="button"
+                    size="xs"
+                    appearance="secondary"
+                    iconStart="@tui.plus"
+                    (click)="addWallPanel()"
+                  >
+                    {{ 'topos.wallPanelAdd' | translate }}
+                  </button>
+                </div>
+                @if (wallPanels().length > 0) {
+                  <p class="text-xs opacity-70 m-0 px-1">
+                    {{ 'topos.wallPanelZoneHint' | translate }}
+                  </p>
+                }
+                @for (panel of wallPanels(); track $index) {
+                  <div
+                    class="rounded-xl border border-(--tui-border-normal) p-3 flex flex-col gap-2"
+                  >
+                    <div class="grid grid-cols-4 gap-2">
+                      @for (field of panelZoneFields; track field) {
+                        <tui-textfield>
+                          <label tuiLabel>{{ field }} %</label>
+                          <input
+                            tuiInput
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="1"
+                            [ngModel]="panelPercent(panel, field)"
+                            (ngModelChange)="
+                              onPanelZoneChange($index, field, $event)
+                            "
+                            [ngModelOptions]="{ standalone: true }"
+                            autocomplete="off"
+                          />
+                        </tui-textfield>
+                      }
+                    </div>
+                    <div class="flex items-end gap-2">
+                      <tui-textfield class="flex-1">
+                        <label tuiLabel>{{
+                          'topos.wallPanelAngle' | translate
+                        }}</label>
+                        <input
+                          tuiInput
+                          type="number"
+                          min="-35"
+                          max="60"
+                          step="1"
+                          [ngModel]="panel.angle_degrees"
+                          (ngModelChange)="onPanelAngleChange($index, $event)"
+                          [ngModelOptions]="{ standalone: true }"
+                          autocomplete="off"
+                        />
+                      </tui-textfield>
+                      <button
+                        tuiButton
+                        type="button"
+                        size="s"
+                        appearance="flat-destructive"
+                        iconStart="@tui.trash"
+                        (click)="removeWallPanel($index)"
+                      >
+                        {{ 'topos.wallPanelRemove' | translate }}
+                      </button>
+                    </div>
+                    <div
+                      class="relative h-16 rounded-lg bg-(--tui-background-neutral-1) overflow-hidden"
+                    >
+                      <div
+                        class="absolute border-2 border-emerald-500 bg-emerald-500/20"
+                        [style.left.%]="panel.x * 100"
+                        [style.top.%]="panel.y * 100"
+                        [style.width.%]="panel.w * 100"
+                        [style.height.%]="panel.h * 100"
+                      ></div>
+                    </div>
+                  </div>
+                }
+              </section>
+            }
 
             @if (isIndoor() && !isEdit() && archiveSourceTopoId()) {
               <div class="flex items-center gap-2 px-1 text-xs opacity-75">
@@ -890,6 +1002,67 @@ export class TopoFormComponent {
     legacy: false,
   });
 
+  protected readonly wallAngleDegrees = signal<number | null>(null);
+  protected readonly wallPanels = signal<WallPanel[]>([]);
+  protected readonly panelZoneFields = ['x', 'y', 'w', 'h'] as const;
+  private wallPanelsLoadedFor: string | null = null;
+
+  protected onWallAngleChange(value: number | string | null): void {
+    const parsed = value === null || value === '' ? null : Number(value);
+    this.wallAngleDegrees.set(
+      parsed === null || Number.isNaN(parsed)
+        ? null
+        : Math.max(-35, Math.min(60, parsed)),
+    );
+  }
+
+  protected addWallPanel(): void {
+    this.wallPanels.update((panels) => [
+      ...panels,
+      { x: 0, y: 0, w: 0.5, h: 1, angle_degrees: 15 },
+    ]);
+  }
+
+  protected removeWallPanel(index: number): void {
+    this.wallPanels.update((panels) => panels.filter((_, i) => i !== index));
+  }
+
+  protected panelPercent(
+    panel: WallPanel,
+    field: 'x' | 'y' | 'w' | 'h',
+  ): number {
+    return Math.round(panel[field] * 100);
+  }
+
+  protected onPanelZoneChange(
+    index: number,
+    field: 'x' | 'y' | 'w' | 'h',
+    value: number | string | null,
+  ): void {
+    const parsed = Number(value);
+    if (Number.isNaN(parsed)) return;
+    const fraction = Math.max(0, Math.min(1, parsed / 100));
+    this.wallPanels.update((panels) =>
+      panels.map((panel, i) =>
+        i === index ? { ...panel, [field]: fraction } : panel,
+      ),
+    );
+  }
+
+  protected onPanelAngleChange(
+    index: number,
+    value: number | string | null,
+  ): void {
+    const parsed = Number(value);
+    if (Number.isNaN(parsed)) return;
+    const angle = Math.max(-35, Math.min(60, parsed));
+    this.wallPanels.update((panels) =>
+      panels.map((panel, i) =>
+        i === index ? { ...panel, angle_degrees: angle } : panel,
+      ),
+    );
+  }
+
   topoForm = form(this.model, (path) => {
     required(path.name);
     required(path.shade_change_hour, {
@@ -1137,6 +1310,14 @@ export class TopoFormComponent {
             photo: data.image_url || data.photo || null,
             legacy: data.legacy || false,
           }));
+          this.wallAngleDegrees.set(data.wall_angle_degrees ?? null);
+          if (this.wallPanelsLoadedFor !== data.id) {
+            this.wallPanelsLoadedFor = data.id;
+            void this.indoor
+              .getWallPanels(data.id)
+              .then((panels) => this.wallPanels.set(panels))
+              .catch(() => undefined);
+          }
           return;
         }
         const initialName = this._dialogCtx?.data?.initialName;
@@ -1310,6 +1491,7 @@ export class TopoFormComponent {
               legacy: legacy || false,
               start_date: null,
               end_date: null,
+              wall_angle_degrees: this.wallAngleDegrees(),
               user_creator_id:
                 indoorTopoData?.user_creator_id ??
                 this.supabase.authUserId() ??
@@ -1332,6 +1514,7 @@ export class TopoFormComponent {
             }
 
             if (topoId) {
+              await this.indoor.saveWallPanels(topoId, this.wallPanels());
               this.pendingNewIndoorRouteIds.set([]);
               const initialIds = this.initialRouteIds as string[];
               const currentIds = selectedRoutes.map((r) => r.id as string);

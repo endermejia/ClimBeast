@@ -16,6 +16,7 @@ import { FormsModule } from '@angular/forms';
 import {
   TuiButton,
   TuiDialogContext,
+  TuiDialogService,
   TuiDropdown,
   TuiIcon,
   TuiLabel,
@@ -30,9 +31,10 @@ import {
   TuiSegmented,
   TuiSelect,
 } from '@taiga-ui/kit';
-import { injectContext } from '@taiga-ui/polymorpheus';
+import { injectContext, PolymorpheusComponent } from '@taiga-ui/polymorpheus';
 
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { firstValueFrom } from 'rxjs';
 
 import { AppDialogsService } from '../../services/app-dialogs.service';
 import { AuthStateService } from '../../services/auth-state.service';
@@ -52,6 +54,7 @@ import {
   ClimbingKind,
   ClimbingKinds,
   DetectedHold,
+  GeneratedRouteMetadata,
   GRADE_NUMBER_TO_LABEL,
   IndoorCenterDto,
   IndoorRouteDto,
@@ -62,6 +65,7 @@ import {
   topoPathToJson,
   TopoRouteWithRoute,
   VERTICAL_LIFE_GRADES,
+  WallPanel,
 } from '../../models';
 
 import {
@@ -75,13 +79,18 @@ import {
   getRouteStyleProperties,
   handleErrorToast,
   handleWheelZoom,
+  matchHoldForPoint,
+  recognizePathHolds,
   removePoint,
   setupEditorMousePan,
   setupEditorTouchPanPinch,
+  snapPointToHold,
   startDragPointMouse,
   startDragPointTouch,
+  summarizeRouteEdits,
 } from '../../utils';
 
+import { GeneratedRouteValidationDialogComponent } from './generated-route-validation-dialog';
 import {
   applyPathsSnapshot,
   arePathsSnapshotsEqual,
@@ -327,6 +336,15 @@ function formatTodayDate(): string {
                 cyclePointState($event.event, $event.routeId, $event.index)
               "
             />
+            @if (snapCandidate(); as snap) {
+              <div
+                class="absolute rounded-full border-4 border-emerald-400 pointer-events-none"
+                [style.left.%]="(snap.x - snap.w / 2) * 100"
+                [style.top.%]="(snap.y - snap.h / 2) * 100"
+                [style.width.%]="snap.w * 100"
+                [style.height.%]="snap.h * 100"
+              ></div>
+            }
           </div>
 
           <!-- Guidance shown while no route is selected (standard editor mode).
@@ -1401,7 +1419,16 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     loader: async ({ params: topoId }) => {
       if (!topoId) return [];
       try {
-        return await this.indoor.getTopoHolds(topoId);
+        const holds = await this.indoor.getTopoHolds(topoId);
+        this.recognizeExistingPoints(holds);
+        try {
+          const inclination = await this.indoor.getTopoInclination(topoId);
+          this.wallAngleDegrees = inclination.angleDegrees;
+          this.wallPanels = inclination.panels;
+        } catch {
+          // Inclination is optional for generation.
+        }
+        return holds;
       } catch {
         return [];
       }
@@ -1426,6 +1453,14 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   protected readonly aiMovesCount = signal<number>(7);
   protected readonly aiIsTraverse = signal<boolean>(false);
   private hasManualEditsSinceRoll = false;
+  /** Snapshot/metadata of the last generated roll, kept only for the chosen route. */
+  private lastGeneratedMetadata: GeneratedRouteMetadata | null = null;
+  /** Hold the dragged point would snap to on release, for highlighting. */
+  protected readonly snapCandidate = signal<DetectedHold | null>(null);
+  private wallAngleDegrees: number | null = null;
+  private wallPanels: WallPanel[] = [];
+  private readonly dialogs = inject(TuiDialogService);
+  private readonly translate = inject(TranslateService);
   private aiRollCounter = 1;
   private recentAiRolledPaths: TopoPath[] = [];
   protected readonly aiGradeValues = AI_SELECTABLE_GRADES;
@@ -1496,6 +1531,61 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     }
   }
 
+  private editorAspectRatio(): number | undefined {
+    return this.width() > 0 && this.height() > 0
+      ? this.width() / this.height()
+      : undefined;
+  }
+
+  /** Adopts clear hold identities for points saved before hold_id existed. */
+  private recognizeExistingPoints(holds: DetectedHold[]): void {
+    if (holds.length === 0 || !this.context.data.isIndoor) return;
+    let changed = false;
+    for (const [routeId, entry] of this.pathsMap) {
+      const recognized = recognizePathHolds(entry.points, holds, {
+        aspectRatio: this.editorAspectRatio(),
+      });
+      if (
+        recognized.some((pt, idx) => pt.hold_id !== entry.points[idx].hold_id)
+      ) {
+        this.pathsMap.set(routeId, { ...entry, points: recognized });
+        changed = true;
+      }
+    }
+    if (changed) {
+      this.pathsVersion.update((v) => v + 1);
+      this.cdr.markForCheck();
+    }
+  }
+
+  /**
+   * Snaps one point onto the identified hold it sits on. Far from every
+   * identified hold the point stays free with hold_id null.
+   */
+  private snapEditorPoint(routeId: string | number, index: number): void {
+    const entry = this.pathsMap.get(routeId);
+    const holds = this.effectiveAiHolds();
+    if (!entry || !entry.points[index] || holds.length === 0) return;
+    const { point } = snapPointToHold(entry.points[index], holds, {
+      aspectRatio: this.editorAspectRatio(),
+    });
+    entry.points[index] = point;
+    this.pathsMap.set(routeId, { ...entry });
+  }
+
+  private updateSnapCandidate(routeId: string | number, index: number): void {
+    const entry = this.pathsMap.get(routeId);
+    const holds = this.effectiveAiHolds();
+    if (!entry || !entry.points[index] || holds.length === 0) {
+      this.snapCandidate.set(null);
+      return;
+    }
+    const match = matchHoldForPoint(entry.points[index], holds, {
+      aspectRatio: this.editorAspectRatio(),
+    });
+    this.snapCandidate.set(match?.hold ?? null);
+  }
+
   protected generateAiRoute(options?: { recordHistory?: boolean }): void {
     const selected = this.selectedRoute();
     const holds = this.effectiveAiHolds();
@@ -1546,6 +1636,8 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
           this.width() > 0 && this.height() > 0
             ? this.width() / this.height()
             : undefined,
+        wallAngleDegrees: this.wallAngleDegrees,
+        wallPanels: this.wallPanels,
       },
       existingPaths,
       seed,
@@ -1556,6 +1648,9 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       return;
     }
 
+    this.lastGeneratedMetadata =
+      (generated['generated_metadata'] as GeneratedRouteMetadata | undefined) ??
+      null;
     if (this.isQuickAiMode()) {
       this.recentAiRolledPaths = [
         ...this.recentAiRolledPaths.slice(-7),
@@ -2434,6 +2529,9 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       pathData.points[index].state,
     );
     this.pathsMap.set(parsedRouteId, { ...pathData });
+    if (this.context.data.isIndoor) {
+      this.snapEditorPoint(parsedRouteId, index);
+    }
     this.hasManualEditsSinceRoll = true;
     this.recordHistory();
     this.pathsVersion.update((v) => v + 1);
@@ -2457,13 +2555,29 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     }
 
     const defaultType = this.context.data.isIndoor ? 'circle' : 'line';
-    addPointToPath(
-      event,
-      route.route_id,
-      this.containerElement().nativeElement,
-      this.pathsMap,
-      { _ref: route, type: defaultType },
-    );
+    const container = this.containerElement().nativeElement;
+    addPointToPath(event, route.route_id, container, this.pathsMap, {
+      _ref: route,
+      type: defaultType,
+    });
+    if (this.context.data.isIndoor) {
+      const entry = this.pathsMap.get(route.route_id);
+      const rect = container.getBoundingClientRect();
+      if (entry && rect.width > 0 && rect.height > 0) {
+        const clickX = (event.clientX - rect.left) / rect.width;
+        const clickY = (event.clientY - rect.top) / rect.height;
+        let nearest = -1;
+        let nearestDist = Number.POSITIVE_INFINITY;
+        entry.points.forEach((pt, idx) => {
+          const d = Math.hypot(pt.x - clickX, pt.y - clickY);
+          if (d < nearestDist) {
+            nearestDist = d;
+            nearest = idx;
+          }
+        });
+        if (nearest >= 0) this.snapEditorPoint(route.route_id, nearest);
+      }
+    }
     this.hasManualEditsSinceRoll = true;
     this.recordHistory();
     this.pathsVersion.update((v) => v + 1);
@@ -2498,11 +2612,18 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.pathsMap,
       {
         onUpdate: () => {
+          if (this.context.data.isIndoor) {
+            this.updateSnapCandidate(parsedRouteId, index);
+          }
           this.pathsVersion.update((v) => v + 1);
           this.cdr.markForCheck();
         },
         onEnd: () => {
           this.draggingPoint = null;
+          this.snapCandidate.set(null);
+          if (this.context.data.isIndoor) {
+            this.snapEditorPoint(parsedRouteId, index);
+          }
           this.hasManualEditsSinceRoll = true;
           this.recordHistory();
           this.pathsVersion.update((v) => v + 1);
@@ -2548,11 +2669,18 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
           this.draggingPoint = null;
         },
         onUpdate: () => {
+          if (this.context.data.isIndoor) {
+            this.updateSnapCandidate(parsedRouteId, index);
+          }
           this.pathsVersion.update((v) => v + 1);
           this.cdr.markForCheck();
         },
         onEnd: () => {
           this.draggingPoint = null;
+          this.snapCandidate.set(null);
+          if (this.context.data.isIndoor) {
+            this.snapEditorPoint(parsedRouteId, index);
+          }
           this.hasManualEditsSinceRoll = true;
           this.recordHistory();
           this.pathsVersion.update((v) => v + 1);
@@ -2758,6 +2886,46 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.toast.success(options.toastKey);
     }
     this.unsavedGuard.markClean();
+
+    const metadata = this.lastGeneratedMetadata;
+    if (metadata) {
+      try {
+        await this.indoor.saveGeneratedRouteMetadata(
+          String(newRoute.id),
+          metadata,
+          builtPath,
+        );
+        const editRatio =
+          summarizeRouteEdits(metadata.generated_path, builtPath)[
+            'edit_ratio'
+          ] ?? null;
+        await firstValueFrom(
+          this.dialogs.open<boolean>(
+            new PolymorpheusComponent(GeneratedRouteValidationDialogComponent),
+            {
+              label: this.translate.instant('validation.title'),
+              size: 'm',
+              data: {
+                routeId: String(newRoute.id),
+                topoId: String(topoId),
+                grade: newRoute.grade ?? metadata.target_grade,
+                generatorVersion: metadata.generator_version,
+                editRatio,
+              },
+              dismissible: true,
+            },
+          ),
+          { defaultValue: false },
+        );
+      } catch (error) {
+        // The route is already saved; metadata/validation must not lose it.
+        console.error(
+          '[TopoPathEditor] Failed saving generated metadata/validation',
+          error,
+        );
+      }
+    }
+
     this.context.completeWith({
       saved: true,
       newIndoorRoutes: [newRoute],

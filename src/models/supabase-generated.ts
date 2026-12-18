@@ -2547,6 +2547,64 @@ export type Database = {
           },
         ];
       };
+      indoor_route_validation_feedback: {
+        Row: {
+          created_at: string;
+          edit_ratio: number | null;
+          feasibility: string;
+          generator_version: string | null;
+          id: string;
+          perceived_grade: number | null;
+          route_id: string;
+          send_style: string | null;
+          topo_id: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          edit_ratio?: number | null;
+          feasibility: string;
+          generator_version?: string | null;
+          id?: string;
+          perceived_grade?: number | null;
+          route_id: string;
+          send_style?: string | null;
+          topo_id?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          edit_ratio?: number | null;
+          feasibility?: string;
+          generator_version?: string | null;
+          id?: string;
+          perceived_grade?: number | null;
+          route_id?: string;
+          send_style?: string | null;
+          topo_id?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'indoor_route_validation_feedback_route_id_fkey';
+            columns: ['route_id'];
+            isOneToOne: false;
+            referencedRelation: 'indoor_routes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'indoor_route_validation_feedback_topo_id_fkey';
+            columns: ['topo_id'];
+            isOneToOne: false;
+            referencedRelation: 'indoor_topos';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       indoor_routes: {
         Row: {
           center_id: string | null;
@@ -2560,6 +2618,11 @@ export type Database = {
           slug: string;
           topo_id: string | null;
           user_creator_id: string | null;
+          generated_at: string | null;
+          generated_metadata: Json | null;
+          generated_path: Json | null;
+          generated_status: string | null;
+          origin: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -2574,6 +2637,11 @@ export type Database = {
           slug: string;
           topo_id?: string | null;
           user_creator_id?: string | null;
+          generated_at?: string | null;
+          generated_metadata?: Json | null;
+          generated_path?: Json | null;
+          generated_status?: string | null;
+          origin?: string | null;
         };
         Update: {
           center_id?: string | null;
@@ -2587,6 +2655,11 @@ export type Database = {
           slug?: string;
           topo_id?: string | null;
           user_creator_id?: string | null;
+          generated_at?: string | null;
+          generated_metadata?: Json | null;
+          generated_path?: Json | null;
+          generated_status?: string | null;
+          origin?: string | null;
         };
         Relationships: [
           {
@@ -2671,6 +2744,8 @@ export type Database = {
           w: number;
           x: number;
           y: number;
+          hold_type: string | null;
+          orientation_degrees: number | null;
         };
         ComputedFields: never;
         Insert: {
@@ -2689,6 +2764,8 @@ export type Database = {
           w?: number;
           x: number;
           y: number;
+          hold_type?: string | null;
+          orientation_degrees?: number | null;
         };
         Update: {
           ascent_samples?: number;
@@ -2706,6 +2783,8 @@ export type Database = {
           w?: number;
           x?: number;
           y?: number;
+          hold_type?: string | null;
+          orientation_degrees?: number | null;
         };
         Relationships: [
           {
@@ -2797,6 +2876,54 @@ export type Database = {
           },
         ];
       };
+      indoor_topo_wall_panels: {
+        Row: {
+          angle_degrees: number;
+          created_at: string;
+          h: number;
+          id: string;
+          name: string | null;
+          topo_id: string;
+          user_creator_id: string | null;
+          w: number;
+          x: number;
+          y: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          angle_degrees: number;
+          created_at?: string;
+          h: number;
+          id?: string;
+          name?: string | null;
+          topo_id: string;
+          user_creator_id?: string | null;
+          w: number;
+          x: number;
+          y: number;
+        };
+        Update: {
+          angle_degrees?: number;
+          created_at?: string;
+          h?: number;
+          id?: string;
+          name?: string | null;
+          topo_id?: string;
+          user_creator_id?: string | null;
+          w?: number;
+          x?: number;
+          y?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'indoor_topo_wall_panels_topo_id_fkey';
+            columns: ['topo_id'];
+            isOneToOne: false;
+            referencedRelation: 'indoor_topos';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       indoor_topos: {
         Row: {
           center_id: string | null;
@@ -2809,6 +2936,7 @@ export type Database = {
           name: string;
           start_date: string | null;
           user_creator_id: string | null;
+          wall_angle_degrees: number | null;
         };
         ComputedFields: never;
         Insert: {
@@ -2822,6 +2950,7 @@ export type Database = {
           name: string;
           start_date?: string | null;
           user_creator_id?: string | null;
+          wall_angle_degrees?: number | null;
         };
         Update: {
           center_id?: string | null;
@@ -2834,6 +2963,7 @@ export type Database = {
           name?: string;
           start_date?: string | null;
           user_creator_id?: string | null;
+          wall_angle_degrees?: number | null;
         };
         Relationships: [
           {

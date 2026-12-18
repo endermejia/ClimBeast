@@ -27,6 +27,17 @@ export interface TopoPoint {
   x: number;
   y: number;
   state?: PointState;
+  /**
+   * Identity of the identified hold on the wall this point sits on
+   * (indoor_topo_holds.id). Absent or null means a free point that does not
+   * correspond to any identified hold; such points stay out of generator
+   * calibration. Older saved paths simply have no hold_id.
+   */
+  hold_id?: string | null;
+  /** Suggested hand for this move, when the generator worked it out. */
+  hand?: 'left' | 'right';
+  /** Suggested foot for foot points, when the generator worked it out. */
+  foot?: 'left' | 'right';
 }
 
 export interface TopoPath {

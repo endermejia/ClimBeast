@@ -19,8 +19,10 @@ import {
   DetectedHold,
   EquipperDto,
   EquipperWithAvatar,
+  GeneratedRouteMetadata,
   GeneratedRouteProposal,
   HoldRole,
+  HoldType,
   HoldSource,
   IndoorAscentDto,
   IndoorAscentInsertDto,
@@ -31,21 +33,32 @@ import {
   IndoorCenterRoutesetterRequestWithCenter,
   IndoorInventoryDto,
   IndoorRouteDto,
+  IndoorRouteInsertDto,
   IndoorRouteWithExtras,
   IndoorSaleDto,
   IndoorTopoDto,
   IndoorTopoHoldDto,
+  IndoorTopoInsertDto,
   IndoorTopoListItem,
   IndoorTopoQueryRow,
   IndoorTopoRouteWithRoute,
   IndoorVoucherDto,
   IndoorVoucherPurchaseWithVoucher,
+  Json,
   RouteAscentWithExtras,
+  RouteFeasibility,
+  SendStyle,
   topoPathToJson,
+  WallPanel,
 } from '../models';
 import type { TopoPath } from '../models/topo.model';
 
-import { handleErrorToast, mapRouteTopos, slugify } from '../utils';
+import {
+  handleErrorToast,
+  mapRouteTopos,
+  slugify,
+  summarizeRouteEdits,
+} from '../utils';
 
 import { IS_BROWSER } from '../app/is-browser';
 
@@ -581,10 +594,13 @@ export class IndoorService {
   }
 
   async createRoute(
-    payload: Omit<IndoorRouteDto, 'id' | 'created_at'>,
+    payload: IndoorRouteInsertDto,
   ): Promise<IndoorRouteDto | null> {
     const baseSlug = payload.slug || slugify(payload.name);
-    const slug = await this.uniqueRouteSlug(payload.center_id, baseSlug);
+    const slug = await this.uniqueRouteSlug(
+      payload.center_id ?? null,
+      baseSlug,
+    );
     const toInsert = {
       ...payload,
       slug,
@@ -599,7 +615,10 @@ export class IndoorService {
 
     // Two routes created at the same time can pick the same slug: retry once
     if (error?.code === '23505') {
-      const retrySlug = await this.uniqueRouteSlug(payload.center_id, baseSlug);
+      const retrySlug = await this.uniqueRouteSlug(
+        payload.center_id ?? null,
+        baseSlug,
+      );
       if (retrySlug !== slug) {
         ({ data, error } = await this.supabase.client
           .from('indoor_routes')
@@ -677,7 +696,7 @@ export class IndoorService {
 
   // Indoor Topos management
   async createTopo(
-    payload: Omit<IndoorTopoDto, 'id' | 'created_at'>,
+    payload: IndoorTopoInsertDto,
   ): Promise<IndoorTopoDto | null> {
     const toInsert = {
       ...payload,
@@ -785,6 +804,8 @@ export class IndoorService {
       calibrated_difficulty: row.calibrated_difficulty,
       route_samples: row.route_samples,
       ascent_samples: row.ascent_samples,
+      hold_type: (row.hold_type as HoldType | null) ?? null,
+      orientation_degrees: row.orientation_degrees ?? null,
     }));
   }
 
@@ -816,6 +837,8 @@ export class IndoorService {
       calibrated_difficulty: h.calibrated_difficulty ?? null,
       route_samples: h.route_samples ?? 0,
       ascent_samples: h.ascent_samples ?? 0,
+      hold_type: h.hold_type ?? null,
+      orientation_degrees: h.orientation_degrees ?? null,
     }));
 
     const { data, error } = await this.supabase.client
@@ -837,6 +860,8 @@ export class IndoorService {
       calibrated_difficulty: row.calibrated_difficulty,
       route_samples: row.route_samples,
       ascent_samples: row.ascent_samples,
+      hold_type: (row.hold_type as HoldType | null) ?? null,
+      orientation_degrees: row.orientation_degrees ?? null,
     }));
   }
 
@@ -881,6 +906,13 @@ export class IndoorService {
           climbing_kind: ClimbingKinds.BOULDER,
           legacy: false,
           user_creator_id: userId,
+          origin: 'generated',
+          generated_status: 'proposal',
+          generated_path: proposal.metadata
+            ? topoPathToJson(proposal.metadata.generated_path)
+            : topoPathToJson(proposal.path),
+          generated_metadata: (proposal.metadata ?? null) as unknown as Json,
+          generated_at: new Date().toISOString(),
         })
         .select('*')
         .single();
@@ -914,6 +946,175 @@ export class IndoorService {
     this.reloadCenterRoutes();
     this.equipperService.equipperIndoorRoutesResource.reload();
     return created;
+  }
+
+  /**
+   * Stores the generator snapshot and metadata on the finally chosen route.
+   * The edit summary compares generated vs final by hold identity, so the
+   * calibration signal comes from the chosen, possibly modified route only.
+   */
+  async saveGeneratedRouteMetadata(
+    routeId: string,
+    metadata: GeneratedRouteMetadata,
+    finalPath: TopoPath,
+  ): Promise<void> {
+    const editSummary = summarizeRouteEdits(metadata.generated_path, finalPath);
+    const fullMetadata: GeneratedRouteMetadata = {
+      ...metadata,
+      edit_summary: editSummary,
+    };
+    const { error } = await this.supabase.client
+      .from('indoor_routes')
+      .update({
+        origin: 'generated',
+        generated_status: 'proposal',
+        generated_path: topoPathToJson(metadata.generated_path),
+        generated_metadata: fullMetadata as unknown as Json,
+        generated_at: new Date().toISOString(),
+      })
+      .eq('id', routeId);
+    if (error) throw error;
+  }
+
+  /**
+   * Records one validation vote for a generated route and, when the tester
+   * sent it, creates the ascent directly with today's date and the perceived
+   * grade. The vote never changes the route grade on its own; it only moves
+   * the generated status to validated or discarded.
+   */
+  async submitRouteValidation(input: {
+    routeId: string;
+    topoId?: string | null;
+    feasibility: RouteFeasibility;
+    perceivedGrade: number | null;
+    sendStyle: SendStyle | null;
+    generatorVersion?: string | null;
+    editRatio?: number | null;
+  }): Promise<void> {
+    await this.supabase.whenReady();
+    const userId = this.supabase.authUserId();
+    if (!userId) throw new Error('Not authenticated');
+
+    const { error: feedbackError } = await this.supabase.client
+      .from('indoor_route_validation_feedback')
+      .upsert(
+        {
+          route_id: input.routeId,
+          topo_id: input.topoId ?? null,
+          user_id: userId,
+          feasibility: input.feasibility,
+          perceived_grade: input.perceivedGrade,
+          send_style: input.sendStyle,
+          generator_version: input.generatorVersion ?? null,
+          edit_ratio: input.editRatio ?? null,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'route_id,user_id' },
+      );
+    if (feedbackError) throw feedbackError;
+
+    if (input.sendStyle) {
+      const ascent: IndoorAscentInsertDto = {
+        route_id: input.routeId,
+        user_id: userId,
+        type: input.sendStyle,
+        date: new Date().toISOString(),
+        grade: input.perceivedGrade,
+        attempts: input.sendStyle === 'rp' ? null : 1,
+      };
+      const { error: ascentError } = await this.supabase.client
+        .from('indoor_ascents')
+        .insert(ascent);
+      if (ascentError) throw ascentError;
+    }
+
+    const status =
+      input.feasibility === 'not_feasible' ? 'discarded' : 'validated';
+    const { error: statusError } = await this.supabase.client
+      .from('indoor_routes')
+      .update({ generated_status: status })
+      .eq('id', input.routeId);
+    if (statusError) throw statusError;
+    this.reloadCenterRoutes();
+  }
+
+  /** Default wall angle plus panels, for generation and display. */
+  async getTopoInclination(
+    topoId: string,
+  ): Promise<{ angleDegrees: number | null; panels: WallPanel[] }> {
+    if (!this.isBrowser || !topoId) {
+      return { angleDegrees: null, panels: [] };
+    }
+    await this.supabase.whenReady();
+    const { data, error } = await this.supabase.client
+      .from('indoor_topos')
+      .select('wall_angle_degrees')
+      .eq('id', topoId)
+      .maybeSingle();
+    if (error) throw error;
+    const panels = await this.getWallPanels(topoId);
+    return { angleDegrees: data?.wall_angle_degrees ?? null, panels };
+  }
+
+  async getWallPanels(topoId: string): Promise<WallPanel[]> {
+    if (!this.isBrowser || !topoId) return [];
+    await this.supabase.whenReady();
+    const { data, error } = await this.supabase.client
+      .from('indoor_topo_wall_panels')
+      .select('*')
+      .eq('topo_id', topoId)
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      x: row.x,
+      y: row.y,
+      w: row.w,
+      h: row.h,
+      angle_degrees: row.angle_degrees,
+    }));
+  }
+
+  /** Replaces the panel set of a topo with the edited one. */
+  async saveWallPanels(
+    topoId: string,
+    panels: WallPanel[],
+  ): Promise<WallPanel[]> {
+    if (!this.isBrowser || !topoId) return [];
+    await this.supabase.whenReady();
+    const { error: deleteError } = await this.supabase.client
+      .from('indoor_topo_wall_panels')
+      .delete()
+      .eq('topo_id', topoId);
+    if (deleteError) throw deleteError;
+    if (panels.length === 0) return [];
+    const userId = this.supabase.authUserId();
+    const { data, error } = await this.supabase.client
+      .from('indoor_topo_wall_panels')
+      .insert(
+        panels.map((panel) => ({
+          topo_id: topoId,
+          name: panel.name ?? null,
+          x: panel.x,
+          y: panel.y,
+          w: panel.w,
+          h: panel.h,
+          angle_degrees: panel.angle_degrees,
+          user_creator_id: userId,
+        })),
+      )
+      .select('*');
+    if (error) throw error;
+    return (data ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      x: row.x,
+      y: row.y,
+      w: row.w,
+      h: row.h,
+      angle_degrees: row.angle_degrees,
+    }));
   }
 
   openAutoGenerateRoutesDialog(

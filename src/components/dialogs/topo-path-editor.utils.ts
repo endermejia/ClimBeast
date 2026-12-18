@@ -60,6 +60,15 @@ export function clampPoint(point: TopoPoint): TopoPoint {
   if (point.state !== undefined) {
     clamped.state = point.state;
   }
+  if (point.hold_id !== undefined) {
+    clamped.hold_id = point.hold_id;
+  }
+  if (point.hand !== undefined) {
+    clamped.hand = point.hand;
+  }
+  if (point.foot !== undefined) {
+    clamped.foot = point.foot;
+  }
   return clamped;
 }
 
@@ -383,9 +392,12 @@ export function parseRouteId(routeId: string | number): string | number {
  * Deep-clones a single TopoPoint.
  */
 export function cloneTopoPoint(point: TopoPoint): TopoPoint {
-  return point.state !== undefined
-    ? { x: point.x, y: point.y, state: point.state }
-    : { x: point.x, y: point.y };
+  const cloned: TopoPoint = { x: point.x, y: point.y };
+  if (point.state !== undefined) cloned.state = point.state;
+  if (point.hold_id !== undefined) cloned.hold_id = point.hold_id;
+  if (point.hand !== undefined) cloned.hand = point.hand;
+  if (point.foot !== undefined) cloned.foot = point.foot;
+  return cloned;
 }
 
 /**
@@ -424,7 +436,12 @@ export function clonePathsMap(
 export function serializeTopoPath(path: TopoPath | null | undefined): string {
   if (!path || !path.points || path.points.length === 0) return '';
   return JSON.stringify({
-    pts: path.points.map((pt) => ({ x: pt.x, y: pt.y, s: pt.state })),
+    pts: path.points.map((pt) => ({
+      x: pt.x,
+      y: pt.y,
+      s: pt.state,
+      h: pt.hold_id ?? null,
+    })),
     type: path.type || 'line',
     t: !!path.isTraverse,
   });

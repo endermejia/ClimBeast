@@ -909,4 +909,71 @@ describe('route-generator.utils', () => {
     }
     expect(overlapSum / pairCount).toBeLessThanOrEqual(0.25);
   });
+
+  it('keeps hold identity, hand suggestions and generator metadata', () => {
+    const holds = createDenseSprayWallHolds();
+    const proposals = generateSprayWallRoutes(
+      holds,
+      {
+        totalCount: 4,
+        includeTraverses: false,
+        aspectRatio: 1.2,
+        footRule: 'hand_holds_only',
+        wallAngleDegrees: 20,
+      },
+      [],
+      1234,
+    );
+    expect(proposals.length).toBeGreaterThan(0);
+    for (const proposal of proposals) {
+      expect(proposal.metadata?.foot_rule).toBe('hand_holds_only');
+      expect(proposal.metadata?.wall_angle_degrees).toBe(20);
+      expect(proposal.metadata?.generated_path.points.length).toBe(
+        proposal.path.points.length,
+      );
+      for (const pt of proposal.path.points) {
+        expect(pt.hold_id).toBeTruthy();
+        if (pt.state !== 'foot') {
+          expect(['left', 'right']).toContain(pt.hand);
+        }
+      }
+    }
+  });
+
+  it('estimates the same line harder on an overhang than on a slab', () => {
+    const holds = createDenseSprayWallHolds();
+    const steep = generateSingleSprayWallRoute(
+      holds,
+      {
+        grade: 16,
+        movesCount: 7,
+        isTraverse: false,
+        aspectRatio: 1.2,
+        wallAngleDegrees: 35,
+      },
+      [],
+      99,
+    );
+    const slab = generateSingleSprayWallRoute(
+      holds,
+      {
+        grade: 16,
+        movesCount: 7,
+        isTraverse: false,
+        aspectRatio: 1.2,
+        wallAngleDegrees: -12,
+      },
+      [],
+      99,
+    );
+    expect(steep).not.toBeNull();
+    expect(slab).not.toBeNull();
+    const steepMeta = steep?.['generated_metadata'] as
+      { estimated_difficulty: number } | undefined;
+    const slabMeta = slab?.['generated_metadata'] as
+      { estimated_difficulty: number } | undefined;
+    expect(steepMeta?.estimated_difficulty).toBeGreaterThan(
+      slabMeta?.estimated_difficulty ?? 0,
+    );
+  });
 });

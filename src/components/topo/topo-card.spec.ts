@@ -38,6 +38,7 @@ function makeIndoorTopo(
     shade_afternoon: false,
     shade_change_hour: null,
     shade_morning: false,
+    wall_angle_degrees: null,
     ...overrides,
   };
 }

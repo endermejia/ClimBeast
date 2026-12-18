@@ -1,3 +1,9 @@
+import type {
+  FootRule,
+  GeneratedRouteMetadata,
+  HoldType,
+  WallPanel,
+} from './generated-route.model';
 import type { Database } from './supabase-generated';
 import type { TopoPath } from './topo.model';
 
@@ -22,6 +28,13 @@ export interface DetectedHold {
   calibrated_difficulty?: number | null;
   route_samples?: number;
   ascent_samples?: number;
+  /** Optional hold vocabulary, when someone has informed it. */
+  hold_type?: HoldType | null;
+  /**
+   * Optional pull direction in degrees: 0 pulls straight down (a normal
+   * incut), 90 pulls sideways, 180 is a full undercling. Null if unknown.
+   */
+  orientation_degrees?: number | null;
 }
 
 export interface RouteGenerationConfig {
@@ -44,6 +57,15 @@ export interface RouteGenerationConfig {
    * Defaults to 4.0 m and calibrates hold-to-hold and start-foot distances.
    */
   wallHeightMeters?: number;
+  /** Foot rule to generate for. Defaults to free feet. */
+  footRule?: FootRule;
+  /**
+   * Wall inclination in degrees: 0 vertical, positive overhanging,
+   * negative slab. Enters the difficulty estimate.
+   */
+  wallAngleDegrees?: number | null;
+  /** Panels with their own inclination, when the topo has them informed. */
+  wallPanels?: WallPanel[];
 }
 
 export interface GeneratedRouteProposal {
@@ -55,6 +77,8 @@ export interface GeneratedRouteProposal {
   movesCount: number;
   path: TopoPath;
   color: string;
+  /** Generator metadata, including the untouched generated snapshot. */
+  metadata?: GeneratedRouteMetadata;
 }
 
 export const DEFAULT_ROUTE_GENERATION_CONFIG: RouteGenerationConfig = {

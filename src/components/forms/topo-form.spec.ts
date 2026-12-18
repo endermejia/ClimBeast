@@ -77,6 +77,8 @@ describe('TopoFormComponent - Indoor Permissions & Route Creation', () => {
     openIndoorTopoForm: ReturnType<typeof vi.fn>;
     createTopo: ReturnType<typeof vi.fn>;
     updateTopo: ReturnType<typeof vi.fn>;
+    getWallPanels: ReturnType<typeof vi.fn>;
+    saveWallPanels: ReturnType<typeof vi.fn>;
     setTopoLegacy: ReturnType<typeof vi.fn>;
     deleteRoute: ReturnType<typeof vi.fn>;
     reloadCenterRoutes: ReturnType<typeof vi.fn>;
@@ -122,6 +124,8 @@ describe('TopoFormComponent - Indoor Permissions & Route Creation', () => {
         .fn()
         .mockResolvedValue({ id: 'topo-new-1', name: 'Wall A' }),
       updateTopo: vi.fn().mockResolvedValue(true),
+      getWallPanels: vi.fn().mockResolvedValue([]),
+      saveWallPanels: vi.fn().mockResolvedValue([]),
       setTopoLegacy: vi.fn().mockResolvedValue(true),
       deleteRoute: vi.fn().mockResolvedValue(true),
       reloadCenterRoutes: vi.fn(),
@@ -296,6 +300,11 @@ describe('TopoFormComponent - Indoor Permissions & Route Creation', () => {
       topo_id: null,
       user_creator_id: 'user-climber-1',
       created_at: '',
+      origin: null,
+      generated_status: null,
+      generated_path: null,
+      generated_metadata: null,
+      generated_at: null,
     };
 
     mockIndoorService.openIndoorRouteForm.mockResolvedValue(createdRoute);
@@ -533,6 +542,8 @@ describe('TopoFormComponent - Indoor Topo Legacy Toggle Button', () => {
             openIndoorTopoForm: vi.fn().mockResolvedValue('topo-new-2'),
             createTopo: vi.fn(),
             updateTopo: vi.fn().mockResolvedValue(true),
+            getWallPanels: vi.fn().mockResolvedValue([]),
+            saveWallPanels: vi.fn().mockResolvedValue([]),
             setTopoLegacy,
             deleteRoute: vi.fn().mockResolvedValue(true),
             reloadCenterRoutes: vi.fn(),
@@ -678,6 +689,8 @@ describe('TopoFormComponent - Indoor Topo Legacy Toggle Button', () => {
             openIndoorTopoForm,
             createTopo: vi.fn(),
             updateTopo: vi.fn().mockResolvedValue(true),
+            getWallPanels: vi.fn().mockResolvedValue([]),
+            saveWallPanels: vi.fn().mockResolvedValue([]),
             setTopoLegacy: vi.fn().mockResolvedValue(true),
             deleteRoute: vi.fn().mockResolvedValue(true),
             reloadCenterRoutes: vi.fn(),
@@ -810,6 +823,8 @@ describe('TopoFormComponent - Indoor Topo Legacy Toggle Button', () => {
             openIndoorTopoForm: vi.fn(),
             createTopo,
             updateTopo: vi.fn().mockResolvedValue(true),
+            getWallPanels: vi.fn().mockResolvedValue([]),
+            saveWallPanels: vi.fn().mockResolvedValue([]),
             setTopoLegacy,
             deleteRoute: vi.fn().mockResolvedValue(true),
             reloadCenterRoutes: vi.fn(),

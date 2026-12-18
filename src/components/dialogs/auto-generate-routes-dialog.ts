@@ -29,7 +29,7 @@ import {
 } from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AppDialogsService } from '../../services/app-dialogs.service';
 import {
@@ -47,10 +47,12 @@ import {
   ClimbingKinds,
   DEFAULT_ROUTE_GENERATION_CONFIG,
   DetectedHold,
+  FootRule,
   GeneratedRouteProposal,
   GRADE_NUMBER_TO_LABEL,
   TopoPath,
   VERTICAL_LIFE_GRADES,
+  WallPanel,
 } from '../../models';
 
 import {
@@ -722,6 +724,23 @@ const HOLD_LEVEL_OPTIONS: readonly {
               <tui-data-list-wrapper *tuiDropdown new [items]="gradeValues" />
             </tui-textfield>
 
+            <tui-textfield tuiChevron [stringify]="footRuleStringify">
+              <label tuiLabel for="gen-foot-rule">{{
+                'autoRoutes.footRule' | translate
+              }}</label>
+              <input
+                tuiSelect
+                id="gen-foot-rule"
+                [ngModel]="footRule()"
+                (ngModelChange)="footRule.set($event)"
+              />
+              <tui-data-list-wrapper
+                *tuiDropdown
+                new
+                [items]="footRuleValues"
+              />
+            </tui-textfield>
+
             <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="flex items-center gap-2 cursor-pointer text-xs">
                 <input
@@ -1081,6 +1100,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   private readonly appDialogs = inject(AppDialogsService);
   private readonly holdDetector = inject(HoldDetectorService);
   private readonly indoor = inject(IndoorService);
+  private readonly translate = inject(TranslateService);
   private readonly layoutService = inject(LayoutService);
   private readonly toast = inject(ToastService);
   private readonly unsavedChanges = inject(UnsavedChangesService);
@@ -1230,6 +1250,16 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   protected readonly includeTraverses = signal<boolean>(
     DEFAULT_ROUTE_GENERATION_CONFIG.includeTraverses,
   );
+  protected readonly footRule = signal<FootRule>('free');
+  protected readonly footRuleValues: FootRule[] = [
+    'free',
+    'hand_holds_only',
+    'marked_feet',
+  ];
+  protected readonly footRuleStringify = (rule: FootRule): string =>
+    this.translate.instant(`autoRoutes.footRule.${rule}`);
+  protected readonly wallAngleDegrees = signal<number | null>(null);
+  protected readonly wallPanels = signal<WallPanel[]>([]);
 
   private holdsDirty = false;
   private manualCounter = 1;
@@ -1483,6 +1513,15 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   });
 
   async ngOnInit(): Promise<void> {
+    try {
+      const inclination = await this.indoor.getTopoInclination(
+        this.data.topoId,
+      );
+      this.wallAngleDegrees.set(inclination.angleDegrees);
+      this.wallPanels.set(inclination.panels);
+    } catch {
+      // Inclination is optional; generation proceeds without it.
+    }
     try {
       const saved = await this.indoor.getTopoHolds(this.data.topoId);
       if (saved.length > 0) {
@@ -2184,6 +2223,9 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         maxGrade: this.maxGrade(),
         includeTraverses: this.includeTraverses(),
         aspectRatio: this.imageAspectRatio(),
+        footRule: this.footRule(),
+        wallAngleDegrees: this.wallAngleDegrees(),
+        wallPanels: this.wallPanels(),
       },
       this.data.existingPaths ?? [],
     );
