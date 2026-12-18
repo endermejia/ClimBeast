@@ -217,12 +217,14 @@ export function estimateInitialHoldProperties(
  * calibrated_difficulty using Bayesian smoothing.
  */
 export function getEffectiveHoldDifficulty(hold: DetectedHold): number {
-  const prior = Math.min(5, Math.max(1, hold.difficulty || 3));
+  const prior = Math.min(5, Math.max(1, Math.round(hold.difficulty || 3)));
   const calibrated = hold.calibrated_difficulty;
   const samples = (hold.route_samples ?? 0) + (hold.ascent_samples ?? 0) * 0.5;
   if (calibrated == null || samples <= 0) return prior;
   const priorWeight = 2;
-  return (prior * priorWeight + calibrated * samples) / (priorWeight + samples);
+  const blended =
+    (prior * priorWeight + calibrated * samples) / (priorWeight + samples);
+  return Math.min(5, Math.max(1, Math.round(blended)));
 }
 
 export const HOLD_DIFFICULTY_COLORS: Record<number, string> = {
@@ -243,6 +245,8 @@ export interface CalibratedHoldOverlayItem {
   dash: string | null;
   label: string;
   fontSize: number;
+  circleOpacity: number;
+  labelOpacity: number;
 }
 
 /**
@@ -253,9 +257,12 @@ export function computeCalibratedHoldOverlayItems(
   holds: readonly DetectedHold[],
   viewWidth: number,
   viewHeight: number,
+  usedPoints?: readonly { x: number; y: number }[],
 ): CalibratedHoldOverlayItem[] {
   if (viewWidth <= 0 || viewHeight <= 0 || holds.length === 0) return [];
   const scaleRef = Math.min(viewWidth, viewHeight);
+  const hasUsedPoints = Boolean(usedPoints && usedPoints.length > 0);
+  const matchThreshold = 0.025;
   return holds.map((hold) => {
     const effDiff = getEffectiveHoldDifficulty(hold);
     const roundedDiff = Math.min(5, Math.max(1, Math.round(effDiff)));
@@ -275,17 +282,15 @@ export function computeCalibratedHoldOverlayItems(
     const strokeW = Number(
       Math.min(Math.max(2, scaleRef * 0.003), Math.max(1, r * 0.35)).toFixed(2),
     );
-    const hasEmpiricalCalibration =
-      hold.calibrated_difficulty != null &&
-      (hold.route_samples ?? 0) + (hold.ascent_samples ?? 0) > 0;
-    const label = isFoot
-      ? 'F'
-      : hasEmpiricalCalibration
-        ? effDiff.toFixed(1)
-        : String(roundedDiff);
+    const label = isFoot ? 'F' : String(roundedDiff);
     const fontSize = Number(
       Math.max(8, Math.min(r * 1.05, scaleRef * 0.022)).toFixed(1),
     );
+    const isUsed =
+      !hasUsedPoints ||
+      usedPoints!.some(
+        (pt) => Math.hypot(hold.x - pt.x, hold.y - pt.y) <= matchThreshold,
+      );
     return {
       id: hold.id,
       cx: Math.round(hold.x * viewWidth),
@@ -296,6 +301,8 @@ export function computeCalibratedHoldOverlayItems(
       dash: isFoot ? '6 4' : null,
       label,
       fontSize,
+      circleOpacity: isUsed ? 0.85 : 0.3,
+      labelOpacity: isUsed ? 0.9 : 0.55,
     };
   });
 }

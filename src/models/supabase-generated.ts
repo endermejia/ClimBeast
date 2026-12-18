@@ -2547,6 +2547,64 @@ export type Database = {
           },
         ];
       };
+      indoor_route_validation_feedback: {
+        Row: {
+          created_at: string;
+          edit_ratio: number | null;
+          feasibility: string;
+          generator_version: string | null;
+          id: string;
+          perceived_grade: number | null;
+          route_id: string;
+          send_style: string | null;
+          topo_id: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          edit_ratio?: number | null;
+          feasibility: string;
+          generator_version?: string | null;
+          id?: string;
+          perceived_grade?: number | null;
+          route_id: string;
+          send_style?: string | null;
+          topo_id?: string | null;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          edit_ratio?: number | null;
+          feasibility?: string;
+          generator_version?: string | null;
+          id?: string;
+          perceived_grade?: number | null;
+          route_id?: string;
+          send_style?: string | null;
+          topo_id?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'indoor_route_validation_feedback_route_id_fkey';
+            columns: ['route_id'];
+            isOneToOne: false;
+            referencedRelation: 'indoor_routes';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'indoor_route_validation_feedback_topo_id_fkey';
+            columns: ['topo_id'];
+            isOneToOne: false;
+            referencedRelation: 'indoor_topos';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       indoor_routes: {
         Row: {
           center_id: string | null;
@@ -2560,6 +2618,11 @@ export type Database = {
           slug: string;
           topo_id: string | null;
           user_creator_id: string | null;
+          generated_at: string | null;
+          generated_metadata: Json | null;
+          generated_path: Json | null;
+          generated_status: string | null;
+          origin: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -2574,6 +2637,11 @@ export type Database = {
           slug: string;
           topo_id?: string | null;
           user_creator_id?: string | null;
+          generated_at?: string | null;
+          generated_metadata?: Json | null;
+          generated_path?: Json | null;
+          generated_status?: string | null;
+          origin?: string | null;
         };
         Update: {
           center_id?: string | null;
@@ -2587,6 +2655,11 @@ export type Database = {
           slug?: string;
           topo_id?: string | null;
           user_creator_id?: string | null;
+          generated_at?: string | null;
+          generated_metadata?: Json | null;
+          generated_path?: Json | null;
+          generated_status?: string | null;
+          origin?: string | null;
         };
         Relationships: [
           {
@@ -2797,6 +2870,45 @@ export type Database = {
           },
         ];
       };
+      indoor_generator_calibration: {
+        Row: {
+          generator_version: string;
+          grade_bias: number | null;
+          infeasible_share: number | null;
+          samples: number;
+          scale_adjustment: number;
+          topo_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          generator_version: string;
+          grade_bias?: number | null;
+          infeasible_share?: number | null;
+          samples?: number;
+          scale_adjustment?: number;
+          topo_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          generator_version?: string;
+          grade_bias?: number | null;
+          infeasible_share?: number | null;
+          samples?: number;
+          scale_adjustment?: number;
+          topo_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'indoor_generator_calibration_topo_id_fkey';
+            columns: ['topo_id'];
+            isOneToOne: false;
+            referencedRelation: 'indoor_topos';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       indoor_topos: {
         Row: {
           center_id: string | null;
@@ -2809,6 +2921,7 @@ export type Database = {
           name: string;
           start_date: string | null;
           user_creator_id: string | null;
+          wall_angle_degrees: number | null;
         };
         ComputedFields: never;
         Insert: {
@@ -2822,6 +2935,7 @@ export type Database = {
           name: string;
           start_date?: string | null;
           user_creator_id?: string | null;
+          wall_angle_degrees?: number | null;
         };
         Update: {
           center_id?: string | null;
@@ -2834,6 +2948,7 @@ export type Database = {
           name?: string;
           start_date?: string | null;
           user_creator_id?: string | null;
+          wall_angle_degrees?: number | null;
         };
         Relationships: [
           {
@@ -4700,6 +4815,10 @@ export type Database = {
         Returns: string;
       };
       recalibrate_indoor_topo_holds: {
+        Args: { p_topo_id: string };
+        Returns: number;
+      };
+      refresh_indoor_generator_calibration: {
         Args: { p_topo_id: string };
         Returns: number;
       };

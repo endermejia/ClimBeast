@@ -296,6 +296,11 @@ describe('TopoFormComponent - Indoor Permissions & Route Creation', () => {
       topo_id: null,
       user_creator_id: 'user-climber-1',
       created_at: '',
+      origin: null,
+      generated_status: null,
+      generated_path: null,
+      generated_metadata: null,
+      generated_at: null,
     };
 
     mockIndoorService.openIndoorRouteForm.mockResolvedValue(createdRoute);

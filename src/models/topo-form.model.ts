@@ -14,6 +14,7 @@ export interface IndoorTopoFormData {
   legacy?: boolean | null;
   center_id?: string;
   user_creator_id?: string | null;
+  wall_angle_degrees?: number | null;
 }
 
 /**

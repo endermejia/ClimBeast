@@ -1,3 +1,8 @@
+import type {
+  FootRule,
+  FootType,
+  GeneratedRouteMetadata,
+} from './generated-route.model';
 import type { Database } from './supabase-generated';
 import type { TopoPath } from './topo.model';
 
@@ -44,6 +49,21 @@ export interface RouteGenerationConfig {
    * Defaults to 4.0 m and calibrates hold-to-hold and start-foot distances.
    */
   wallHeightMeters?: number;
+  /** Foot rule for boulders. Defaults to delimited feet. */
+  footRuleBoulder?: FootRule;
+  /** Foot rule for traverses. Defaults to free feet. */
+  footRuleTraverse?: FootRule;
+  /** Selected foot types/colours for boulders when delimiting by type. */
+  footTypesBoulder?: FootType[] | null;
+  /** Selected foot types/colours for traverses when delimiting by type. */
+  footTypesTraverse?: FootType[] | null;
+  /** Automatic calibration scale for this wall, from feedback and ascents. */
+  calibrationScale?: number | null;
+  /**
+   * Wall inclination in degrees: 0 vertical, positive overhanging,
+   * negative slab. Enters the difficulty estimate.
+   */
+  wallAngleDegrees?: number | null;
 }
 
 export interface GeneratedRouteProposal {
@@ -55,6 +75,8 @@ export interface GeneratedRouteProposal {
   movesCount: number;
   path: TopoPath;
   color: string;
+  /** Generator metadata, including the untouched generated snapshot. */
+  metadata?: GeneratedRouteMetadata;
 }
 
 export const DEFAULT_ROUTE_GENERATION_CONFIG: RouteGenerationConfig = {

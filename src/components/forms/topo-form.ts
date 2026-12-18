@@ -128,6 +128,31 @@ import { GradeComponent } from '../ui/avatar-grade';
               />
             </tui-textfield>
 
+            @if (isIndoor()) {
+              <section class="flex flex-col gap-3">
+                <tui-textfield>
+                  <label tuiLabel for="wallAngle">{{
+                    'topos.wallAngle' | translate
+                  }}</label>
+                  <input
+                    tuiInput
+                    id="wallAngle"
+                    type="number"
+                    min="-35"
+                    max="60"
+                    step="1"
+                    [ngModel]="wallAngleDegrees()"
+                    (ngModelChange)="onWallAngleChange($event)"
+                    [ngModelOptions]="{ standalone: true }"
+                    autocomplete="off"
+                  />
+                </tui-textfield>
+                <p class="text-xs opacity-70 m-0 px-1">
+                  {{ 'topos.wallAngleHint' | translate }}
+                </p>
+              </section>
+            }
+
             @if (isIndoor() && !isEdit() && archiveSourceTopoId()) {
               <div class="flex items-center gap-2 px-1 text-xs opacity-75">
                 <tui-icon icon="@tui.info" class="shrink-0" />
@@ -890,6 +915,17 @@ export class TopoFormComponent {
     legacy: false,
   });
 
+  protected readonly wallAngleDegrees = signal<number | null>(null);
+
+  protected onWallAngleChange(value: number | string | null): void {
+    const parsed = value === null || value === '' ? null : Number(value);
+    this.wallAngleDegrees.set(
+      parsed === null || Number.isNaN(parsed)
+        ? null
+        : Math.max(-35, Math.min(60, parsed)),
+    );
+  }
+
   topoForm = form(this.model, (path) => {
     required(path.name);
     required(path.shade_change_hour, {
@@ -1137,6 +1173,7 @@ export class TopoFormComponent {
             photo: data.image_url || data.photo || null,
             legacy: data.legacy || false,
           }));
+          this.wallAngleDegrees.set(data.wall_angle_degrees ?? null);
           return;
         }
         const initialName = this._dialogCtx?.data?.initialName;
@@ -1310,6 +1347,7 @@ export class TopoFormComponent {
               legacy: legacy || false,
               start_date: null,
               end_date: null,
+              wall_angle_degrees: this.wallAngleDegrees(),
               user_creator_id:
                 indoorTopoData?.user_creator_id ??
                 this.supabase.authUserId() ??

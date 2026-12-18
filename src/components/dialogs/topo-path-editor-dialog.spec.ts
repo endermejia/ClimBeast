@@ -735,7 +735,40 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     const footerButtons = Array.from(
       el.querySelectorAll('footer.editor-footer button[tuiButton]'),
     );
-    expect(footerButtons).toHaveLength(2);
+    // Foot rule on the left of the footer, cancel and create on the right.
+    expect(footerButtons).toHaveLength(3);
+    const footButton = el.querySelector(
+      'footer.editor-footer [data-foot-rule-button]',
+    );
+    expect(footButton).not.toBeNull();
+    expect(footButton?.textContent).toContain('autoRoutes.footLabel');
+    const toolbar = el.querySelector('[data-single-route-toolbar]');
+    expect(toolbar?.querySelector('tui-segmented')).not.toBeNull();
+    expect(toolbar?.querySelector('[data-foot-rule-button]')).toBeNull();
+    // The top form keeps only grade and moves: no foot selector up there.
+    expect(el.querySelector('#quick-ai-foot-rule')).toBeNull();
+
+    // Foot panel: three options, and the by-type list scrolls inside a
+    // tui-scrollbar (faded at the bottom) with Apply outside the fade.
+    (footButton as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-foot-option="free"]')).not.toBeNull();
+    expect(el.querySelector('[data-foot-option="marked"]')).not.toBeNull();
+    const byType = el.querySelector(
+      '[data-foot-by-type]',
+    ) as HTMLButtonElement | null;
+    expect(byType).not.toBeNull();
+    byType?.click();
+    fixture.detectChanges();
+    const footScroll = el.querySelector('tui-scrollbar.foot-types-scroll');
+    expect(footScroll).not.toBeNull();
+    expect(footScroll?.querySelector('[data-foot-types]')).not.toBeNull();
+    expect(
+      footScroll?.querySelectorAll('[data-foot-type]').length,
+    ).toBeGreaterThan(2);
+    const apply = el.querySelector('[data-foot-type-apply]');
+    expect(apply).not.toBeNull();
+    expect(footScroll?.contains(apply)).toBe(false);
 
     const draft = component.selectedRoute()!;
     expect(

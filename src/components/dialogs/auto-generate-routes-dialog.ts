@@ -16,20 +16,24 @@ import {
   type TuiDialogContext,
   TuiDropdown,
   TuiIcon,
+  TuiDataList,
   TuiLabel,
   TuiLoader,
+  TuiOptGroup,
   TuiScrollbar,
   TuiTextfield,
 } from '@taiga-ui/core';
 import {
   TuiChevron,
   TuiDataListWrapper,
+  TuiInputChip,
   TuiInputNumber,
+  TuiMultiSelect,
   TuiSelect,
 } from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AppDialogsService } from '../../services/app-dialogs.service';
 import { AuthStateService } from '../../services/auth-state.service';
@@ -48,6 +52,8 @@ import {
   ClimbingKinds,
   DEFAULT_ROUTE_GENERATION_CONFIG,
   DetectedHold,
+  FootRule,
+  INDOOR_ROUTE_COLORS_LIST,
   GeneratedRouteProposal,
   GRADE_NUMBER_TO_LABEL,
   TopoPath,
@@ -162,6 +168,10 @@ const HOLD_LEVEL_OPTIONS: readonly {
     TuiLabel,
     TuiLoader,
     TuiScrollbar,
+    TuiDataList,
+    TuiInputChip,
+    TuiMultiSelect,
+    TuiOptGroup,
     TuiSelect,
     TuiTextfield,
   ],
@@ -724,6 +734,100 @@ const HOLD_LEVEL_OPTIONS: readonly {
               <tui-data-list-wrapper *tuiDropdown new [items]="gradeValues" />
             </tui-textfield>
 
+            <tui-textfield tuiChevron [stringify]="footRuleStringify">
+              <label tuiLabel for="gen-foot-rule-boulder">{{
+                'autoRoutes.footRuleBoulder' | translate
+              }}</label>
+              <input
+                tuiSelect
+                id="gen-foot-rule-boulder"
+                [ngModel]="footRuleBoulder()"
+                (ngModelChange)="footRuleBoulder.set($event)"
+              />
+              <tui-data-list-wrapper
+                *tuiDropdown
+                new
+                [items]="footRuleValues"
+              />
+            </tui-textfield>
+
+            <tui-textfield tuiChevron [stringify]="footRuleStringify">
+              <label tuiLabel for="gen-foot-rule-traverse">{{
+                'autoRoutes.footRuleTraverse' | translate
+              }}</label>
+              <input
+                tuiSelect
+                id="gen-foot-rule-traverse"
+                [ngModel]="footRuleTraverse()"
+                (ngModelChange)="footRuleTraverse.set($event)"
+              />
+              <tui-data-list-wrapper
+                *tuiDropdown
+                new
+                [items]="footRuleValues"
+              />
+            </tui-textfield>
+
+            @if (footRuleBoulder() === 'type') {
+              <tui-textfield multi tuiChevron [stringify]="footTypeStringify">
+                <label tuiLabel for="gen-foot-types-boulder">{{
+                  'autoRoutes.footByType' | translate
+                }}</label>
+                <input
+                  tuiInputChip
+                  id="gen-foot-types-boulder"
+                  autocomplete="off"
+                  [ngModel]="footTypesBoulder()"
+                  (ngModelChange)="footTypesBoulder.set($event)"
+                  name="footTypesBoulder"
+                  [placeholder]="'select' | translate"
+                />
+                <tui-input-chip *tuiItem />
+                <tui-data-list *tuiDropdown>
+                  <tui-opt-group
+                    [label]="'autoRoutes.footByType' | translate"
+                    tuiMultiSelectGroup
+                  >
+                    @for (option of footTypeValues; track option) {
+                      <button type="button" new tuiOption [value]="option">
+                        {{ footTypeStringify(option) }}
+                      </button>
+                    }
+                  </tui-opt-group>
+                </tui-data-list>
+              </tui-textfield>
+            }
+
+            @if (footRuleTraverse() === 'type') {
+              <tui-textfield multi tuiChevron [stringify]="footTypeStringify">
+                <label tuiLabel for="gen-foot-types-traverse">{{
+                  'autoRoutes.footByType' | translate
+                }}</label>
+                <input
+                  tuiInputChip
+                  id="gen-foot-types-traverse"
+                  autocomplete="off"
+                  [ngModel]="footTypesTraverse()"
+                  (ngModelChange)="footTypesTraverse.set($event)"
+                  name="footTypesTraverse"
+                  [placeholder]="'select' | translate"
+                />
+                <tui-input-chip *tuiItem />
+                <tui-data-list *tuiDropdown>
+                  <tui-opt-group
+                    [label]="'autoRoutes.footByType' | translate"
+                    tuiMultiSelectGroup
+                  >
+                    @for (option of footTypeValues; track option) {
+                      <button type="button" new tuiOption [value]="option">
+                        {{ footTypeStringify(option) }}
+                      </button>
+                    }
+                  </tui-opt-group>
+                </tui-data-list>
+              </tui-textfield>
+            }
+
             <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="flex items-center gap-2 cursor-pointer text-xs">
                 <input
@@ -796,7 +900,7 @@ const HOLD_LEVEL_OPTIONS: readonly {
                         [attr.stroke-dasharray]="h.dash"
                         [attr.stroke-width]="h.strokeW"
                         fill="transparent"
-                        opacity="0.85"
+                        [attr.opacity]="h.circleOpacity"
                       />
                       <text
                         [attr.x]="h.cx"
@@ -808,7 +912,7 @@ const HOLD_LEVEL_OPTIONS: readonly {
                         stroke="#000000"
                         stroke-width="2"
                         paint-order="stroke"
-                        opacity="0.9"
+                        [attr.opacity]="h.labelOpacity"
                       >
                         {{ h.label }}
                       </text>
@@ -1163,6 +1267,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   private readonly authState = inject(AuthStateService);
   private readonly holdDetector = inject(HoldDetectorService);
   private readonly indoor = inject(IndoorService);
+  private readonly translate = inject(TranslateService);
   private readonly layoutService = inject(LayoutService);
   private readonly toast = inject(ToastService);
   private readonly unsavedChanges = inject(UnsavedChangesService);
@@ -1178,13 +1283,16 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   protected readonly canShowPreviewCalibratedHolds = computed(
     () => this.authState.isAdmin() && this.holds().length > 0,
   );
-  protected readonly previewCalibratedHolds = computed(() =>
-    computeCalibratedHoldOverlayItems(
+  protected readonly previewCalibratedHolds = computed(() => {
+    const activeId = this.activeProposalId();
+    const active = this.proposals().find((p) => p.id === activeId);
+    return computeCalibratedHoldOverlayItems(
       this.holds(),
       this.svgViewBoxWidth,
       this.svgViewBoxHeight(),
-    ),
-  );
+      active?.path.points ?? [],
+    );
+  });
 
   protected togglePreviewCalibratedHolds(): void {
     this.showPreviewCalibratedHolds.update((v) => !v);
@@ -1333,6 +1441,36 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   protected readonly includeTraverses = signal<boolean>(
     DEFAULT_ROUTE_GENERATION_CONFIG.includeTraverses,
   );
+  /** Three foot options: free, marked, or delimit by type (multi). */
+  protected readonly footRuleBoulder = signal<FootRule>('marked');
+  protected readonly footRuleTraverse = signal<FootRule>('free');
+  protected readonly footTypesBoulder = signal<string[]>(['small']);
+  protected readonly footTypesTraverse = signal<string[]>(['small']);
+  protected readonly footRuleValues: FootRule[] = ['free', 'marked', 'type'];
+  /** Types and colours mixed at the same level, several selectable. */
+  protected readonly footTypeValues: string[] = [
+    'wooden',
+    'small',
+    ...INDOOR_ROUTE_COLORS_LIST.map((c) => c.value),
+  ];
+  protected readonly footRuleStringify = (value: FootRule): string =>
+    this.translate.instant(
+      value === 'free'
+        ? 'autoRoutes.footRule.free'
+        : value === 'marked'
+          ? 'autoRoutes.footMarked'
+          : 'autoRoutes.footByType',
+    );
+  protected readonly footTypeStringify = (value: string): string => {
+    const color = INDOOR_ROUTE_COLORS_LIST.find((c) => c.value === value);
+    return this.translate.instant(
+      color
+        ? `autoRoutes.footOnly.${color.name}`
+        : `autoRoutes.footRule.${value}`,
+    );
+  };
+  protected readonly wallAngleDegrees = signal<number | null>(null);
+  protected readonly calibrationScale = signal<number | null>(null);
 
   private holdsDirty = false;
   private manualCounter = 1;
@@ -1586,6 +1724,23 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   });
 
   async ngOnInit(): Promise<void> {
+    try {
+      const inclination = await this.indoor.getTopoInclination(
+        this.data.topoId,
+      );
+      this.wallAngleDegrees.set(inclination.angleDegrees);
+    } catch {
+      // Inclination is optional; generation proceeds without it.
+    }
+    try {
+      // Automatic calibration from votes and ascents; refresh is safe for
+      // any authenticated user and only aggregates stored signals.
+      this.calibrationScale.set(
+        await this.indoor.refreshGeneratorCalibration(this.data.topoId),
+      );
+    } catch {
+      // Calibration is optional; generation proceeds neutral.
+    }
     try {
       const saved = await this.indoor.getTopoHolds(this.data.topoId);
       if (saved.length > 0) {
@@ -2289,6 +2444,14 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         maxGrade: this.maxGrade(),
         includeTraverses: this.includeTraverses(),
         aspectRatio: this.imageAspectRatio(),
+        footRuleBoulder: this.footRuleBoulder(),
+        footRuleTraverse: this.footRuleTraverse(),
+        footTypesBoulder:
+          this.footRuleBoulder() === 'type' ? this.footTypesBoulder() : null,
+        footTypesTraverse:
+          this.footRuleTraverse() === 'type' ? this.footTypesTraverse() : null,
+        wallAngleDegrees: this.wallAngleDegrees(),
+        calibrationScale: this.calibrationScale(),
       },
       this.data.existingPaths ?? [],
     );

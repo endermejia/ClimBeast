@@ -84,8 +84,8 @@ describe('yolo-holds.utils', () => {
       route_samples: 4,
       ascent_samples: 4,
     });
-    // (2*2 + 4.5*6) / (2 + 6) = 31 / 8 = 3.875
-    expect(eff).toBeCloseTo(3.875, 3);
+    // (2*2 + 4.5*6) / (2 + 6) = 31 / 8 = 3.875 -> rounded to 4
+    expect(eff).toBe(4);
   });
 
   it('automatically marks very low holds as foot-only regardless of size', () => {
@@ -158,7 +158,7 @@ describe('yolo-holds.utils', () => {
       cy: 500,
       stroke: HOLD_DIFFICULTY_COLORS[4],
       dash: null,
-      label: '3.9',
+      label: '4',
     });
     expect(items[2]).toMatchObject({
       id: 'h-foot',
