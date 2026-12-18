@@ -49,6 +49,7 @@ import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 import { GradeComponent } from '../ui/avatar-grade';
 
 import {
+  CalibrationScaleEntry,
   ClimbingKinds,
   DEFAULT_ROUTE_GENERATION_CONFIG,
   DetectedHold,
@@ -1470,7 +1471,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     );
   };
   protected readonly wallAngleDegrees = signal<number | null>(null);
-  protected readonly calibrationScale = signal<number | null>(null);
+  protected readonly calibrationScales = signal<CalibrationScaleEntry[]>([]);
 
   private holdsDirty = false;
   private manualCounter = 1;
@@ -1735,8 +1736,9 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     try {
       // Automatic calibration from votes and ascents; refresh is safe for
       // any authenticated user and only aggregates stored signals.
-      this.calibrationScale.set(
-        await this.indoor.refreshGeneratorCalibration(this.data.topoId),
+      await this.indoor.refreshGeneratorCalibration(this.data.topoId);
+      this.calibrationScales.set(
+        await this.indoor.getGeneratorCalibrationScales(this.data.topoId),
       );
     } catch {
       // Calibration is optional; generation proceeds neutral.
@@ -2451,7 +2453,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         footTypesTraverse:
           this.footRuleTraverse() === 'type' ? this.footTypesTraverse() : null,
         wallAngleDegrees: this.wallAngleDegrees(),
-        calibrationScale: this.calibrationScale(),
+        calibrationScales: this.calibrationScales(),
       },
       this.data.existingPaths ?? [],
     );

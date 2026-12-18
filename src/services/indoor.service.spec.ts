@@ -883,4 +883,72 @@ describe('IndoorService - Admin Requests', () => {
       expect(updateRoutes).toHaveBeenLastCalledWith({ legacy: false });
     });
   });
+
+  describe('submitRouteValidation', () => {
+    function mockValidationTables() {
+      const feedbackUpsert = vi.fn().mockResolvedValue({ error: null });
+      const ascentInsert = vi.fn().mockResolvedValue({ error: null });
+      const rpc = vi.fn().mockResolvedValue({ data: 1, error: null });
+      (mockSupabase as unknown as { authUserId: () => string }).authUserId =
+        () => 'user-1';
+      (mockSupabase.client as unknown as { rpc: typeof rpc }).rpc = rpc;
+      vi.spyOn(mockSupabase.client, 'from').mockImplementation((table) => {
+        if (table === 'indoor_route_validation_feedback') {
+          return { upsert: feedbackUpsert } as unknown as ReturnType<
+            typeof mockSupabase.client.from
+          >;
+        }
+        return { insert: ascentInsert } as unknown as ReturnType<
+          typeof mockSupabase.client.from
+        >;
+      });
+      return { feedbackUpsert, ascentInsert, rpc };
+    }
+
+    it('stores only grade and result, and attempt is not a sent ascent', async () => {
+      const { feedbackUpsert, ascentInsert } = mockValidationTables();
+
+      await service.submitRouteValidation({
+        routeId: 'route-1',
+        topoId: 'topo-1',
+        perceivedGrade: 18,
+        sendStyle: 'attempt',
+        generatorVersion: 'v3',
+        editRatio: 0,
+      });
+
+      expect(feedbackUpsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          route_id: 'route-1',
+          feasibility: null,
+          perceived_grade: 18,
+          send_style: 'attempt',
+        }),
+        { onConflict: 'route_id,user_id' },
+      );
+      expect(ascentInsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          route_id: 'route-1',
+          type: 'attempt',
+          grade: 18,
+          attempts: 1,
+        }),
+      );
+    });
+
+    it('registers onsight/flash/redpoint ascents with the indicated grade', async () => {
+      const { ascentInsert } = mockValidationTables();
+
+      await service.submitRouteValidation({
+        routeId: 'route-1',
+        topoId: null,
+        perceivedGrade: 14,
+        sendStyle: 'os',
+      });
+
+      expect(ascentInsert).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'os', grade: 14, attempts: 1 }),
+      );
+    });
+  });
 });

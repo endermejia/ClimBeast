@@ -1,4 +1,5 @@
 import type {
+  CalibrationScaleEntry,
   FootRule,
   FootType,
   GeneratedRouteMetadata,
@@ -59,6 +60,12 @@ export interface RouteGenerationConfig {
   footTypesTraverse?: FootType[] | null;
   /** Automatic calibration scale for this wall, from feedback and ascents. */
   calibrationScale?: number | null;
+  /**
+   * Stratified calibration rows for this wall; when present, the scale is
+   * selected per route kind and grade band for the current generator
+   * version instead of using the single calibrationScale.
+   */
+  calibrationScales?: CalibrationScaleEntry[] | null;
   /**
    * Wall inclination in degrees: 0 vertical, positive overhanging,
    * negative slab. Enters the difficulty estimate.
