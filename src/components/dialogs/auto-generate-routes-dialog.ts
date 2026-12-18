@@ -32,6 +32,7 @@ import { injectContext } from '@taiga-ui/polymorpheus';
 import { TranslatePipe } from '@ngx-translate/core';
 
 import { AppDialogsService } from '../../services/app-dialogs.service';
+import { AuthStateService } from '../../services/auth-state.service';
 import {
   HoldDetectionStage,
   HoldDetectorService,
@@ -56,6 +57,7 @@ import {
 import {
   AI_SELECTABLE_GRADES,
   calculateViewerMaxScale,
+  computeCalibratedHoldOverlayItems,
   computeCircleToCircleSegments,
   computeRouteRenderMetrics,
   computeTopoPointPillRect,
@@ -775,6 +777,44 @@ const HOLD_LEVEL_OPTIONS: readonly {
                   class="block max-h-[calc(100dvh-16rem)] max-w-full w-auto h-auto pointer-events-none"
                   (load)="onImageLoad($event)"
                 />
+                @if (
+                  canShowPreviewCalibratedHolds() &&
+                  showPreviewCalibratedHolds() &&
+                  previewCalibratedHolds().length > 0
+                ) {
+                  <svg
+                    data-calibrated-holds-overlay
+                    class="absolute inset-0 w-full h-full pointer-events-none"
+                    [attr.viewBox]="svgViewBox()"
+                  >
+                    @for (h of previewCalibratedHolds(); track h.id) {
+                      <circle
+                        [attr.cx]="h.cx"
+                        [attr.cy]="h.cy"
+                        [attr.r]="h.r"
+                        [attr.stroke]="h.stroke"
+                        [attr.stroke-dasharray]="h.dash"
+                        [attr.stroke-width]="h.strokeW"
+                        fill="transparent"
+                        opacity="0.85"
+                      />
+                      <text
+                        [attr.x]="h.cx"
+                        [attr.y]="h.cy + h.fontSize * 0.35"
+                        text-anchor="middle"
+                        [attr.font-size]="h.fontSize"
+                        font-weight="bold"
+                        fill="#ffffff"
+                        stroke="#000000"
+                        stroke-width="2"
+                        paint-order="stroke"
+                        opacity="0.9"
+                      >
+                        {{ h.label }}
+                      </text>
+                    }
+                  </svg>
+                }
                 @if (previewPoints().length > 0) {
                   <svg
                     class="absolute inset-0 w-full h-full pointer-events-none"
@@ -904,6 +944,47 @@ const HOLD_LEVEL_OPTIONS: readonly {
                   </button>
                 }
               </div>
+              <!-- Admin-only floating calibration controls -->
+              @if (canShowPreviewCalibratedHolds()) {
+                <div
+                  class="absolute left-3 bottom-3 z-10 flex flex-col items-start gap-1.5"
+                  data-admin-calibration-controls
+                  (mousedown.zoneless)="$event.stopPropagation()"
+                  (click.zoneless)="$event.stopPropagation()"
+                >
+                  @if (showPreviewCalibratedHolds()) {
+                    <button
+                      tuiButton
+                      type="button"
+                      size="s"
+                      appearance="accent"
+                      iconStart="@tui.scan-search"
+                      data-open-hold-detection
+                      (click.zoneless)="openHoldDetectionStep()"
+                    >
+                      {{ 'autoRoutes.detectHolds' | translate }}
+                    </button>
+                  }
+                  <button
+                    tuiButton
+                    type="button"
+                    size="s"
+                    appearance="primary-grayscale"
+                    [iconStart]="
+                      showPreviewCalibratedHolds() ? '@tui.eye-off' : '@tui.eye'
+                    "
+                    data-toggle-calibrated-holds
+                    (click.zoneless)="togglePreviewCalibratedHolds()"
+                  >
+                    {{
+                      (showPreviewCalibratedHolds()
+                        ? 'autoRoutes.hideHolds'
+                        : 'autoRoutes.showHolds'
+                      ) | translate
+                    }}
+                  </button>
+                </div>
+              }
             </div>
 
             <!-- Proposals checklist -->
@@ -1079,6 +1160,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   private readonly ctx =
     injectContext<TuiDialogContext<number, AutoGenerateRoutesDialogData>>();
   private readonly appDialogs = inject(AppDialogsService);
+  private readonly authState = inject(AuthStateService);
   private readonly holdDetector = inject(HoldDetectorService);
   private readonly indoor = inject(IndoorService);
   private readonly layoutService = inject(LayoutService);
@@ -1091,6 +1173,27 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
 
   protected readonly showInstructionsOverlay = signal(true);
   protected readonly hasDismissedInstructions = signal(false);
+
+  protected readonly showPreviewCalibratedHolds = signal(false);
+  protected readonly canShowPreviewCalibratedHolds = computed(
+    () => this.authState.isAdmin() && this.holds().length > 0,
+  );
+  protected readonly previewCalibratedHolds = computed(() =>
+    computeCalibratedHoldOverlayItems(
+      this.holds(),
+      this.svgViewBoxWidth,
+      this.svgViewBoxHeight(),
+    ),
+  );
+
+  protected togglePreviewCalibratedHolds(): void {
+    this.showPreviewCalibratedHolds.update((v) => !v);
+  }
+
+  protected openHoldDetectionStep(): void {
+    this.showInstructionsOverlay.set(false);
+    this.step.set('holds');
+  }
 
   protected readonly helpDifficultyDescKey = computed(() =>
     this.layoutService.isMobile()
@@ -1959,11 +2062,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   }
 
   onOverlayWheel(event: Event): void {
-    if (
-      !this.isEraserMode() ||
-      !(event instanceof WheelEvent) ||
-      !event.shiftKey
-    ) {
+    if (!this.isEraserMode() || !(event instanceof WheelEvent)) {
       return;
     }
     event.preventDefault();
@@ -2090,7 +2189,13 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   }
 
   onHoldWheel(hold: DetectedHold, event: Event): void {
-    if (!(event instanceof WheelEvent) || !event.shiftKey) return;
+    if (
+      this.isEraserMode() ||
+      !(event instanceof WheelEvent) ||
+      !event.shiftKey
+    ) {
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     this.selectedHoldId.set(hold.id);

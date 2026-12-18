@@ -515,3 +515,55 @@ export function filterModifiedIndoorRoutes(
     return currentSerialized !== initialSerialized;
   });
 }
+
+/**
+ * Finds the most probable insertion index for a new point `(x, y)` in an
+ * existing sequence of path points using cheapest-insertion (minimum total
+ * path-length increase) over non-foot step points.
+ */
+export function findBestPointInsertionIndex(
+  existingPoints: readonly TopoPoint[],
+  x: number,
+  y: number,
+  aspectRatio = 1,
+): number {
+  const stepIndices: number[] = [];
+  for (let i = 0; i < existingPoints.length; i++) {
+    if (existingPoints[i].state !== 'foot') {
+      stepIndices.push(i);
+    }
+  }
+  if (stepIndices.length < 2) {
+    return existingPoints.length;
+  }
+
+  const aspect = aspectRatio > 0 ? aspectRatio : 1;
+  const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+    Math.hypot((a.x - b.x) * aspect, a.y - b.y);
+  const candidate = { x, y };
+
+  const lastStep = existingPoints[stepIndices[stepIndices.length - 1]];
+  let bestCost = dist(lastStep, candidate);
+  let bestIndex = existingPoints.length;
+
+  const firstStep = existingPoints[stepIndices[0]];
+  const prependCost = dist(firstStep, candidate);
+  if (prependCost < bestCost) {
+    bestCost = prependCost;
+    bestIndex = stepIndices[0];
+  }
+
+  for (let k = 0; k < stepIndices.length - 1; k++) {
+    const aIdx = stepIndices[k];
+    const bIdx = stepIndices[k + 1];
+    const a = existingPoints[aIdx];
+    const b = existingPoints[bIdx];
+    const detour = dist(a, candidate) + dist(candidate, b) - dist(a, b);
+    if (detour < bestCost) {
+      bestCost = detour;
+      bestIndex = aIdx + 1;
+    }
+  }
+
+  return bestIndex;
+}

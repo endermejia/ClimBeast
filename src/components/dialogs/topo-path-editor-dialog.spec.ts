@@ -719,16 +719,16 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     expect(el.querySelector('#quick-ai-route-name')).toBeNull();
 
     const rollBtn = el.querySelector(
-      'button[iconStart="@tui.shuffle"]',
+      'button[iconStart="@tui.refresh-cw"]',
     ) as HTMLButtonElement | null;
     expect(rollBtn).not.toBeNull();
     expect(rollBtn?.closest('footer')).toBeNull();
-    // Roll button floats over the path image (canvas overlay), anchored at the bottom.
+    // Roll button floats over the path image (canvas overlay), anchored at bottom-right.
     // Positioned on a wrapper because Taiga's [tuiButton] forces position: relative.
     expect(rollBtn?.closest('.canvas-area')).not.toBeNull();
-    const rollWrapper = rollBtn?.parentElement;
-    expect(rollWrapper?.classList.contains('absolute')).toBe(true);
+    const rollWrapper = rollBtn?.closest('.absolute');
     expect(rollWrapper?.classList.contains('bottom-4')).toBe(true);
+    expect(rollWrapper?.classList.contains('right-3')).toBe(true);
     expect(rollBtn?.classList.contains('absolute')).toBe(false);
     expect(rollBtn?.getAttribute('data-size')).toBe('l');
 

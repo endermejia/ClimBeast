@@ -1,5 +1,7 @@
 import type { DetectedHold, HoldRole } from '../models';
 
+import { POINT_STATE_COLORS } from './topo-styles.utils';
+
 export const YOLO_HOLDS_INPUT_SIZE = 2560;
 /** Normalized vertical threshold below which detected/new holds default to foot-only. */
 export const LOW_FOOT_HOLD_Y_THRESHOLD = 0.82;
@@ -221,4 +223,106 @@ export function getEffectiveHoldDifficulty(hold: DetectedHold): number {
   if (calibrated == null || samples <= 0) return prior;
   const priorWeight = 2;
   return (prior * priorWeight + calibrated * samples) / (priorWeight + samples);
+}
+
+export const HOLD_DIFFICULTY_COLORS: Record<number, string> = {
+  1: '#22c55e',
+  2: '#84cc16',
+  3: '#eab308',
+  4: '#f97316',
+  5: '#ef4444',
+};
+
+export interface CalibratedHoldOverlayItem {
+  id: string;
+  cx: number;
+  cy: number;
+  r: number;
+  stroke: string;
+  strokeW: number;
+  dash: string | null;
+  label: string;
+  fontSize: number;
+}
+
+/**
+ * Computes SVG overlay items for displaying a board's detected holds along
+ * with their effective calibration (difficulty 1-5 or foot-only).
+ */
+export function computeCalibratedHoldOverlayItems(
+  holds: readonly DetectedHold[],
+  viewWidth: number,
+  viewHeight: number,
+): CalibratedHoldOverlayItem[] {
+  if (viewWidth <= 0 || viewHeight <= 0 || holds.length === 0) return [];
+  const scaleRef = Math.min(viewWidth, viewHeight);
+  return holds.map((hold) => {
+    const effDiff = getEffectiveHoldDifficulty(hold);
+    const roundedDiff = Math.min(5, Math.max(1, Math.round(effDiff)));
+    const isFoot = hold.role === 'foot';
+    const stroke = isFoot
+      ? POINT_STATE_COLORS.foot
+      : (HOLD_DIFFICULTY_COLORS[roundedDiff] ?? HOLD_DIFFICULTY_COLORS[3]);
+    const r = Number(
+      Math.max(
+        scaleRef * 0.008,
+        Math.min(
+          scaleRef * 0.11,
+          (hold.w * viewWidth + hold.h * viewHeight) / 4,
+        ),
+      ).toFixed(2),
+    );
+    const strokeW = Number(
+      Math.min(Math.max(2, scaleRef * 0.003), Math.max(1, r * 0.35)).toFixed(2),
+    );
+    const hasEmpiricalCalibration =
+      hold.calibrated_difficulty != null &&
+      (hold.route_samples ?? 0) + (hold.ascent_samples ?? 0) > 0;
+    const label = isFoot
+      ? 'F'
+      : hasEmpiricalCalibration
+        ? effDiff.toFixed(1)
+        : String(roundedDiff);
+    const fontSize = Number(
+      Math.max(8, Math.min(r * 1.05, scaleRef * 0.022)).toFixed(1),
+    );
+    return {
+      id: hold.id,
+      cx: Math.round(hold.x * viewWidth),
+      cy: Math.round(hold.y * viewHeight),
+      r,
+      stroke,
+      strokeW,
+      dash: isFoot ? '6 4' : null,
+      label,
+      fontSize,
+    };
+  });
+}
+
+/**
+ * Finds the nearest detected hold to normalized coordinates `(x, y)`,
+ * accounting for the image aspect ratio so horizontal and vertical distances
+ * are measured uniformly.
+ */
+export function findNearestDetectedHold(
+  x: number,
+  y: number,
+  holds: readonly DetectedHold[],
+  aspectRatio = 1,
+): DetectedHold | null {
+  if (holds.length === 0) return null;
+  const aspect = aspectRatio > 0 ? aspectRatio : 1;
+  let best: DetectedHold | null = null;
+  let bestDistSq = Infinity;
+  for (const hold of holds) {
+    const dx = (hold.x - x) * aspect;
+    const dy = hold.y - y;
+    const distSq = dx * dx + dy * dy;
+    if (distSq < bestDistSq) {
+      bestDistSq = distSq;
+      best = hold;
+    }
+  }
+  return best;
 }

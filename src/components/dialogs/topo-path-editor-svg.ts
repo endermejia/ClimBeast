@@ -364,8 +364,11 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
           @for (pt of pathData.points; track $index) {
             @let ptColor = pt.state | topoPointStateColor: style.stroke;
             @let badge = pt.state | topoPointStateBadge;
+            @let isPointSelected = selectedPointIndex() === $index;
             <g
               class="control-point"
+              [class.cursor-pointer]="!isPointSelected"
+              [class.cursor-move]="isPointSelected"
               (mousedown)="
                 pointDragStart.emit({ event: $event, routeId, index: $index })
               "
@@ -381,6 +384,18 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
             >
               @if (item.showHoldCircles) {
                 @let circleR = strokeW * 3.5;
+                @if (isPointSelected) {
+                  <circle
+                    [attr.cx]="pt.x * width()"
+                    [attr.cy]="pt.y * height()"
+                    [attr.r]="circleR + strokeW * 0.9"
+                    stroke="#ffffff"
+                    [attr.stroke-width]="strokeW * 0.7"
+                    stroke-dasharray="6 4"
+                    fill="transparent"
+                    style="pointer-events: none"
+                  />
+                }
                 <!-- Keep only a transparent drag target; drawing a filled dot in
                      the center would cover the hold photo underneath. -->
                 <circle
@@ -393,6 +408,18 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                 <!-- Polyline mode control points -->
                 @let ptR = isTraverse ? strokeW * 1.8 : strokeW * 0.9;
                 @let haloR = isTraverse ? ptR + strokeW * 0.5 : strokeW * 1.5;
+                @if (isPointSelected) {
+                  <circle
+                    [attr.cx]="pt.x * width()"
+                    [attr.cy]="pt.y * height()"
+                    [attr.r]="haloR + strokeW * 0.8"
+                    stroke="#ffffff"
+                    [attr.stroke-width]="strokeW * 0.65"
+                    stroke-dasharray="6 4"
+                    fill="transparent"
+                    style="pointer-events: none"
+                  />
+                }
                 <circle
                   [attr.cx]="pt.x * width()"
                   [attr.cy]="pt.y * height()"
@@ -518,6 +545,7 @@ export class TopoPathEditorSvgComponent {
   readonly visiblePathsEntries =
     input.required<readonly [string | number, EditorPathEntry][]>();
   readonly selectedRouteId = input<string | number | null>(null);
+  readonly selectedPointIndex = input<number | null>(null);
   readonly routeStyleMap =
     input.required<Record<string, EditorRouteStyle | undefined>>();
   readonly routeStrokeWidthMap =

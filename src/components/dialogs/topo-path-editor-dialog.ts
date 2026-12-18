@@ -55,6 +55,7 @@ import {
   GRADE_NUMBER_TO_LABEL,
   IndoorCenterDto,
   IndoorRouteDto,
+  PointState,
   RouteBasicWithOwnData,
   SelectedRoute,
   TopoPath,
@@ -68,13 +69,16 @@ import {
   addPointToPath,
   AI_SELECTABLE_GRADES,
   attachWheelListener,
+  computeCalibratedHoldOverlayItems,
   constrainTranslation,
   cyclePointState,
+  findNearestDetectedHold,
   generateSingleSprayWallRoute,
   getRouteStrokeWidth,
   getRouteStyleProperties,
   handleErrorToast,
   handleWheelZoom,
+  POINT_STATE_COLORS,
   removePoint,
   setupEditorMousePan,
   setupEditorTouchPanPinch,
@@ -107,6 +111,7 @@ import {
   computeRouteZoomViewport,
   type EditorPathEntry,
   filterModifiedIndoorRoutes,
+  findBestPointInsertionIndex,
   formatSvgPoints,
   parseRouteId,
   serializeTopoPath,
@@ -160,6 +165,30 @@ function formatTodayDate(): string {
   const yyyy = now.getFullYear();
   return `${dd}/${mm}/${yyyy}`;
 }
+
+const POINT_STATE_OPTIONS: readonly {
+  value: PointState;
+  color: string;
+  labelKey: string;
+}[] = [
+  { value: 'neutral', color: '#9ca3af', labelKey: 'topos.legend.neutral' },
+  {
+    value: 'start',
+    color: POINT_STATE_COLORS.start,
+    labelKey: 'topos.legend.start',
+  },
+  {
+    value: 'match',
+    color: POINT_STATE_COLORS.match,
+    labelKey: 'topos.legend.match',
+  },
+  {
+    value: 'foot',
+    color: POINT_STATE_COLORS.foot,
+    labelKey: 'topos.legend.foot',
+  },
+  { value: 'top', color: POINT_STATE_COLORS.top, labelKey: 'topos.legend.top' },
+];
 
 @Component({
   selector: 'app-topo-path-editor-dialog',
@@ -301,6 +330,48 @@ function formatTodayDate(): string {
               alt="Topo background"
             />
 
+            <!-- Admin-only calibrated holds overlay (behind route paths) -->
+            @if (
+              canShowCalibratedHoldsOverlay() &&
+              showCalibratedHolds() &&
+              calibratedHoldsOverlay().length > 0
+            ) {
+              <svg
+                data-calibrated-holds-overlay
+                class="absolute inset-0 w-full h-full pointer-events-none"
+                [attr.viewBox]="viewBox()"
+                preserveAspectRatio="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                @for (h of calibratedHoldsOverlay(); track h.id) {
+                  <circle
+                    [attr.cx]="h.cx"
+                    [attr.cy]="h.cy"
+                    [attr.r]="h.r"
+                    [attr.stroke]="h.stroke"
+                    [attr.stroke-dasharray]="h.dash"
+                    [attr.stroke-width]="h.strokeW"
+                    fill="transparent"
+                    opacity="0.85"
+                  />
+                  <text
+                    [attr.x]="h.cx"
+                    [attr.y]="h.cy + h.fontSize * 0.35"
+                    text-anchor="middle"
+                    [attr.font-size]="h.fontSize"
+                    font-weight="bold"
+                    fill="#ffffff"
+                    stroke="#000000"
+                    stroke-width="2"
+                    paint-order="stroke"
+                    opacity="0.9"
+                  >
+                    {{ h.label }}
+                  </text>
+                }
+              </svg>
+            }
+
             <!-- SVG Paths Overlay -->
             <app-topo-path-editor-svg
               [viewBox]="viewBox()"
@@ -309,6 +380,7 @@ function formatTodayDate(): string {
               [lineWidth]="lineWidth()"
               [visiblePathsEntries]="visiblePathsEntries()"
               [selectedRouteId]="selectedRoute()?.route_id ?? null"
+              [selectedPointIndex]="selectedPointIndexForSelectedRoute()"
               [routeStyleMap]="routeStyleMap()"
               [routeStrokeWidthMap]="routeStrokeWidthMap()"
               [pointsStringMap]="pointsStringMap()"
@@ -328,6 +400,108 @@ function formatTodayDate(): string {
               "
             />
           </div>
+
+          <!-- Floating point action bars (like the hold editor) -->
+          @if (selectedPointInfo(); as sp) {
+            @if (
+              !isDraggingSelectedPoint() && selectedPointBarsPos();
+              as bars
+            ) {
+              <!-- State selector bar floating above the selected point (indoor) -->
+              @if (context.data.isIndoor) {
+                <div
+                  class="absolute z-30 -translate-x-1/2 flex flex-wrap items-center justify-center gap-1 px-2 py-1 rounded-2xl bg-(--tui-background-elevation-1)/95 border border-(--tui-border-normal) shadow-md max-w-[calc(100%-1rem)]"
+                  data-selected-point-state-bar
+                  [style.left.px]="bars.stateLeft"
+                  [style.top.px]="bars.stateTop"
+                  (mousedown.zoneless)="$event.stopPropagation()"
+                  (touchstart.zoneless)="$event.stopPropagation()"
+                  (click.zoneless)="$event.stopPropagation()"
+                  (wheel.zoneless)="$event.stopPropagation()"
+                >
+                  @for (opt of pointStateOptions; track opt.value) {
+                    <button
+                      tuiButton
+                      type="button"
+                      size="xs"
+                      [appearance]="
+                        sp.state === opt.value
+                          ? 'secondary-grayscale'
+                          : 'flat-grayscale'
+                      "
+                      (click)="setSelectedPointState(opt.value)"
+                    >
+                      <span
+                        class="w-2.5 h-2.5 rounded-full inline-block shrink-0"
+                        [style.background]="opt.color"
+                      ></span>
+                      <span>{{ opt.labelKey | translate }}</span>
+                    </button>
+                  }
+                </div>
+              }
+
+              <!-- Order & delete bar floating below the selected point -->
+              <div
+                class="absolute z-30 -translate-x-1/2 flex items-center gap-1 px-2 py-1 rounded-full bg-(--tui-background-elevation-1)/95 border border-(--tui-border-normal) shadow-md"
+                data-selected-point-actions-bar
+                [style.left.px]="bars.actionsLeft"
+                [style.top.px]="bars.actionsTop"
+                (mousedown.zoneless)="$event.stopPropagation()"
+                (touchstart.zoneless)="$event.stopPropagation()"
+                (click.zoneless)="$event.stopPropagation()"
+                (wheel.zoneless)="$event.stopPropagation()"
+              >
+                @if (sp.stepNumber !== null) {
+                  <button
+                    tuiIconButton
+                    type="button"
+                    size="xs"
+                    appearance="flat"
+                    iconStart="@tui.chevron-left"
+                    [disabled]="!sp.canMoveEarlier"
+                    [title]="'topos.editor.movePointEarlier' | translate"
+                    [attr.aria-label]="
+                      'topos.editor.movePointEarlier' | translate
+                    "
+                    (click)="moveSelectedPoint(-1)"
+                  >
+                    &lt;
+                  </button>
+                  <span class="text-xs font-medium px-1 tabular-nums">
+                    {{ sp.stepNumber }} / {{ sp.stepTotal }}
+                  </span>
+                  <button
+                    tuiIconButton
+                    type="button"
+                    size="xs"
+                    appearance="flat"
+                    iconStart="@tui.chevron-right"
+                    [disabled]="!sp.canMoveLater"
+                    [title]="'topos.editor.movePointLater' | translate"
+                    [attr.aria-label]="
+                      'topos.editor.movePointLater' | translate
+                    "
+                    (click)="moveSelectedPoint(1)"
+                  >
+                    &gt;
+                  </button>
+                }
+                <button
+                  tuiIconButton
+                  type="button"
+                  size="xs"
+                  appearance="flat-destructive"
+                  iconStart="@tui.trash"
+                  [title]="'delete' | translate"
+                  [attr.aria-label]="'delete' | translate"
+                  (click)="deleteSelectedPoint()"
+                >
+                  {{ 'delete' | translate }}
+                </button>
+              </div>
+            }
+          }
 
           <!-- Guidance shown while no route is selected (standard editor mode).
                Wrapped in a positioned div because Taiga's [tuiButton] forces position: relative. -->
@@ -448,24 +622,40 @@ function formatTodayDate(): string {
             </div>
           }
 
-          <!-- Roll another AI route: overlaid on the image, anchored to its bottom.
+          <!-- Roll another AI route: overlaid on the image, anchored to bottom-right.
                Wrapped in a div because Taiga's [tuiButton] forces position: relative. -->
           @if (isQuickAiMode() && !loading()) {
             <div
-              class="absolute bottom-4 left-1/2 -translate-x-1/2 z-30"
+              class="absolute bottom-4 right-3 z-30"
               (mousedown.zoneless)="$event.stopPropagation()"
               (touchstart.zoneless)="$event.stopPropagation()"
             >
-              <button
-                tuiButton
-                type="button"
-                size="l"
-                appearance="accent"
-                iconStart="@tui.shuffle"
-                (click)="generateAiRoute()"
-              >
-                {{ 'autoRoutes.rollAnother' | translate }}
-              </button>
+              <span class="sm:hidden">
+                <button
+                  tuiIconButton
+                  type="button"
+                  size="l"
+                  appearance="accent"
+                  iconStart="@tui.refresh-cw"
+                  [title]="'autoRoutes.rollAnother' | translate"
+                  [attr.aria-label]="'autoRoutes.rollAnother' | translate"
+                  (click)="generateAiRoute()"
+                >
+                  {{ 'autoRoutes.rollAnother' | translate }}
+                </button>
+              </span>
+              <span class="hidden sm:inline-flex">
+                <button
+                  tuiButton
+                  type="button"
+                  size="l"
+                  appearance="accent"
+                  iconStart="@tui.refresh-cw"
+                  (click)="generateAiRoute()"
+                >
+                  {{ 'autoRoutes.rollAnother' | translate }}
+                </button>
+              </span>
             </div>
           }
 
@@ -486,6 +676,52 @@ function formatTodayDate(): string {
                 (click)="toggleAiPanel()"
               >
                 {{ 'autoRoutes.singleAiTitle' | translate }}
+              </button>
+            </div>
+          }
+
+          <!-- Admin-only floating calibration controls (outside the drawing toolbar) -->
+          @if (
+            canShowCalibratedHoldsOverlay() &&
+            !loading() &&
+            (!isSingleRouteMode() || singleRouteStep() === 'draw')
+          ) {
+            <div
+              class="absolute bottom-4 left-3 z-30 flex flex-col items-start gap-1.5"
+              data-admin-calibration-controls
+              (mousedown.zoneless)="$event.stopPropagation()"
+              (touchstart.zoneless)="$event.stopPropagation()"
+            >
+              @if (showCalibratedHolds() && canOpenHoldDetection()) {
+                <button
+                  tuiButton
+                  type="button"
+                  size="s"
+                  appearance="accent"
+                  iconStart="@tui.scan-search"
+                  data-open-hold-detection
+                  (click)="openHoldDetection()"
+                >
+                  {{ 'autoRoutes.detectHolds' | translate }}
+                </button>
+              }
+              <button
+                tuiButton
+                type="button"
+                size="s"
+                appearance="primary-grayscale"
+                [iconStart]="
+                  showCalibratedHolds() ? '@tui.eye-off' : '@tui.eye'
+                "
+                data-toggle-calibrated-holds
+                (click)="toggleCalibratedHolds()"
+              >
+                {{
+                  (showCalibratedHolds()
+                    ? 'autoRoutes.hideHolds'
+                    : 'autoRoutes.showHolds'
+                  ) | translate
+                }}
               </button>
             </div>
           }
@@ -1408,11 +1644,15 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     },
   });
 
-  protected readonly effectiveAiHolds = computed<DetectedHold[]>(() =>
-    this.context.data.quickAiHolds?.length
+  private readonly reloadedAiHolds = signal<DetectedHold[] | null>(null);
+
+  protected readonly effectiveAiHolds = computed<DetectedHold[]>(() => {
+    const reloaded = this.reloadedAiHolds();
+    if (reloaded !== null) return reloaded;
+    return this.context.data.quickAiHolds?.length
       ? this.context.data.quickAiHolds
-      : (this.topoHoldsResource.value() ?? []),
-  );
+      : (this.topoHoldsResource.value() ?? []);
+  });
 
   protected readonly canUseAiRouteGenerator = computed(
     () =>
@@ -1420,6 +1660,197 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.effectiveAiHolds().length >= 4 &&
       this.selectedRoute() !== null,
   );
+
+  protected readonly canShowCalibratedHoldsOverlay = computed(
+    () =>
+      this.authState.isAdmin() &&
+      Boolean(this.context.data.isIndoor) &&
+      this.effectiveAiHolds().length > 0,
+  );
+
+  protected readonly showCalibratedHolds = signal(false);
+
+  protected readonly calibratedHoldsOverlay = computed(() =>
+    computeCalibratedHoldOverlayItems(
+      this.effectiveAiHolds(),
+      this.width(),
+      this.height(),
+    ),
+  );
+
+  protected readonly pointStateOptions = POINT_STATE_OPTIONS;
+
+  protected readonly selectedPoint = signal<{
+    routeId: string | number;
+    index: number;
+  } | null>(null);
+
+  protected readonly isDraggingSelectedPoint = signal(false);
+
+  protected readonly selectedPointIndexForSelectedRoute = computed<
+    number | null
+  >(() => {
+    const sp = this.selectedPoint();
+    const route = this.selectedRoute();
+    if (!sp || !route) return null;
+    return String(sp.routeId) === String(route.route_id) ? sp.index : null;
+  });
+
+  protected readonly selectedPointInfo = computed(() => {
+    this.pathsVersion();
+    const sp = this.selectedPoint();
+    const route = this.selectedRoute();
+    if (!sp || !route || String(sp.routeId) !== String(route.route_id)) {
+      return null;
+    }
+    const pathData = this.pathsMap.get(route.route_id);
+    if (!pathData || !pathData.points[sp.index]) return null;
+    const pt = pathData.points[sp.index];
+    const state = (pt.state ?? 'neutral') as PointState;
+    const stepIndices = pathData.points
+      .map((p, idx) => (p.state === 'foot' ? -1 : idx))
+      .filter((idx) => idx !== -1);
+    const stepPos = state === 'foot' ? -1 : stepIndices.indexOf(sp.index);
+    return {
+      routeId: route.route_id,
+      index: sp.index,
+      point: pt,
+      state,
+      stepNumber: stepPos >= 0 ? stepPos + 1 : null,
+      stepTotal: stepIndices.length,
+      canMoveEarlier: stepPos > 0,
+      canMoveLater: stepPos >= 0 && stepPos < stepIndices.length - 1,
+    };
+  });
+
+  protected readonly selectedPointBarsPos = computed(() => {
+    const info = this.selectedPointInfo();
+    if (!info) return null;
+    const areaEl = this.editorAreaElement()?.nativeElement;
+    if (!areaEl) return null;
+    const vw = areaEl.clientWidth;
+    const vh = areaEl.clientHeight;
+    if (vw <= 0 || vh <= 0) return null;
+
+    const w = this.width();
+    const h = this.height();
+    const s = this.scale();
+    const px = this.translateX() + info.point.x * w * s;
+    const py = this.translateY() + info.point.y * h * s;
+
+    const offset = Math.max(24, Math.min(48, 22 * s));
+    const barH = 38;
+    const margin = 8;
+
+    const stateHalfW = Math.min(180, (vw - margin * 2) / 2);
+    const actionsHalfW = 90;
+
+    let stateTop = py - offset - barH;
+    let actionsTop = py + offset;
+
+    if (stateTop < margin) {
+      stateTop = Math.min(vh - barH * 2 - margin * 2, py + offset);
+      actionsTop = stateTop + barH + 6;
+    } else if (actionsTop + barH > vh - margin) {
+      actionsTop = Math.max(margin + barH + 6, py - offset - barH);
+      stateTop = actionsTop - barH - 6;
+    }
+
+    return {
+      stateLeft: Math.max(
+        stateHalfW + margin,
+        Math.min(vw - stateHalfW - margin, px),
+      ),
+      stateTop: Math.max(margin, Math.min(vh - barH - margin, stateTop)),
+      actionsLeft: Math.max(
+        actionsHalfW + margin,
+        Math.min(vw - actionsHalfW - margin, px),
+      ),
+      actionsTop: Math.max(margin, Math.min(vh - barH - margin, actionsTop)),
+    };
+  });
+
+  protected setSelectedPointState(state: PointState): void {
+    const info = this.selectedPointInfo();
+    if (!info) return;
+    const pathData = this.pathsMap.get(info.routeId);
+    if (!pathData || !pathData.points[info.index]) return;
+    pathData.points[info.index].state = state;
+    this.pathsMap.set(info.routeId, { ...pathData });
+    this.hasManualEditsSinceRoll = true;
+    this.recordHistory();
+    this.pathsVersion.update((v) => v + 1);
+    this.cdr.markForCheck();
+  }
+
+  protected moveSelectedPoint(delta: -1 | 1): void {
+    const info = this.selectedPointInfo();
+    if (!info || info.stepNumber === null) return;
+    const pathData = this.pathsMap.get(info.routeId);
+    if (!pathData) return;
+    const stepIndices = pathData.points
+      .map((p, idx) => (p.state === 'foot' ? -1 : idx))
+      .filter((idx) => idx !== -1);
+    const currentStepPos = stepIndices.indexOf(info.index);
+    const targetStepPos = currentStepPos + delta;
+    if (
+      currentStepPos < 0 ||
+      targetStepPos < 0 ||
+      targetStepPos >= stepIndices.length
+    ) {
+      return;
+    }
+    const targetIndex = stepIndices[targetStepPos];
+    const nextPoints = [...pathData.points];
+    const [moved] = nextPoints.splice(info.index, 1);
+    nextPoints.splice(targetIndex, 0, moved);
+    this.pathsMap.set(info.routeId, { ...pathData, points: nextPoints });
+    this.selectedPoint.set({ routeId: info.routeId, index: targetIndex });
+    this.hasManualEditsSinceRoll = true;
+    this.recordHistory();
+    this.pathsVersion.update((v) => v + 1);
+    this.cdr.markForCheck();
+  }
+
+  protected deleteSelectedPoint(): void {
+    const info = this.selectedPointInfo();
+    if (!info) return;
+    this.selectedPoint.set(null);
+    this.removePoint(new Event('click'), info.routeId, info.index);
+  }
+
+  protected readonly canOpenHoldDetection = computed(
+    () =>
+      this.canShowCalibratedHoldsOverlay() &&
+      Boolean(this.context.data.centerId && this.context.data.topoId),
+  );
+
+  protected toggleCalibratedHolds(): void {
+    this.showCalibratedHolds.update((v) => !v);
+  }
+
+  protected async openHoldDetection(): Promise<void> {
+    const centerId = this.context.data.centerId;
+    const topoId = this.context.data.topoId;
+    if (!centerId || !topoId) return;
+
+    const savedHoldsCount = await this.indoor.openAutoGenerateRoutesDialog({
+      centerId: String(centerId),
+      topoId: String(topoId),
+      topoName: this.context.data.topoName ?? '',
+      imageUrl: this.context.data.imageUrl,
+      mode: 'holds-only',
+    });
+
+    if (savedHoldsCount > 0) {
+      try {
+        const refreshed = await this.indoor.getTopoHolds(String(topoId));
+        this.reloadedAiHolds.set(refreshed);
+      } catch (e) {
+        handleErrorToast(e, this.toast);
+      }
+    }
+  }
 
   protected readonly showAiPanel = signal(false);
   protected readonly aiGrade = signal<number>(16);
@@ -2401,15 +2832,17 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.zoomPanState,
       {},
       {
-        onNoMove: (e) => this.addPoint(e),
+        onNoMove: (e) => {
+          if (this.selectedPoint()) {
+            this.selectedPoint.set(null);
+            return;
+          }
+          this.addPoint(e);
+        },
         afterMove: () => this.doConstrainTranslation(),
       },
     );
   }
-
-  private lastTapTime = 0;
-  private lastTapIndex = -1;
-  private lastTapRouteId: string | number | null = null;
 
   cyclePointState(event: Event, routeId: string | number, index: number): void {
     event.stopPropagation();
@@ -2464,6 +2897,34 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.pathsMap,
       { _ref: route, type: defaultType },
     );
+    const updatedPath = this.pathsMap.get(route.route_id);
+    if (updatedPath && updatedPath.points.length > 0) {
+      const lastIdx = updatedPath.points.length - 1;
+      this.snapPointToNearestHold(route.route_id, lastIdx);
+      const snappedPath = this.pathsMap.get(route.route_id);
+      if (snappedPath && snappedPath.points.length >= 3) {
+        const addedPoint = snappedPath.points[snappedPath.points.length - 1];
+        const existingPoints = snappedPath.points.slice(0, -1);
+        const aspectRatio =
+          this.width() > 0 && this.height() > 0
+            ? this.width() / this.height()
+            : 1;
+        const bestIndex = findBestPointInsertionIndex(
+          existingPoints,
+          addedPoint.x,
+          addedPoint.y,
+          aspectRatio,
+        );
+        if (bestIndex < existingPoints.length) {
+          const nextPoints = [...existingPoints];
+          nextPoints.splice(bestIndex, 0, addedPoint);
+          this.pathsMap.set(route.route_id, {
+            ...snappedPath,
+            points: nextPoints,
+          });
+        }
+      }
+    }
     this.hasManualEditsSinceRoll = true;
     this.recordHistory();
     this.pathsVersion.update((v) => v + 1);
@@ -2488,7 +2949,21 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       }
     }
 
+    const currentSelected = this.selectedPoint();
+    const isAlreadySelected =
+      currentSelected !== null &&
+      String(currentSelected.routeId) === String(parsedRouteId) &&
+      currentSelected.index === index;
+
+    if (!isAlreadySelected) {
+      event.stopPropagation();
+      event.preventDefault();
+      this.selectedPoint.set({ routeId: parsedRouteId, index });
+      return;
+    }
+
     this.draggingPoint = { routeId: parsedRouteId, index };
+    this.isDraggingSelectedPoint.set(true);
 
     startDragPointMouse(
       event,
@@ -2502,7 +2977,9 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
           this.cdr.markForCheck();
         },
         onEnd: () => {
+          this.snapPointToNearestHold(parsedRouteId, index);
           this.draggingPoint = null;
+          this.isDraggingSelectedPoint.set(false);
           this.hasManualEditsSinceRoll = true;
           this.recordHistory();
           this.pathsVersion.update((v) => v + 1);
@@ -2518,23 +2995,21 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
     index: number,
   ): void {
     const parsedRouteId = parseRouteId(routeId);
-    const now = Date.now();
-    if (
-      this.lastTapRouteId === parsedRouteId &&
-      this.lastTapIndex === index &&
-      now - this.lastTapTime < 350
-    ) {
-      this.cyclePointState(event, parsedRouteId, index);
-      this.lastTapTime = 0;
-      this.lastTapIndex = -1;
-      this.lastTapRouteId = null;
+    const currentSelected = this.selectedPoint();
+    const isAlreadySelected =
+      currentSelected !== null &&
+      String(currentSelected.routeId) === String(parsedRouteId) &&
+      currentSelected.index === index;
+
+    if (!isAlreadySelected) {
+      event.stopPropagation();
+      event.preventDefault();
+      this.selectedPoint.set({ routeId: parsedRouteId, index });
       return;
     }
-    this.lastTapTime = now;
-    this.lastTapIndex = index;
-    this.lastTapRouteId = parsedRouteId;
 
     this.draggingPoint = { routeId: parsedRouteId, index };
+    this.isDraggingSelectedPoint.set(true);
 
     startDragPointTouch(
       event,
@@ -2544,21 +3019,43 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.pathsMap,
       {
         onLongPress: () => {
+          this.selectedPoint.set(null);
           this.removePoint(event, parsedRouteId, index);
           this.draggingPoint = null;
+          this.isDraggingSelectedPoint.set(false);
         },
         onUpdate: () => {
           this.pathsVersion.update((v) => v + 1);
           this.cdr.markForCheck();
         },
         onEnd: () => {
+          this.snapPointToNearestHold(parsedRouteId, index);
           this.draggingPoint = null;
+          this.isDraggingSelectedPoint.set(false);
           this.hasManualEditsSinceRoll = true;
           this.recordHistory();
           this.pathsVersion.update((v) => v + 1);
         },
       },
     );
+  }
+
+  private snapPointToNearestHold(
+    routeId: string | number,
+    index: number,
+  ): void {
+    const holds = this.effectiveAiHolds();
+    if (holds.length === 0) return;
+    const pathData = this.pathsMap.get(routeId);
+    const pt = pathData?.points[index];
+    if (!pathData || !pt) return;
+    const aspectRatio =
+      this.width() > 0 && this.height() > 0 ? this.width() / this.height() : 1;
+    const nearest = findNearestDetectedHold(pt.x, pt.y, holds, aspectRatio);
+    if (!nearest) return;
+    pt.x = nearest.x;
+    pt.y = nearest.y;
+    this.pathsMap.set(routeId, { ...pathData });
   }
 
   onTouchStart(event: Event): void {
@@ -2599,6 +3096,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       }
     }
     removePoint(event, routeId, index, this.pathsMap);
+    this.selectedPoint.set(null);
     const updated = this.pathsMap.get(routeId);
     if (updated && updated.points.length === 0) {
       if (this.isSingleRouteMode()) {

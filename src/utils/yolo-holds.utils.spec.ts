@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  computeCalibratedHoldOverlayItems,
   computeLetterbox,
   decodeYoloHoldsOutput,
   estimateInitialHoldProperties,
+  findNearestDetectedHold,
   getEffectiveHoldDifficulty,
+  HOLD_DIFFICULTY_COLORS,
   nonMaxSuppression,
 } from './yolo-holds.utils';
 
@@ -94,5 +97,106 @@ describe('yolo-holds.utils', () => {
 
     expect(holds[1].role).toBe('both');
     expect(holds[2].role).toBe('foot');
+  });
+
+  it('computes calibrated hold overlay items with difficulty colors, labels, and foot dashes', () => {
+    const items = computeCalibratedHoldOverlayItems(
+      [
+        {
+          id: 'h-easy',
+          x: 0.25,
+          y: 0.5,
+          w: 0.05,
+          h: 0.05,
+          confidence: 0.9,
+          source: 'yolo',
+          role: 'both',
+          difficulty: 1,
+        },
+        {
+          id: 'h-cal',
+          x: 0.5,
+          y: 0.5,
+          w: 0.04,
+          h: 0.04,
+          confidence: 0.9,
+          source: 'yolo',
+          role: 'hand',
+          difficulty: 2,
+          calibrated_difficulty: 4.5,
+          route_samples: 4,
+          ascent_samples: 4,
+        },
+        {
+          id: 'h-foot',
+          x: 0.75,
+          y: 0.9,
+          w: 0.03,
+          h: 0.03,
+          confidence: 0.9,
+          source: 'yolo',
+          role: 'foot',
+          difficulty: 3,
+        },
+      ],
+      1000,
+      1000,
+    );
+
+    expect(items.length).toBe(3);
+    expect(items[0]).toMatchObject({
+      id: 'h-easy',
+      cx: 250,
+      cy: 500,
+      stroke: HOLD_DIFFICULTY_COLORS[1],
+      dash: null,
+      label: '1',
+    });
+    expect(items[1]).toMatchObject({
+      id: 'h-cal',
+      cx: 500,
+      cy: 500,
+      stroke: HOLD_DIFFICULTY_COLORS[4],
+      dash: null,
+      label: '3.9',
+    });
+    expect(items[2]).toMatchObject({
+      id: 'h-foot',
+      cx: 750,
+      cy: 900,
+      dash: '6 4',
+      label: 'F',
+    });
+  });
+
+  it('finds the nearest detected hold accounting for aspect ratio', () => {
+    const holds = [
+      {
+        id: 'h-left',
+        x: 0.2,
+        y: 0.5,
+        w: 0.04,
+        h: 0.04,
+        confidence: 0.9,
+        source: 'yolo' as const,
+        role: 'both' as const,
+        difficulty: 2,
+      },
+      {
+        id: 'h-right',
+        x: 0.6,
+        y: 0.5,
+        w: 0.04,
+        h: 0.04,
+        confidence: 0.9,
+        source: 'yolo' as const,
+        role: 'both' as const,
+        difficulty: 3,
+      },
+    ];
+
+    expect(findNearestDetectedHold(0.24, 0.52, holds, 1.5)?.id).toBe('h-left');
+    expect(findNearestDetectedHold(0.55, 0.48, holds, 1.5)?.id).toBe('h-right');
+    expect(findNearestDetectedHold(0.5, 0.5, [], 1)).toBeNull();
   });
 });
