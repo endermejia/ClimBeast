@@ -51,6 +51,7 @@ import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 import { GradeComponent } from '../ui/avatar-grade';
 
 import {
+  CalibrationScaleEntry,
   ClimbingKind,
   ClimbingKinds,
   DetectedHold,
@@ -1969,8 +1970,9 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
           // Inclination is optional for generation.
         }
         try {
-          this.calibrationScale =
-            await this.indoor.refreshGeneratorCalibration(topoId);
+          await this.indoor.refreshGeneratorCalibration(topoId);
+          this.calibrationScales =
+            await this.indoor.getGeneratorCalibrationScales(topoId);
         } catch {
           // Calibration is optional for generation.
         }
@@ -2334,7 +2336,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   /** Hold the dragged point would snap to on release, for highlighting. */
   protected readonly snapCandidate = signal<DetectedHold | null>(null);
   private wallAngleDegrees: number | null = null;
-  private calibrationScale: number | null = null;
+  private calibrationScales: CalibrationScaleEntry[] = [];
   private readonly dialogs = inject(TuiDialogService);
   private readonly translate = inject(TranslateService);
   private aiRollCounter = 1;
@@ -2513,7 +2515,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
         footRule: this.aiFootRule(),
         footTypes: this.aiFootTypes(),
         wallAngleDegrees: this.wallAngleDegrees,
-        calibrationScale: this.calibrationScale,
+        calibrationScales: this.calibrationScales,
       },
       existingPaths,
       seed,
@@ -3833,7 +3835,8 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
               data: {
                 routeId: String(newRoute.id),
                 topoId: String(topoId),
-                grade: newRoute.grade ?? metadata.target_grade,
+                grade: metadata.target_grade,
+                climbingKind: newRoute.climbing_kind ?? ClimbingKinds.BOULDER,
                 generatorVersion: metadata.generator_version,
                 editRatio,
               },

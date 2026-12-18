@@ -15,7 +15,9 @@ import IndoorRouteFormComponent from '../components/forms/indoor-route-form';
 import TopoFormComponent from '../components/forms/topo-form';
 
 import {
+  CalibrationScaleEntry,
   ClimbingKinds,
+  GENERATOR_VERSION,
   DetectedHold,
   EquipperDto,
   EquipperWithAvatar,
@@ -45,7 +47,6 @@ import {
   IndoorVoucherPurchaseWithVoucher,
   Json,
   RouteAscentWithExtras,
-  RouteFeasibility,
   SendStyle,
   topoPathToJson,
 } from '../models';
@@ -54,6 +55,7 @@ import type { TopoPath } from '../models/topo.model';
 import {
   handleErrorToast,
   mapRouteTopos,
+  selectCalibrationScale,
   slugify,
   summarizeRouteEdits,
 } from '../utils';
@@ -969,17 +971,21 @@ export class IndoorService {
   }
 
   /**
-   * Records one validation vote for a generated route and, when the tester
-   * sent it, creates the ascent directly with today's date and the perceived
-   * grade. Any authenticated tester may validate. The vote never changes
-   * the route grade on its own; it feeds the automatic calibration.
+   * Records the grade-only validation feedback for a generated route and
+   * registers the result directly: onsight/flash/redpoint create the
+   * ascent, attempt creates an attempt record (never a sent ascent), both
+   * with the grade the tester indicated. The first feedback also creates
+   * the route with that grade (database trigger on the feedback row, so
+   * any tester can validate without write access to the route itself);
+   * the generated target grade stays in generated_metadata, and the gap
+   * between both grades is the calibration signal. Later ascents logged
+   * on the route feed the same calibration through the refresh RPC.
    */
   async submitRouteValidation(input: {
     routeId: string;
     topoId?: string | null;
-    feasibility: RouteFeasibility;
-    perceivedGrade: number | null;
-    sendStyle: SendStyle | null;
+    perceivedGrade: number;
+    sendStyle: SendStyle;
     generatorVersion?: string | null;
     editRatio?: number | null;
   }): Promise<void> {
@@ -994,7 +1000,7 @@ export class IndoorService {
           route_id: input.routeId,
           topo_id: input.topoId ?? null,
           user_id: userId,
-          feasibility: input.feasibility,
+          feasibility: null,
           perceived_grade: input.perceivedGrade,
           send_style: input.sendStyle,
           generator_version: input.generatorVersion ?? null,
@@ -1005,28 +1011,24 @@ export class IndoorService {
       );
     if (feedbackError) throw feedbackError;
 
-    if (input.sendStyle) {
-      const ascent: IndoorAscentInsertDto = {
-        route_id: input.routeId,
-        user_id: userId,
-        type: input.sendStyle,
-        date: new Date().toISOString(),
-        grade: input.perceivedGrade,
-        attempts: input.sendStyle === 'rp' ? null : 1,
-      };
-      const { error: ascentError } = await this.supabase.client
-        .from('indoor_ascents')
-        .insert(ascent);
-      if (ascentError) throw ascentError;
-    }
+    const ascent: IndoorAscentInsertDto = {
+      route_id: input.routeId,
+      user_id: userId,
+      type: input.sendStyle,
+      date: new Date().toISOString(),
+      grade: input.perceivedGrade,
+      attempts: input.sendStyle === 'rp' ? null : 1,
+    };
+    const { error: ascentError } = await this.supabase.client
+      .from('indoor_ascents')
+      .insert(ascent);
+    if (ascentError) throw ascentError;
 
-    // generated_status is moved by a database trigger on the feedback row,
-    // so any tester can validate without write access to the route itself.
     if (input.topoId) {
       try {
         await this.refreshGeneratorCalibration(input.topoId);
       } catch {
-        // Best-effort: the vote is stored either way.
+        // Best-effort: the feedback is stored either way.
       }
     }
     this.reloadCenterRoutes();
@@ -1048,35 +1050,67 @@ export class IndoorService {
   }
 
   /**
-   * Automatic calibration scale for this wall, computed in the database
-   * from validation votes and ascents of generated routes. Refreshing is
-   * safe for any authenticated user: the RPC only aggregates stored votes
-   * and ascents, with sample minimums and clamped steps, so nobody can
-   * move the adjustment beyond their own vote.
+   * Automatic calibration for this wall, computed in the database from
+   * grade-only feedback and ascents logged later on generated routes,
+   * stratified by generator version, route kind and grade band.
+   * Refreshing is safe for any authenticated user: the RPC only aggregates
+   * stored signals, with effective-sample minimums, shrinkage and clamped
+   * steps, so nobody can move the adjustment beyond their own signal.
+   * Returns the scale selected for the current generator version (and the
+   * requested kind/grade when given).
    */
-  async refreshGeneratorCalibration(topoId: string): Promise<number | null> {
+  async refreshGeneratorCalibration(
+    topoId: string,
+    request?: { isTraverse: boolean; grade: number },
+  ): Promise<number | null> {
     if (!this.isBrowser || !topoId) return null;
     await this.supabase.whenReady();
-    const { data, error } = await this.supabase.client.rpc(
+    const { error } = await this.supabase.client.rpc(
       'refresh_indoor_generator_calibration',
       { p_topo_id: topoId },
     );
     if (error) throw error;
-    return typeof data === 'number' ? data : null;
+    const entries = await this.getGeneratorCalibrationScales(topoId);
+    return selectCalibrationScale(entries, {
+      generatorVersion: GENERATOR_VERSION,
+      isTraverse: request?.isTraverse ?? false,
+      grade: request?.grade ?? 16,
+    });
   }
 
-  async getGeneratorCalibrationScale(topoId: string): Promise<number | null> {
-    if (!this.isBrowser || !topoId) return null;
+  /** All stored calibration strata for a topo, for per-route selection. */
+  async getGeneratorCalibrationScales(
+    topoId: string,
+  ): Promise<CalibrationScaleEntry[]> {
+    if (!this.isBrowser || !topoId) return [];
     await this.supabase.whenReady();
     const { data, error } = await this.supabase.client
       .from('indoor_generator_calibration')
-      .select('scale_adjustment')
-      .eq('topo_id', topoId)
-      .order('updated_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .select(
+        'generator_version, route_kind, grade_band, scale_adjustment, effective_samples, updated_at',
+      )
+      .eq('topo_id', topoId);
     if (error) throw error;
-    return data?.scale_adjustment ?? null;
+    return (data ?? []).map((row) => ({
+      generatorVersion: row.generator_version,
+      routeKind: row.route_kind as CalibrationScaleEntry['routeKind'],
+      gradeBand: row.grade_band as CalibrationScaleEntry['gradeBand'],
+      scaleAdjustment: row.scale_adjustment,
+      effectiveSamples: row.effective_samples,
+      updatedAt: row.updated_at,
+    }));
+  }
+
+  async getGeneratorCalibrationScale(
+    topoId: string,
+    request?: { isTraverse: boolean; grade: number },
+  ): Promise<number | null> {
+    const entries = await this.getGeneratorCalibrationScales(topoId);
+    return selectCalibrationScale(entries, {
+      generatorVersion: GENERATOR_VERSION,
+      isTraverse: request?.isTraverse ?? false,
+      grade: request?.grade ?? 16,
+    });
   }
 
   openAutoGenerateRoutesDialog(

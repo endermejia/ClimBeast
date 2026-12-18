@@ -164,6 +164,26 @@ export function isSmallFootHold(hold: DetectedHold): boolean {
   return hold.role !== 'hand' && hold.w * hold.h <= 0.0012;
 }
 
+/**
+ * Whether a hold may be a marked foot under the rule. Delimiting by type
+ * checks the real, verifiable property: wooden means a foot-only hold and
+ * small means a small foot hold. Colour types cannot be verified (identified
+ * holds carry no colour), so marked feet qualify and are painted in the
+ * chosen colours instead.
+ */
+export function footHoldFitsRule(
+  hold: DetectedHold,
+  footRule: FootRule,
+  footTypes: readonly FootType[] = [],
+): boolean {
+  if (footRule !== 'type' || footTypes.length === 0) return true;
+  return footTypes.some((type) => {
+    if (type === 'wooden') return hold.role === 'foot';
+    if (type === 'small') return isSmallFootHold(hold);
+    return true;
+  });
+}
+
 export interface FootStep {
   /** Index into the hand sequence this foot placement supports. */
   forMove: number;
@@ -417,12 +437,11 @@ export function applyFootRuleToPoints(
   const fitsRule = (pt: TopoPoint): boolean => {
     if (footRule !== 'type' || footTypes.length === 0) return true;
     const hold = pt.hold_id ? holdById.get(pt.hold_id) : undefined;
-    return footTypes.some((type) => {
-      if (type === 'wooden') return hold?.role === 'foot';
-      if (type === 'small') return !!hold && isSmallFootHold(hold);
-      // Colour type: identified holds carry no colour, marked feet qualify.
-      return true;
-    });
+    if (!hold) {
+      // Colour-only delimiting cannot be verified against a hold.
+      return footTypes.every((type) => type.startsWith('#'));
+    }
+    return footHoldFitsRule(hold, footRule, footTypes);
   };
   let paintIndex = 0;
   const paint = (pt: TopoPoint): TopoPoint => {

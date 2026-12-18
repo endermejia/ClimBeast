@@ -2551,7 +2551,7 @@ export type Database = {
         Row: {
           created_at: string;
           edit_ratio: number | null;
-          feasibility: string;
+          feasibility: string | null;
           generator_version: string | null;
           id: string;
           perceived_grade: number | null;
@@ -2565,7 +2565,7 @@ export type Database = {
         Insert: {
           created_at?: string;
           edit_ratio?: number | null;
-          feasibility: string;
+          feasibility?: string | null;
           generator_version?: string | null;
           id?: string;
           perceived_grade?: number | null;
@@ -2578,7 +2578,7 @@ export type Database = {
         Update: {
           created_at?: string;
           edit_ratio?: number | null;
-          feasibility?: string;
+          feasibility?: string | null;
           generator_version?: string | null;
           id?: string;
           perceived_grade?: number | null;
@@ -2872,9 +2872,14 @@ export type Database = {
       };
       indoor_generator_calibration: {
         Row: {
+          distinct_routes: number;
+          distinct_users: number;
+          effective_samples: number;
           generator_version: string;
+          grade_band: string;
           grade_bias: number | null;
           infeasible_share: number | null;
+          route_kind: string;
           samples: number;
           scale_adjustment: number;
           topo_id: string;
@@ -2882,18 +2887,28 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          distinct_routes?: number;
+          distinct_users?: number;
+          effective_samples?: number;
           generator_version: string;
+          grade_band?: string;
           grade_bias?: number | null;
           infeasible_share?: number | null;
+          route_kind?: string;
           samples?: number;
           scale_adjustment?: number;
           topo_id: string;
           updated_at?: string;
         };
         Update: {
+          distinct_routes?: number;
+          distinct_users?: number;
+          effective_samples?: number;
           generator_version?: string;
+          grade_band?: string;
           grade_bias?: number | null;
           infeasible_share?: number | null;
+          route_kind?: string;
           samples?: number;
           scale_adjustment?: number;
           topo_id?: string;

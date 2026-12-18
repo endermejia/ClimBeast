@@ -27,12 +27,19 @@ export function defaultFootRule(isTraverse: boolean): FootRule {
   return isTraverse ? 'free' : 'marked';
 }
 
-/** Answer to "is it climbable?" in the validation step. */
+/**
+ * Legacy answer to "is it climbable?" from the old validation step. New
+ * feedback no longer asks it: the indicated grade alone says whether the
+ * route felt harder or softer than generated.
+ */
 export type RouteFeasibility =
   'as_is' | 'other_beta' | 'one_move_fails' | 'not_feasible';
 
-/** How the route was sent, mirroring indoor_ascents.type values. */
-export type SendStyle = 'os' | 'f' | 'rp';
+/**
+ * Validation result, mirroring indoor_ascents.type values. There is no
+ * plain "no": not sending the route is recorded as an attempt.
+ */
+export type SendStyle = 'os' | 'f' | 'rp' | 'attempt';
 
 /** Metadata captured when a generated route is finally chosen and saved. */
 export interface GeneratedRouteMetadata {
@@ -54,16 +61,31 @@ export interface GeneratedRouteMetadata {
   edit_summary?: Record<string, number>;
 }
 
-/** One validation vote. A single vote never changes the route grade alone. */
+/**
+ * One validation vote: the grade the route felt like plus the result. The
+ * first vote creates the route with that grade; the generated target grade
+ * stays in the route metadata so calibration can compare both.
+ */
 export interface RouteValidationFeedback {
   route_id: string;
   topo_id?: string | null;
   user_id: string;
-  feasibility: RouteFeasibility;
+  /** Legacy votes only; new feedback leaves it null. */
+  feasibility: RouteFeasibility | null;
   perceived_grade: number | null;
   send_style: SendStyle | null;
   generator_version?: string | null;
   created_at?: string;
 }
 
-export const GENERATOR_VERSION = 'route-generator-v3-body';
+export const GENERATOR_VERSION = 'route-generator-v4-repair';
+
+/** One stored automatic-calibration stratum for a topo. */
+export interface CalibrationScaleEntry {
+  generatorVersion: string;
+  routeKind: 'boulder' | 'traverse' | 'all';
+  gradeBand: 'easy' | 'mid' | 'hard' | 'all';
+  scaleAdjustment: number;
+  effectiveSamples?: number | null;
+  updatedAt?: string | null;
+}

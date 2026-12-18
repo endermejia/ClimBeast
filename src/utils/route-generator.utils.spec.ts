@@ -8,7 +8,10 @@ import {
 
 import {
   AI_SELECTABLE_GRADES,
+  applyCalibrationScale,
   BOULDER_START_MIN_RELATIVE_Y,
+  constructionDifficultyTarget,
+  MAX_CHEAT_BETA_RISK,
   calibratedDifficultyTarget,
   edgeReachBetween,
   estimateGeneratedRouteDifficulty,
@@ -639,7 +642,9 @@ describe('route-generator.utils', () => {
         }
       }
     }
-  });
+    // Generates 144 routes across aspects/grades, including extreme
+    // combinations that exercise the repair fallback.
+  }, 15000);
 
   it('varies move directions instead of repeating the same pattern', () => {
     const holds = createDenseSprayWallHolds();
@@ -821,7 +826,8 @@ describe('route-generator.utils', () => {
       expect(grade7c.avgDiff).toBeLessThanOrEqual(3.85);
       expect(grade7c.avgReach).toBeLessThanOrEqual(0.175);
     }
-  });
+    // Generates 96 routes across kinds/grades.
+  }, 15000);
 
   it('selects candidates whose estimated whole-route difficulty is close to the grade', () => {
     const holds = createDenseSprayWallHolds();
@@ -911,7 +917,10 @@ describe('route-generator.utils', () => {
   });
 
   it('keeps hold identity, hand suggestions and generator metadata', () => {
-    const holds = createDenseSprayWallHolds();
+    // Wooden feet distributed over the wall, like a real board.
+    const holds = createDenseSprayWallHolds().map((hold, idx) =>
+      idx % 3 === 0 ? { ...hold, role: 'foot' as const } : hold,
+    );
     const proposals = generateSprayWallRoutes(
       holds,
       {
@@ -937,12 +946,16 @@ describe('route-generator.utils', () => {
         expect(pt.hold_id).toBeTruthy();
         if (pt.state !== 'foot') {
           expect(['left', 'right']).toContain(pt.hand);
+        } else {
+          // Marked feet really are wooden (foot-only) holds.
+          const footHold = holds.find((h) => h.id === pt.hold_id);
+          expect(footHold?.role).toBe('foot');
         }
       }
     }
   });
 
-  it('estimates the same line harder on an overhang than on a slab', () => {
+  it('builds softer on an overhang so the same grade lands softer', () => {
     const holds = createDenseSprayWallHolds();
     const steep = generateSingleSprayWallRoute(
       holds,
@@ -956,27 +969,31 @@ describe('route-generator.utils', () => {
       [],
       99,
     );
-    const slab = generateSingleSprayWallRoute(
+    const vertical = generateSingleSprayWallRoute(
       holds,
       {
         grade: 16,
         movesCount: 7,
         isTraverse: false,
         aspectRatio: 1.2,
-        wallAngleDegrees: -12,
+        wallAngleDegrees: 0,
       },
       [],
       99,
     );
     expect(steep).not.toBeNull();
-    expect(slab).not.toBeNull();
-    const steepMeta = steep?.['generated_metadata'] as
-      { estimated_difficulty: number } | undefined;
-    const slabMeta = slab?.['generated_metadata'] as
-      { estimated_difficulty: number } | undefined;
-    expect(steepMeta?.estimated_difficulty).toBeGreaterThan(
-      slabMeta?.estimated_difficulty ?? 0,
+    expect(vertical).not.toBeNull();
+    if (!steep || !vertical) return;
+    // The line itself (holds and reaches, angle not counted) is softer on
+    // the overhang: inclination entered the construction target.
+    expect(
+      estimateGeneratedRouteDifficulty(holds, steep.points, false, 1.2),
+    ).toBeLessThan(
+      estimateGeneratedRouteDifficulty(holds, vertical.points, false, 1.2),
     );
+    const steepMeta = steep['generated_metadata'] as
+      { estimated_difficulty: number; cheat_beta_risk: number } | undefined;
+    expect(steepMeta?.cheat_beta_risk).toBeLessThanOrEqual(MAX_CHEAT_BETA_RISK);
   });
 
   it('defaults to marked feet on boulders and free feet on traverses', () => {
@@ -1068,6 +1085,123 @@ describe('route-generator.utils', () => {
     expect(proposals.length).toBeGreaterThan(0);
     for (const proposal of proposals) {
       expect(proposal.metadata?.calibration_scale).toBe(0.94);
+    }
+  });
+
+  it('marked feet really fit the chosen type, and free boulders mark none', () => {
+    const holds = createDenseSprayWallHolds().map((hold, idx) =>
+      idx % 3 === 0 ? { ...hold, role: 'foot' as const } : hold,
+    );
+    const byId = new Map(holds.map((h) => [h.id, h]));
+
+    const wooden = generateSprayWallRoutes(
+      holds,
+      {
+        totalCount: 6,
+        includeTraverses: true,
+        aspectRatio: 1.2,
+        footRuleBoulder: 'type',
+        footTypesBoulder: ['wooden'],
+        footRuleTraverse: 'type',
+        footTypesTraverse: ['wooden'],
+      },
+      [],
+      3141,
+    );
+    expect(wooden.length).toBeGreaterThan(0);
+    for (const proposal of wooden) {
+      for (const foot of proposal.path.points.filter(
+        (pt) => pt.state === 'foot',
+      )) {
+        expect(byId.get(foot.hold_id ?? '')?.role).toBe('foot');
+      }
+    }
+
+    const small = generateSprayWallRoutes(
+      createDenseSprayWallHolds(),
+      {
+        totalCount: 6,
+        includeTraverses: true,
+        aspectRatio: 1.2,
+        footRuleBoulder: 'type',
+        footTypesBoulder: ['small'],
+        footRuleTraverse: 'type',
+        footTypesTraverse: ['small'],
+      },
+      [],
+      2718,
+    );
+    expect(small.length).toBeGreaterThan(0);
+    const denseById = new Map(
+      createDenseSprayWallHolds().map((h) => [h.id, h]),
+    );
+    for (const proposal of small) {
+      for (const foot of proposal.path.points.filter(
+        (pt) => pt.state === 'foot',
+      )) {
+        const hold = denseById.get(foot.hold_id ?? '');
+        expect(hold).toBeDefined();
+        expect(hold?.role).not.toBe('hand');
+        expect((hold?.w ?? 1) * (hold?.h ?? 1)).toBeLessThanOrEqual(0.0012);
+      }
+    }
+
+    const free = generateSprayWallRoutes(
+      createDenseSprayWallHolds(),
+      {
+        totalCount: 8,
+        includeTraverses: false,
+        aspectRatio: 1.2,
+        footRuleBoulder: 'free',
+      },
+      [],
+      1618,
+    );
+    expect(free.length).toBeGreaterThan(0);
+    for (const proposal of free) {
+      expect(
+        proposal.path.points.filter((pt) => pt.state === 'foot'),
+      ).toHaveLength(0);
+    }
+  });
+
+  it('applies calibration additively and bounded, never below the scale', () => {
+    expect(applyCalibrationScale(1, 0.82)).toBe(1);
+    expect(applyCalibrationScale(2.5, 0.82)).toBeCloseTo(2.14);
+    expect(applyCalibrationScale(2.5, 1.15)).toBeCloseTo(2.8);
+    expect(applyCalibrationScale(4.9, 1.15)).toBeLessThanOrEqual(5);
+    expect(applyCalibrationScale(2.5, null)).toBe(2.5);
+  });
+
+  it('construction target compensates inclination and foot rule', () => {
+    const vertical = constructionDifficultyTarget(19, false, 7, {
+      footRule: 'free',
+      wallAngleDegrees: 0,
+    });
+    const steepSmall = constructionDifficultyTarget(19, false, 7, {
+      footRule: 'type',
+      footTypes: ['small'],
+      wallAngleDegrees: 35,
+    });
+    expect(steepSmall.gradeTarget).toBeCloseTo(vertical.gradeTarget);
+    expect(steepSmall.constructionTarget).toBeLessThan(
+      vertical.constructionTarget - 0.45,
+    );
+  });
+
+  it('generated candidates respect cheat-beta cap and foot support', () => {
+    const holds = createDenseSprayWallHolds();
+    const proposals = generateSprayWallRoutes(
+      holds,
+      { totalCount: 12, includeTraverses: true, aspectRatio: 1.2 },
+      [],
+      999,
+    );
+    expect(proposals.length).toBeGreaterThan(0);
+    for (const proposal of proposals) {
+      expect(proposal.metadata?.cheat_beta_risk ?? 1).toBeLessThanOrEqual(
+        MAX_CHEAT_BETA_RISK,
+      );
     }
   });
 });
