@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { DetectedHold } from '../models';
+import { DetectedHold, TopoPoint } from '../models';
 
 import {
+  applyFootRuleToPoints,
   assignHands,
   detectCheatBeta,
   footRuleDifficultyDelta,
@@ -114,5 +115,66 @@ describe('foot rule delta', () => {
     expect(footRuleDifficultyDelta('wooden')).toBeLessThan(
       footRuleDifficultyDelta('small'),
     );
+  });
+});
+
+describe('applyFootRuleToPoints', () => {
+  const hands: TopoPoint[] = [
+    { x: 0.45, y: 0.75, hold_id: 'a', state: 'start' },
+    { x: 0.55, y: 0.5, hold_id: 'b', state: 'neutral' },
+    { x: 0.5, y: 0.25, hold_id: 'c', state: 'top' },
+  ];
+  const feet: TopoPoint[] = [
+    { x: 0.48, y: 0.9, hold_id: 'f1', state: 'foot' },
+    { x: 0.52, y: 0.68, hold_id: 'f2', state: 'foot' },
+  ];
+  const holds = [
+    hold('a', 0.45, 0.75),
+    hold('b', 0.55, 0.5),
+    hold('c', 0.5, 0.25),
+    { ...hold('f1', 0.48, 0.9), role: 'foot' as const },
+    hold('f2', 0.52, 0.68),
+  ];
+
+  it('free feet make foot points disappear and keep hands untouched', () => {
+    const result = applyFootRuleToPoints([...hands, ...feet], 'free', holds);
+    expect(result.points).toEqual(hands);
+    expect(result.removedFeet).toHaveLength(2);
+  });
+
+  it('delimiting again restores remembered feet', () => {
+    const free = applyFootRuleToPoints([...hands, ...feet], 'free', holds);
+    const back = applyFootRuleToPoints(free.points, 'delimited', holds, {
+      rememberedFeet: free.removedFeet,
+    });
+    expect(back.points.filter((pt) => pt.state === 'foot')).toHaveLength(2);
+    expect(back.points.slice(0, 3)).toEqual(hands);
+  });
+
+  it('only-yellow-feet paints marked feet in the chosen colour', () => {
+    const result = applyFootRuleToPoints([...hands, ...feet], 'color', holds, {
+      footColors: ['#EAB308', '#EF4444'],
+    });
+    const shown = result.points.filter((pt) => pt.state === 'foot');
+    expect(shown).toHaveLength(2);
+    expect(shown.map((pt) => pt.color)).toEqual(['#EAB308', '#EF4444']);
+    const delimited = applyFootRuleToPoints(result.points, 'delimited', holds);
+    for (const foot of delimited.points.filter((pt) => pt.state === 'foot')) {
+      expect(foot.color).toBeUndefined();
+    }
+  });
+
+  it('wooden feet keep only foot-only holds', () => {
+    const result = applyFootRuleToPoints([...hands, ...feet], 'wooden', holds);
+    const shown = result.points.filter((pt) => pt.state === 'foot');
+    expect(shown.map((pt) => pt.hold_id)).toEqual(['f1']);
+  });
+
+  it('plans feet from identified holds when none are marked', () => {
+    const result = applyFootRuleToPoints(hands, 'delimited', holds);
+    expect(
+      result.points.filter((pt) => pt.state === 'foot').length,
+    ).toBeGreaterThan(0);
+    expect(result.points.slice(0, 3)).toEqual(hands);
   });
 });

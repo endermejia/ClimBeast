@@ -735,7 +735,13 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     const footerButtons = Array.from(
       el.querySelectorAll('footer.editor-footer button[tuiButton]'),
     );
-    expect(footerButtons).toHaveLength(2);
+    // Foot-rule button in the bottom bar plus cancel and create.
+    expect(footerButtons).toHaveLength(3);
+    expect(
+      el.querySelector('footer.editor-footer [data-foot-rule-button]'),
+    ).not.toBeNull();
+    // The top form keeps only grade and moves: no foot selector up there.
+    expect(el.querySelector('#quick-ai-foot-rule')).toBeNull();
 
     const draft = component.selectedRoute()!;
     expect(

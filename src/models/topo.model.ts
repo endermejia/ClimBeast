@@ -38,6 +38,8 @@ export interface TopoPoint {
   hand?: 'left' | 'right';
   /** Suggested foot for foot points, when the generator worked it out. */
   foot?: 'left' | 'right';
+  /** Foot colour this foot point is delimited to, when the rule is by colour. */
+  color?: string;
 }
 
 export interface TopoPath {

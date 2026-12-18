@@ -49,6 +49,7 @@ import {
   DEFAULT_ROUTE_GENERATION_CONFIG,
   DetectedHold,
   FootRule,
+  INDOOR_ROUTE_COLORS_LIST,
   GeneratedRouteProposal,
   GRADE_NUMBER_TO_LABEL,
   TopoPath,
@@ -1369,16 +1370,39 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   protected readonly includeTraverses = signal<boolean>(
     DEFAULT_ROUTE_GENERATION_CONFIG.includeTraverses,
   );
-  protected readonly footRuleBoulder = signal<FootRule>('delimited');
-  protected readonly footRuleTraverse = signal<FootRule>('free');
-  protected readonly footRuleValues: FootRule[] = [
+  /**
+   * Flat single-choice foot options at the same level: free, delimited,
+   * wooden, small and only-feet-of-one-colour per colour (value = hex).
+   */
+  protected readonly footRuleBoulder = signal<string>('delimited');
+  protected readonly footRuleTraverse = signal<string>('free');
+  protected readonly footRuleValues: string[] = [
     'free',
     'delimited',
     'wooden',
     'small',
+    ...INDOOR_ROUTE_COLORS_LIST.map((c) => c.value),
   ];
-  protected readonly footRuleStringify = (rule: FootRule): string =>
-    this.translate.instant(`autoRoutes.footRule.${rule}`);
+  protected readonly footRuleStringify = (value: string): string => {
+    const color = INDOOR_ROUTE_COLORS_LIST.find((c) => c.value === value);
+    return this.translate.instant(
+      color
+        ? `autoRoutes.footOnly.${color.name}`
+        : `autoRoutes.footRule.${value}`,
+    );
+  };
+
+  private footRuleOf(selection: string): FootRule {
+    return INDOOR_ROUTE_COLORS_LIST.some((c) => c.value === selection)
+      ? 'color'
+      : (selection as FootRule);
+  }
+
+  private footColorsOf(selection: string): string[] | null {
+    return INDOOR_ROUTE_COLORS_LIST.some((c) => c.value === selection)
+      ? [selection]
+      : null;
+  }
   protected readonly wallAngleDegrees = signal<number | null>(null);
   protected readonly calibrationScale = signal<number | null>(null);
 
@@ -2354,8 +2378,10 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         maxGrade: this.maxGrade(),
         includeTraverses: this.includeTraverses(),
         aspectRatio: this.imageAspectRatio(),
-        footRuleBoulder: this.footRuleBoulder(),
-        footRuleTraverse: this.footRuleTraverse(),
+        footRuleBoulder: this.footRuleOf(this.footRuleBoulder()),
+        footRuleTraverse: this.footRuleOf(this.footRuleTraverse()),
+        footColorsBoulder: this.footColorsOf(this.footRuleBoulder()),
+        footColorsTraverse: this.footColorsOf(this.footRuleTraverse()),
         wallAngleDegrees: this.wallAngleDegrees(),
         calibrationScale: this.calibrationScale(),
       },

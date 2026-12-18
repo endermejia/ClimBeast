@@ -120,7 +120,10 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
               />
             }
             @for (pt of pathData.points; track $index) {
-              @let ptColor = pt.state | topoPointStateColor: style.stroke;
+              @let ptColor =
+                pt.state === 'foot' && pt.color
+                  ? pt.color
+                  : (pt.state | topoPointStateColor: style.stroke);
               @let badge = pt.state | topoPointStateBadge;
               <!-- Main circle -->
               <circle
@@ -205,7 +208,10 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
             @if (!isSelected) {
               @if (isTraverse) {
                 @for (pt of pathData.points; track $index) {
-                  @let ptColor = pt.state | topoPointStateColor: style.stroke;
+                  @let ptColor =
+                    pt.state === 'foot' && pt.color
+                      ? pt.color
+                      : (pt.state | topoPointStateColor: style.stroke);
                   @let badge = pt.state | topoPointStateBadge;
                   @let ptR = strokeW * 1.8;
                   <circle
@@ -256,7 +262,10 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
                       pt.state &&
                       pt.state !== 'neutral')
                   ) {
-                    @let ptColor = pt.state | topoPointStateColor: style.stroke;
+                    @let ptColor =
+                      pt.state === 'foot' && pt.color
+                        ? pt.color
+                        : (pt.state | topoPointStateColor: style.stroke);
                     @let ptR = strokeW * 1.4;
                     <circle
                       [attr.cx]="pt.x * width()"
@@ -362,7 +371,10 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
         @if (isSelected) {
           @let isTraverse = pathData.isTraverse;
           @for (pt of pathData.points; track $index) {
-            @let ptColor = pt.state | topoPointStateColor: style.stroke;
+            @let ptColor =
+              pt.state === 'foot' && pt.color
+                ? pt.color
+                : (pt.state | topoPointStateColor: style.stroke);
             @let badge = pt.state | topoPointStateBadge;
             @let isPointSelected = selectedPointIndex() === $index;
             <g

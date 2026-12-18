@@ -1017,6 +1017,32 @@ describe('route-generator.utils', () => {
     }
   });
 
+  it('records only-red-feet in metadata and paints foot points red', () => {
+    const holds = createDenseSprayWallHolds();
+    const proposals = generateSprayWallRoutes(
+      holds,
+      {
+        totalCount: 4,
+        includeTraverses: false,
+        aspectRatio: 1.2,
+        footRuleBoulder: 'color',
+        footColorsBoulder: ['#EF4444', '#EAB308'],
+      },
+      [],
+      2468,
+    );
+    expect(proposals.length).toBeGreaterThan(0);
+    for (const proposal of proposals) {
+      expect(proposal.metadata?.foot_rule).toBe('color');
+      expect(proposal.metadata?.foot_colors).toEqual(['#EF4444', '#EAB308']);
+      for (const foot of proposal.path.points.filter(
+        (pt) => pt.state === 'foot',
+      )) {
+        expect(['#EF4444', '#EAB308']).toContain(foot.color);
+      }
+    }
+  });
+
   it('records the automatic calibration scale in metadata', () => {
     const holds = createDenseSprayWallHolds();
     const proposals = generateSprayWallRoutes(

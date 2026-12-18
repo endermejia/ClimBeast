@@ -198,7 +198,7 @@ export function planFootSequence(
     const prevHand = sequence[i - 1];
     const bodyX = ((hand.x + prevHand.x) / 2) * aspect;
     const pool: DetectedHold[] =
-      footRule === 'delimited'
+      footRule === 'delimited' || footRule === 'color'
         ? [...markedFeet, ...sequence.slice(0, i)]
         : footRule === 'wooden'
           ? allHolds.filter((h) => h.role === 'foot')
@@ -329,6 +329,8 @@ export function footRuleDifficultyDelta(
       return 0.38;
     case 'wooden':
       return 0.3;
+    case 'color':
+      return 0.22;
     case 'delimited':
       return 0.18;
     default:
@@ -353,4 +355,106 @@ export function annotatePointsWithBody(
     const hand = hands[handIdx++];
     return hand ? { ...pt, hand } : { ...pt };
   });
+}
+
+export interface ApplyFootRuleResult {
+  points: TopoPoint[];
+  /** Foot points taken away by the free rule, to restore them if re-delimited. */
+  removedFeet: TopoPoint[];
+}
+
+/**
+ * Applies a foot rule to the route currently in the editor, without touching
+ * the hand sequence. Free feet make every foot point disappear (they are
+ * returned so the editor can restore them in the same session). Delimiting
+ * keeps or restores the marked feet, filtered by the rule, and paints them
+ * with the chosen colour when delimiting by colour. When no marked feet are
+ * available, a foot sequence is planned from the identified holds.
+ * Identified holds carry no colour, so 'color' delimits which marked feet
+ * are shown and saved, painted in that colour, exactly like 'delimited'
+ * restricts the pool.
+ */
+export function applyFootRuleToPoints(
+  points: readonly TopoPoint[],
+  footRule: FootRule,
+  holds: readonly DetectedHold[],
+  options: {
+    footColors?: readonly string[] | null;
+    aspectRatio?: number;
+    rememberedFeet?: readonly TopoPoint[];
+  } = {},
+): ApplyFootRuleResult {
+  const hands = points.filter((pt) => pt.state !== 'foot');
+  const currentFeet = points.filter((pt) => pt.state === 'foot');
+  if (footRule === 'free') {
+    return {
+      points: hands.map((pt) => ({ ...pt })),
+      removedFeet: currentFeet.map((pt) => ({ ...pt })),
+    };
+  }
+
+  const holdById = new Map(holds.map((h) => [h.id, h]));
+  const fitsRule = (pt: TopoPoint): boolean => {
+    const hold = pt.hold_id ? holdById.get(pt.hold_id) : undefined;
+    if (!hold) return footRule === 'delimited' || footRule === 'color';
+    if (footRule === 'wooden') return hold.role === 'foot';
+    if (footRule === 'small') return isSmallFootHold(hold);
+    return true;
+  };
+  let paintIndex = 0;
+  const paint = (pt: TopoPoint): TopoPoint => {
+    const next = { ...pt, state: 'foot' as const };
+    const colors = options.footColors ?? [];
+    if (footRule === 'color' && colors.length > 0) {
+      // Identified holds carry no colour, so marked feet are painted cycling
+      // through the chosen colours to show the allowed set on the route.
+      next.color = colors[paintIndex++ % colors.length];
+    } else {
+      delete next.color;
+    }
+    return next;
+  };
+
+  let feet = (
+    currentFeet.length > 0 ? currentFeet : (options.rememberedFeet ?? [])
+  ).filter(fitsRule);
+
+  if (feet.length === 0 && holds.length > 0) {
+    const sequence = hands
+      .map((pt) => (pt.hold_id ? holdById.get(pt.hold_id) : undefined))
+      .filter((h): h is DetectedHold => !!h);
+    if (sequence.length >= 2) {
+      const startCount = Math.max(
+        1,
+        hands.filter((pt) => pt.state === 'start').length,
+      );
+      const plan = planFootSequence(
+        sequence,
+        holds,
+        [],
+        footRule,
+        startCount,
+        options.aspectRatio ?? 1,
+      );
+      const seen = new Set<string>();
+      feet = plan.steps
+        .filter((step) => {
+          if (seen.has(step.hold.id)) return false;
+          seen.add(step.hold.id);
+          return true;
+        })
+        .map((step) => ({
+          x: step.hold.x,
+          y: step.hold.y,
+          hold_id: step.hold.id,
+          state: 'foot' as const,
+          foot: step.foot,
+        }));
+    }
+  }
+
+  return {
+    points: [...hands.map((pt) => ({ ...pt })), ...feet.map(paint)],
+    removedFeet: [],
+  };
 }

@@ -397,6 +397,7 @@ export function cloneTopoPoint(point: TopoPoint): TopoPoint {
   if (point.hold_id !== undefined) cloned.hold_id = point.hold_id;
   if (point.hand !== undefined) cloned.hand = point.hand;
   if (point.foot !== undefined) cloned.foot = point.foot;
+  if (point.color !== undefined) cloned.color = point.color;
   return cloned;
 }
 

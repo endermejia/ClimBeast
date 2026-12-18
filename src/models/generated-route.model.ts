@@ -7,7 +7,7 @@ export type GeneratedRouteStatus = 'proposal' | 'validated' | 'discarded';
 export type IndoorRouteOrigin = 'manual' | 'generated';
 
 /** Foot rule the route was generated and must be climbed with. */
-export type FootRule = 'free' | 'delimited' | 'wooden' | 'small';
+export type FootRule = 'free' | 'delimited' | 'wooden' | 'small' | 'color';
 
 /** Default foot rule per route kind: traverses free, boulders delimited. */
 export function defaultFootRule(isTraverse: boolean): FootRule {
@@ -26,6 +26,8 @@ export interface GeneratedRouteMetadata {
   generator_version: string;
   target_grade: number;
   foot_rule: FootRule;
+  /** Chosen foot colours when foot_rule is 'color' (hex list, one or more). */
+  foot_colors?: string[] | null;
   wall_angle_degrees: number | null;
   estimated_difficulty: number | null;
   cheat_beta_risk: number | null;

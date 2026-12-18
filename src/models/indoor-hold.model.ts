@@ -49,6 +49,10 @@ export interface RouteGenerationConfig {
   footRuleBoulder?: FootRule;
   /** Foot rule for traverses. Defaults to free feet. */
   footRuleTraverse?: FootRule;
+  /** Foot colours for boulders when their foot rule is 'color'. */
+  footColorsBoulder?: string[] | null;
+  /** Foot colours for traverses when their foot rule is 'color'. */
+  footColorsTraverse?: string[] | null;
   /** Automatic calibration scale for this wall, from feedback and ascents. */
   calibrationScale?: number | null;
   /**

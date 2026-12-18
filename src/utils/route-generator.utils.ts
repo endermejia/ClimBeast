@@ -1150,6 +1150,8 @@ function selectFootHolds(
 
 export interface GenerationBodyOptions {
   footRule?: FootRule;
+  /** Foot colours when footRule is 'color' (one or more). */
+  footColors?: string[] | null;
   wallAngleDegrees?: number | null;
   /** Automatic calibration scale from feedback and ascents (1 = neutral). */
   calibrationScale?: number | null;
@@ -2282,8 +2284,22 @@ function finalizeCandidate(
           ? 'top'
           : 'neutral',
   }));
+  const footColors = body.footRule === 'color' ? (body.footColors ?? []) : [];
+  let footPaintIndex = 0;
+  const nextFootColor = (): string | undefined =>
+    footColors.length > 0
+      ? footColors[footPaintIndex++ % footColors.length]
+      : undefined;
   for (const foot of feet) {
-    rawPoints.push({ x: foot.x, y: foot.y, hold_id: foot.id, state: 'foot' });
+    rawPoints.push({
+      x: foot.x,
+      y: foot.y,
+      hold_id: foot.id,
+      state: 'foot',
+      ...(nextFootColor()
+        ? { color: footColors[(footPaintIndex - 1) % footColors.length] }
+        : {}),
+    });
   }
   if (isTraverse && feet.length === 0) {
     // Every traverse marks its feet with the foot colour only. Bucket feet
@@ -2300,6 +2316,9 @@ function finalizeCandidate(
         y: step.hold.y,
         hold_id: step.hold.id,
         state: 'foot',
+        ...(nextFootColor()
+          ? { color: footColors[(footPaintIndex - 1) % footColors.length] }
+          : {}),
       });
     }
   }
@@ -2337,6 +2356,7 @@ function buildMetadata(
     generator_version: GENERATOR_VERSION,
     target_grade: targetGrade,
     foot_rule: body.footRule ?? defaultFootRule(path.isTraverse ?? false),
+    foot_colors: body.footRule === 'color' ? (body.footColors ?? null) : null,
     wall_angle_degrees: body.wallAngleDegrees ?? null,
     estimated_difficulty: Number(candidate.estimatedDifficulty.toFixed(3)),
     cheat_beta_risk: Number(candidate.cheatBetaRisk.toFixed(3)),
@@ -2674,6 +2694,9 @@ export function generateSprayWallRoutes(
   const geometry = estimateWallGeometry(holds, aspect, config.wallHeightMeters);
   const bodyFor = (isTraverse: boolean): GenerationBodyOptions => ({
     footRule: isTraverse ? config.footRuleTraverse : config.footRuleBoulder,
+    footColors: isTraverse
+      ? config.footColorsTraverse
+      : config.footColorsBoulder,
     wallAngleDegrees: config.wallAngleDegrees,
     calibrationScale: config.calibrationScale,
   });
@@ -2883,6 +2906,7 @@ export interface SingleRouteGenerationOptions {
   /** Physical wall height in meters (typical gym range: 3.5–4.5 m, default 4.0). */
   wallHeightMeters?: number;
   footRule?: FootRule;
+  footColors?: string[] | null;
   wallAngleDegrees?: number | null;
   calibrationScale?: number | null;
 }
@@ -2910,6 +2934,7 @@ export function generateSingleSprayWallRoute(
   );
   const body: GenerationBodyOptions = {
     footRule: options.footRule ?? defaultFootRule(options.isTraverse),
+    footColors: options.footColors,
     wallAngleDegrees: options.wallAngleDegrees,
     calibrationScale: options.calibrationScale,
   };
