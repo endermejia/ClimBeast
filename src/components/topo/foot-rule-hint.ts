@@ -53,17 +53,33 @@ import {
         } @else {
           <tui-icon icon="@tui.footprints" class="shrink-0" />
         }
-        @for (chip of chips(); track chip.labelKey + (chip.color ?? '')) {
-          <span class="inline-flex items-center gap-1 whitespace-nowrap">
-            @if (chip.color) {
-              <span
-                class="inline-block w-2.5 h-2.5 rounded-full border border-black/25 shrink-0"
-                [style.background]="chip.color"
-                aria-hidden="true"
-              ></span>
-            }
-            {{ chip.labelKey | translate }}
-          </span>
+        @if (compact() && effective()?.rule === 'campus') {
+          <span class="whitespace-nowrap">{{
+            'autoRoutes.footShort.campus' | translate
+          }}</span>
+        } @else if (compact() && effective()?.rule === 'free') {
+          <span class="whitespace-nowrap">{{
+            'autoRoutes.footShort.free' | translate
+          }}</span>
+        } @else {
+          @for (chip of chips(); track chip.labelKey + (chip.color ?? '')) {
+            <span class="inline-flex items-center gap-1 whitespace-nowrap">
+              @if (chip.color) {
+                <span
+                  class="inline-block w-2.5 h-2.5 rounded-full border border-black/25 shrink-0"
+                  [style.background]="chip.color"
+                  [title]="chip.labelKey | translate"
+                  [attr.aria-label]="
+                    compact() ? (chip.labelKey | translate) : null
+                  "
+                  [attr.aria-hidden]="compact() ? null : true"
+                ></span>
+              }
+              @if (!compact() || !chip.color) {
+                {{ chip.labelKey | translate }}
+              }
+            </span>
+          }
         }
       </span>
     }
@@ -77,6 +93,8 @@ export class FootRuleHintComponent {
   readonly metadata = input<GeneratedRouteMetadata | null | undefined>(
     undefined,
   );
+  /** Compact button label: drops redundant "feet" prefix and renders color types as dots only. */
+  readonly compact = input(false);
 
   protected readonly effective = computed(
     () => this.resolved() ?? resolveFootRule(this.path(), this.metadata()),

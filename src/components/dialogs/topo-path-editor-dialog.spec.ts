@@ -735,13 +735,16 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
     const footerButtons = Array.from(
       el.querySelectorAll('footer.editor-footer button[tuiButton]'),
     );
-    // Foot rule on the left of the footer, cancel and create on the right.
-    expect(footerButtons).toHaveLength(3);
+    // Only cancel and create in the footer; no foot button there.
+    expect(footerButtons).toHaveLength(2);
+    expect(
+      el.querySelector('footer.editor-footer [data-foot-rule-button]'),
+    ).toBeNull();
     const footButton = el.querySelector(
-      'footer.editor-footer [data-foot-rule-button]',
-    );
+      '.canvas-area [data-foot-rule-indicator]',
+    ) as HTMLButtonElement | null;
     expect(footButton).not.toBeNull();
-    expect(footButton?.textContent).toContain('autoRoutes.footLabel');
+    expect(footButton?.tagName).toBe('BUTTON');
     const toolbar = el.querySelector('[data-single-route-toolbar]');
     expect(toolbar?.querySelector('tui-segmented')).not.toBeNull();
     expect(toolbar?.querySelector('[data-foot-rule-button]')).toBeNull();
@@ -750,11 +753,11 @@ describe('TopoPathEditorDialogComponent - deleting paths', () => {
 
     // Foot panel: four options, and the by-type list scrolls inside a
     // tui-scrollbar (faded at the bottom) with Apply outside the fade.
-    (footButton as HTMLButtonElement).click();
+    footButton?.click();
     fixture.detectChanges();
     expect(el.querySelector('[data-foot-option="free"]')).not.toBeNull();
     expect(el.querySelector('[data-foot-option="marked"]')).not.toBeNull();
-    // Campus option with crossed foot, plus the on-canvas rule indicator.
+    // Campus option with crossed foot, plus the on-canvas rule indicator button.
     const campus = el.querySelector('[data-foot-option="campus"]');
     expect(campus).not.toBeNull();
     expect(campus?.querySelector('.campus-icon')).not.toBeNull();

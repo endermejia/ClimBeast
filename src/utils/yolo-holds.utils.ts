@@ -245,6 +245,9 @@ export interface CalibratedHoldOverlayItem {
   dash: string | null;
   label: string;
   fontSize: number;
+  labelX: number;
+  labelY: number;
+  labelFontSize: number;
   circleOpacity: number;
   labelOpacity: number;
 }
@@ -252,12 +255,16 @@ export interface CalibratedHoldOverlayItem {
 /**
  * Computes SVG overlay items for displaying a board's detected holds along
  * with their effective calibration (difficulty 1-5 or foot-only).
+ * When `offsetUsedLabels` is true (e.g. while editing a traverse), labels on
+ * holds used by the route are shifted to the top-right edge of the circle so
+ * they don't collide with the centered traverse move number.
  */
 export function computeCalibratedHoldOverlayItems(
   holds: readonly DetectedHold[],
   viewWidth: number,
   viewHeight: number,
   usedPoints?: readonly { x: number; y: number }[],
+  offsetUsedLabels = false,
 ): CalibratedHoldOverlayItem[] {
   if (viewWidth <= 0 || viewHeight <= 0 || holds.length === 0) return [];
   const scaleRef = Math.min(viewWidth, viewHeight);
@@ -291,16 +298,29 @@ export function computeCalibratedHoldOverlayItems(
       usedPoints!.some(
         (pt) => Math.hypot(hold.x - pt.x, hold.y - pt.y) <= matchThreshold,
       );
+    const cx = Math.round(hold.x * viewWidth);
+    const cy = Math.round(hold.y * viewHeight);
+    const shouldOffset = offsetUsedLabels && hasUsedPoints && isUsed;
+    const labelFontSize = shouldOffset
+      ? Number(Math.max(7, fontSize * 0.8).toFixed(1))
+      : fontSize;
+    const labelX = shouldOffset ? Math.round(cx + r * 0.78) : cx;
+    const labelY = shouldOffset
+      ? Number((cy - r * 0.78 + labelFontSize * 0.35).toFixed(1))
+      : Number((cy + fontSize * 0.35).toFixed(1));
     return {
       id: hold.id,
-      cx: Math.round(hold.x * viewWidth),
-      cy: Math.round(hold.y * viewHeight),
+      cx,
+      cy,
       r,
       stroke,
       strokeW,
       dash: isFoot ? '6 4' : null,
       label,
       fontSize,
+      labelX,
+      labelY,
+      labelFontSize,
       circleOpacity: isUsed ? 0.85 : 0.3,
       labelOpacity: isUsed ? 0.9 : 0.55,
     };

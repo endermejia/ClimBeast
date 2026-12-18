@@ -13,11 +13,18 @@ import { FootRuleHintComponent } from './foot-rule-hint';
 @Component({
   standalone: true,
   imports: [FootRuleHintComponent],
-  template: ` <app-foot-rule-hint [resolved]="resolved()" [path]="path()" /> `,
+  template: `
+    <app-foot-rule-hint
+      [resolved]="resolved()"
+      [path]="path()"
+      [compact]="compact()"
+    />
+  `,
 })
 class TestHostComponent {
   resolved = signal<ResolvedFootRule | null>(null);
   path = signal<TopoPath | null>(null);
+  compact = signal(false);
 }
 
 describe('FootRuleHintComponent', () => {
@@ -77,5 +84,33 @@ describe('FootRuleHintComponent', () => {
       } as TopoPath),
     });
     expect(el.textContent).toContain('autoRoutes.footRule.small');
+  });
+
+  it('uses short labels and color dots only in compact mode', () => {
+    const campus = render({
+      compact: signal(true),
+      resolved: signal({ rule: 'campus', footTypes: [] } as ResolvedFootRule),
+    });
+    expect(campus.querySelector('.campus-icon')).not.toBeNull();
+    expect(campus.textContent).toContain('autoRoutes.footShort.campus');
+
+    const free = render({
+      compact: signal(true),
+      resolved: signal({ rule: 'free', footTypes: [] } as ResolvedFootRule),
+    });
+    expect(free.textContent).toContain('autoRoutes.footShort.free');
+
+    const byType = render({
+      compact: signal(true),
+      resolved: signal({
+        rule: 'type',
+        footTypes: ['wooden', '#3B82F6'],
+      } as ResolvedFootRule),
+    });
+    expect(byType.textContent).toContain('autoRoutes.footRule.wooden');
+    expect(byType.textContent).not.toContain('autoRoutes.footOnly.blue');
+    expect(
+      byType.querySelector('[aria-label="autoRoutes.footOnly.blue"]'),
+    ).not.toBeNull();
   });
 });

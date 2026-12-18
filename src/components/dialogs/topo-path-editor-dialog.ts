@@ -1,4 +1,5 @@
 import { CdkDragDrop, moveItemInArray } from '@angular/cdk/drag-drop';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   AfterViewInit,
   ChangeDetectorRef,
@@ -15,6 +16,7 @@ import { FormsModule } from '@angular/forms';
 
 import {
   TuiButton,
+  TuiDataList,
   TuiDialogContext,
   TuiDialogService,
   TuiDropdown,
@@ -213,11 +215,13 @@ const POINT_STATE_OPTIONS: readonly {
     FootRuleHintComponent,
     FormsModule,
     GradeComponent,
+    NgTemplateOutlet,
     TopoPathEditorSidebarComponent,
     TopoPathEditorSvgComponent,
     TranslateModule,
     TuiButton,
     TuiChevron,
+    TuiDataList,
     TuiDataListWrapper,
     TuiDropdown,
     TuiIcon,
@@ -240,43 +244,17 @@ const POINT_STATE_OPTIONS: readonly {
         <div
           class="shrink-0 grid grid-cols-2 gap-2 w-full px-3 py-2 md:flex md:justify-center md:gap-3 border-b border-(--tui-border-normal) bg-(--tui-background-base)"
         >
-          <tui-textfield
-            tuiChevron
-            [stringify]="aiGradeStringify"
-            [content]="gradeOptionTpl"
-            class="w-full min-w-0 md:w-48"
-          >
-            <label tuiLabel for="quick-ai-grade">{{
-              'autoRoutes.approxGrade' | translate
-            }}</label>
-            <input
-              tuiSelect
-              id="quick-ai-grade"
-              [ngModel]="aiGrade()"
-              (ngModelChange)="onQuickAiGradeChange($event)"
-            />
-            <tui-data-list-wrapper
-              *tuiDropdown
-              new
-              [items]="aiGradeValues"
-              [itemContent]="gradeOptionTpl"
-            />
-          </tui-textfield>
-
-          <tui-textfield class="w-full min-w-0 md:w-48">
-            <label tuiLabel for="quick-ai-moves">{{
-              'autoRoutes.movesCount' | translate
-            }}</label>
-            <input
-              tuiInputNumber
-              id="quick-ai-moves"
-              [min]="selectedRouteIsTraverse() ? 5 : 3"
-              [max]="25"
-              [step]="1"
-              [ngModel]="aiMovesCount()"
-              (ngModelChange)="onQuickAiMovesChange($event)"
-            />
-          </tui-textfield>
+          <ng-container
+            *ngTemplateOutlet="
+              aiGradeMovesTpl;
+              context: {
+                idPrefix: 'quick-ai',
+                fieldClass: 'w-full min-w-0 md:w-48',
+                isTraverse: selectedRouteIsTraverse(),
+                instant: true,
+              }
+            "
+          />
         </div>
       }
 
@@ -314,7 +292,6 @@ const POINT_STATE_OPTIONS: readonly {
             (clearAllPaths)="clearAllPaths()"
             (routeUnlink)="unlinkRoute($event.route, $event.event)"
             (traverseChange)="setSelectedRouteIsTraverse($event)"
-            (footRuleClick)="toggleFootPanel()"
             (lineWidthChange)="lineWidth.set($event)"
           />
 
@@ -330,23 +307,114 @@ const POINT_STATE_OPTIONS: readonly {
 
         <!-- ── CANVAS AREA ── -->
         <div class="canvas-area" #editorArea>
+          <!-- Staff-only (admin / gym admin / routesetter) AI holds dropdown at top-left -->
+          @if (
+            canShowCalibrationMenu() &&
+            !loading() &&
+            (!isSingleRouteMode() || singleRouteStep() === 'draw')
+          ) {
+            <div
+              class="absolute top-3 left-3 z-30"
+              data-admin-calibration-controls
+              (mousedown.zoneless)="$event.stopPropagation()"
+              (touchstart.zoneless)="$event.stopPropagation()"
+            >
+              <button
+                tuiIconButton
+                type="button"
+                size="s"
+                appearance="accent"
+                iconStart="@tui.sparkles"
+                data-calibration-menu-trigger
+                [tuiDropdown]="calibrationMenu"
+                [(tuiDropdownOpen)]="calibrationMenuOpen"
+                [title]="'autoRoutes.detectHolds' | translate"
+                [attr.aria-label]="'autoRoutes.detectHolds' | translate"
+              >
+                {{ 'autoRoutes.detectHolds' | translate }}
+              </button>
+              <ng-template #calibrationMenu>
+                <tui-data-list size="s">
+                  @if (canShowCalibratedHoldsOverlay()) {
+                    <button
+                      tuiOption
+                      type="button"
+                      data-toggle-calibrated-holds
+                      (click)="
+                        toggleCalibratedHolds(); calibrationMenuOpen.set(false)
+                      "
+                    >
+                      <tui-icon
+                        [icon]="
+                          showCalibratedHolds() ? '@tui.eye-off' : '@tui.eye'
+                        "
+                        class="mr-2"
+                      />
+                      {{
+                        (showCalibratedHolds()
+                          ? 'autoRoutes.hideHolds'
+                          : 'autoRoutes.showHolds'
+                        ) | translate
+                      }}
+                    </button>
+                  }
+                  @if (canOpenHoldDetection()) {
+                    <button
+                      tuiOption
+                      type="button"
+                      data-open-hold-detection
+                      (click)="
+                        calibrationMenuOpen.set(false); openHoldDetection()
+                      "
+                    >
+                      <tui-icon icon="@tui.scan-search" class="mr-2" />
+                      {{ 'autoRoutes.detectHolds' | translate }}
+                    </button>
+                  }
+                </tui-data-list>
+              </ng-template>
+            </div>
+          }
+
           @if (context.data.isIndoor && selectedRoute()) {
             <div
-              class="absolute top-3 left-3 z-20 pointer-events-none rounded-full bg-(--tui-background-base) border border-(--tui-border-normal) shadow px-3 py-1.5 text-sm font-semibold"
-              data-foot-rule-indicator
+              class="absolute bottom-4 left-3 z-30"
+              (mousedown.zoneless)="$event.stopPropagation()"
+              (touchstart.zoneless)="$event.stopPropagation()"
             >
-              <app-foot-rule-hint
-                [resolved]="{
-                  rule: aiFootRule(),
-                  footTypes: aiFootTypes(),
-                }"
-              />
-              @if (aiFootRule() === 'marked') {
-                <span class="inline-flex items-center gap-1.5">
-                  <tui-icon icon="@tui.footprints" />
-                  {{ 'autoRoutes.footMarked' | translate }}
-                </span>
-              }
+              <button
+                tuiButton
+                type="button"
+                size="s"
+                [appearance]="showFootPanel() ? 'primary' : 'primary-grayscale'"
+                data-foot-rule-indicator
+                data-foot-rule-button
+                [title]="
+                  ('autoRoutes.footLabel' | translate) +
+                  ': ' +
+                  (footSelectionLabelKey() | translate)
+                "
+                [attr.aria-label]="
+                  ('autoRoutes.footLabel' | translate) +
+                  ': ' +
+                  (footSelectionLabelKey() | translate)
+                "
+                (click)="toggleFootPanel($event)"
+              >
+                <app-foot-rule-hint
+                  [compact]="true"
+                  [resolved]="{
+                    rule: aiFootRule(),
+                    footTypes: aiFootTypes(),
+                  }"
+                />
+                @if (aiFootRule() === 'marked') {
+                  <span class="inline-flex items-center gap-1.5">
+                    <tui-icon icon="@tui.footprints" />
+                    {{ 'autoRoutes.footShort.marked' | translate }}
+                  </span>
+                }
+              </button>
             </div>
           }
           <div
@@ -393,10 +461,10 @@ const POINT_STATE_OPTIONS: readonly {
                     [attr.opacity]="h.circleOpacity"
                   />
                   <text
-                    [attr.x]="h.cx"
-                    [attr.y]="h.cy + h.fontSize * 0.35"
+                    [attr.x]="h.labelX"
+                    [attr.y]="h.labelY"
                     text-anchor="middle"
-                    [attr.font-size]="h.fontSize"
+                    [attr.font-size]="h.labelFontSize"
                     font-weight="bold"
                     fill="#ffffff"
                     stroke="#000000"
@@ -610,20 +678,6 @@ const POINT_STATE_OPTIONS: readonly {
                   </button>
                 </tui-segmented>
               }
-              @if (!isQuickAiMode() && canUseAiRouteGenerator()) {
-                <button
-                  tuiIconButton
-                  type="button"
-                  size="xs"
-                  iconStart="@tui.sparkles"
-                  [appearance]="showAiPanel() ? 'primary' : 'flat'"
-                  [title]="'autoRoutes.singleAiTitle' | translate"
-                  [attr.aria-label]="'autoRoutes.singleAiTitle' | translate"
-                  (click)="toggleAiPanel()"
-                >
-                  {{ 'autoRoutes.singleAiTitle' | translate }}
-                </button>
-              }
               <span
                 class="h-4 w-px bg-(--tui-border-normal) mx-0.5"
                 aria-hidden="true"
@@ -706,11 +760,16 @@ const POINT_STATE_OPTIONS: readonly {
             </div>
           }
 
-          <!-- Floating AI trigger in standard editor mode when an indoor route is selected.
+          <!-- Floating AI trigger in standard & single-route modes (hidden in quickAiMode which has the roll button here).
                Wrapped in a positioned div because Taiga's [tuiButton] forces position: relative. -->
-          @if (!isSingleRouteMode() && canUseAiRouteGenerator() && !loading()) {
+          @if (
+            !isQuickAiMode() &&
+            (!isSingleRouteMode() || singleRouteStep() === 'draw') &&
+            canUseAiRouteGenerator() &&
+            !loading()
+          ) {
             <div
-              class="absolute top-3 right-3 z-30"
+              class="absolute bottom-4 right-3 z-30"
               (mousedown.zoneless)="$event.stopPropagation()"
               (touchstart.zoneless)="$event.stopPropagation()"
             >
@@ -718,57 +777,11 @@ const POINT_STATE_OPTIONS: readonly {
                 tuiButton
                 type="button"
                 size="s"
-                [appearance]="showAiPanel() ? 'primary' : 'secondary'"
+                [appearance]="showAiPanel() ? 'primary' : 'accent'"
                 iconStart="@tui.sparkles"
                 (click)="toggleAiPanel()"
               >
-                {{ 'autoRoutes.singleAiTitle' | translate }}
-              </button>
-            </div>
-          }
-
-          <!-- Admin-only floating calibration controls (outside the drawing toolbar) -->
-          @if (
-            canShowCalibratedHoldsOverlay() &&
-            !loading() &&
-            (!isSingleRouteMode() || singleRouteStep() === 'draw')
-          ) {
-            <div
-              class="absolute bottom-4 left-3 z-30 flex flex-col items-start gap-1.5"
-              data-admin-calibration-controls
-              (mousedown.zoneless)="$event.stopPropagation()"
-              (touchstart.zoneless)="$event.stopPropagation()"
-            >
-              @if (showCalibratedHolds() && canOpenHoldDetection()) {
-                <button
-                  tuiButton
-                  type="button"
-                  size="s"
-                  appearance="accent"
-                  iconStart="@tui.scan-search"
-                  data-open-hold-detection
-                  (click)="openHoldDetection()"
-                >
-                  {{ 'autoRoutes.detectHolds' | translate }}
-                </button>
-              }
-              <button
-                tuiButton
-                type="button"
-                size="s"
-                appearance="primary-grayscale"
-                [iconStart]="
-                  showCalibratedHolds() ? '@tui.eye-off' : '@tui.eye'
-                "
-                data-toggle-calibrated-holds
-                (click)="toggleCalibratedHolds()"
-              >
-                {{
-                  (showCalibratedHolds()
-                    ? 'autoRoutes.hideHolds'
-                    : 'autoRoutes.showHolds'
-                  ) | translate
-                }}
+                {{ 'autoRoutes.generateSingleAction' | translate }}
               </button>
             </div>
           }
@@ -776,7 +789,7 @@ const POINT_STATE_OPTIONS: readonly {
           <!-- Floating AI single-route generator panel -->
           @if (showAiPanel() && canUseAiRouteGenerator() && !loading()) {
             <div
-              class="absolute top-14 right-3 z-40 w-[min(20rem,calc(100%-1.5rem))] rounded-2xl bg-(--tui-background-base)/95 backdrop-blur-md border border-(--tui-border-normal) shadow-xl p-3 flex flex-col gap-2.5"
+              class="absolute bottom-16 right-3 z-40 w-[min(20rem,calc(100%-1.5rem))] rounded-2xl bg-(--tui-background-base)/95 backdrop-blur-md border border-(--tui-border-normal) shadow-xl p-3 flex flex-col gap-2.5"
               (mousedown.zoneless)="$event.stopPropagation()"
               (touchstart.zoneless)="$event.stopPropagation()"
               (click.zoneless)="$event.stopPropagation()"
@@ -785,7 +798,7 @@ const POINT_STATE_OPTIONS: readonly {
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold flex items-center gap-1.5">
                   <tui-icon icon="@tui.sparkles" class="text-sm" />
-                  {{ 'autoRoutes.singleAiTitle' | translate }}
+                  {{ 'autoRoutes.generateSingleAction' | translate }}
                 </span>
                 <button
                   tuiIconButton
@@ -800,42 +813,17 @@ const POINT_STATE_OPTIONS: readonly {
               </div>
 
               <div class="grid grid-cols-2 gap-2">
-                <tui-textfield
-                  tuiChevron
-                  [stringify]="aiGradeStringify"
-                  [content]="gradeOptionTpl"
-                >
-                  <label tuiLabel for="ai-single-grade">{{
-                    'autoRoutes.approxGrade' | translate
-                  }}</label>
-                  <input
-                    tuiSelect
-                    id="ai-single-grade"
-                    [ngModel]="aiGrade()"
-                    (ngModelChange)="aiGrade.set($event)"
-                  />
-                  <tui-data-list-wrapper
-                    *tuiDropdown
-                    new
-                    [items]="aiGradeValues"
-                    [itemContent]="gradeOptionTpl"
-                  />
-                </tui-textfield>
-
-                <tui-textfield>
-                  <label tuiLabel for="ai-single-moves">{{
-                    'autoRoutes.movesCount' | translate
-                  }}</label>
-                  <input
-                    tuiInputNumber
-                    id="ai-single-moves"
-                    [min]="aiIsTraverse() ? 5 : 3"
-                    [max]="25"
-                    [step]="1"
-                    [ngModel]="aiMovesCount()"
-                    (ngModelChange)="onAiMovesChange($event)"
-                  />
-                </tui-textfield>
+                <ng-container
+                  *ngTemplateOutlet="
+                    aiGradeMovesTpl;
+                    context: {
+                      idPrefix: 'ai-single',
+                      fieldClass: '',
+                      isTraverse: aiIsTraverse(),
+                      instant: false,
+                    }
+                  "
+                />
               </div>
 
               <div class="flex items-center gap-2">
@@ -861,29 +849,6 @@ const POINT_STATE_OPTIONS: readonly {
                     <span>{{ 'topos.editor.traverse' | translate }}</span>
                   </button>
                 </tui-segmented>
-                <button
-                  tuiButton
-                  type="button"
-                  size="s"
-                  [appearance]="showFootPanel() ? 'primary' : 'flat'"
-                  iconStart="@tui.footprints"
-                  data-foot-rule-button
-                  [title]="
-                    ('autoRoutes.footLabel' | translate) +
-                    ': ' +
-                    (footSelectionLabelKey() | translate)
-                  "
-                  [attr.aria-label]="
-                    ('autoRoutes.footLabel' | translate) +
-                    ': ' +
-                    (footSelectionLabelKey() | translate)
-                  "
-                  (click)="toggleFootPanel()"
-                >
-                  <span class="hidden sm:inline">{{
-                    'autoRoutes.footLabel' | translate
-                  }}</span>
-                </button>
               </div>
 
               <button
@@ -1086,190 +1051,132 @@ const POINT_STATE_OPTIONS: readonly {
 
       <!-- ═══════════════════════ FOOTER ═══════════════════════ -->
       <footer class="editor-footer">
-        @if (isQuickAiMode()) {
+        @if (isSingleRouteMode()) {
           <div class="footer-actions-left">
-            @if (context.data.isIndoor) {
-              <span class="sm:hidden">
-                <button
-                  tuiIconButton
-                  type="button"
-                  size="m"
-                  iconStart="@tui.footprints"
-                  [appearance]="showFootPanel() ? 'primary' : 'secondary'"
-                  [title]="
-                    ('autoRoutes.footLabel' | translate) +
-                    ': ' +
-                    (footSelectionLabelKey() | translate)
-                  "
-                  [attr.aria-label]="
-                    ('autoRoutes.footLabel' | translate) +
-                    ': ' +
-                    (footSelectionLabelKey() | translate)
-                  "
-                  (click)="toggleFootPanel()"
-                >
-                  {{ 'autoRoutes.footLabel' | translate }}
-                </button>
-              </span>
-              <span class="hidden sm:inline-flex">
-                <button
-                  tuiButton
-                  type="button"
-                  size="m"
-                  iconStart="@tui.footprints"
-                  data-foot-rule-button
-                  [appearance]="showFootPanel() ? 'primary' : 'secondary'"
-                  [title]="
-                    ('autoRoutes.footLabel' | translate) +
-                    ': ' +
-                    (footSelectionLabelKey() | translate)
-                  "
-                  [attr.aria-label]="
-                    ('autoRoutes.footLabel' | translate) +
-                    ': ' +
-                    (footSelectionLabelKey() | translate)
-                  "
-                  (click)="toggleFootPanel()"
-                >
-                  {{ 'autoRoutes.footLabel' | translate }}
-                </button>
-              </span>
-            }
-          </div>
-          <div class="footer-actions-right">
-            <button
-              tuiButton
-              type="button"
-              appearance="flat"
-              size="m"
-              [disabled]="loading()"
-              (click)="close()"
-            >
-              {{ 'cancel' | translate }}
-            </button>
-            @if (canCreateQuickRoute()) {
-              <button
-                tuiButton
-                type="button"
-                appearance="primary"
-                size="m"
-                [disabled]="loading() || draftPointCount() < 2"
-                (click)="saveAll()"
+            @if (!isQuickAiMode() && !context.data.isIndoor) {
+              <div
+                class="text-xs font-medium text-(--tui-text-secondary) truncate"
               >
-                {{ 'create' | translate }}
-              </button>
+                @if (draftPointCount() >= 2) {
+                  {{
+                    'topos.editor.pointsCount'
+                      | translate: { count: draftPointCount() }
+                  }}
+                } @else {
+                  {{ 'topos.editor.drawAtLeastOnePoint' | translate }}
+                }
+              </div>
             }
           </div>
         } @else {
-          @if (isSingleRouteMode()) {
-            <div class="footer-actions-left">
-              @if (context.data.isIndoor) {
-                <span class="sm:hidden">
-                  <button
-                    tuiIconButton
-                    type="button"
-                    size="m"
-                    iconStart="@tui.footprints"
-                    [appearance]="showFootPanel() ? 'primary' : 'secondary'"
-                    [title]="
-                      ('autoRoutes.footLabel' | translate) +
-                      ': ' +
-                      (footSelectionLabelKey() | translate)
-                    "
-                    [attr.aria-label]="
-                      ('autoRoutes.footLabel' | translate) +
-                      ': ' +
-                      (footSelectionLabelKey() | translate)
-                    "
-                    (click)="toggleFootPanel()"
-                  >
-                    {{ 'autoRoutes.footLabel' | translate }}
-                  </button>
-                </span>
-                <span class="hidden sm:inline-flex">
-                  <button
-                    tuiButton
-                    type="button"
-                    size="m"
-                    iconStart="@tui.footprints"
-                    data-foot-rule-button
-                    [appearance]="showFootPanel() ? 'primary' : 'secondary'"
-                    [title]="
-                      ('autoRoutes.footLabel' | translate) +
-                      ': ' +
-                      (footSelectionLabelKey() | translate)
-                    "
-                    [attr.aria-label]="
-                      ('autoRoutes.footLabel' | translate) +
-                      ': ' +
-                      (footSelectionLabelKey() | translate)
-                    "
-                    (click)="toggleFootPanel()"
-                  >
-                    {{ 'autoRoutes.footLabel' | translate }}
-                  </button>
-                </span>
-              } @else {
-                <div
-                  class="text-xs font-medium text-(--tui-text-secondary) truncate"
-                >
-                  @if (draftPointCount() >= 2) {
-                    {{
-                      'topos.editor.pointsCount'
-                        | translate: { count: draftPointCount() }
-                    }}
-                  } @else {
-                    {{ 'topos.editor.drawAtLeastOnePoint' | translate }}
-                  }
-                </div>
-              }
-            </div>
-          } @else {
-            <div class="footer-actions-left xl:hidden!">
-              <button
-                tuiIconButton
-                appearance="flat"
-                size="m"
-                class="xl:hidden!"
-                type="button"
-                [iconStart]="sidebarOpen() ? '@tui.x' : '@tui.list'"
-                [attr.aria-label]="
-                  (sidebarOpen() ? 'close' : 'routes') | translate
-                "
-                (click)="toggleSidebar()"
-              >
-                {{ (sidebarOpen() ? 'close' : 'routes') | translate }}
-              </button>
-            </div>
-          }
-
-          <div class="footer-actions-right">
+          <div class="footer-actions-left xl:hidden!">
             <button
-              tuiButton
-              type="button"
+              tuiIconButton
               appearance="flat"
               size="m"
-              [disabled]="loading()"
-              (click)="close()"
+              class="xl:hidden!"
+              type="button"
+              [iconStart]="sidebarOpen() ? '@tui.x' : '@tui.list'"
+              [attr.aria-label]="
+                (sidebarOpen() ? 'close' : 'routes') | translate
+              "
+              (click)="toggleSidebar()"
             >
-              {{ 'cancel' | translate }}
+              {{ (sidebarOpen() ? 'close' : 'routes') | translate }}
             </button>
+          </div>
+        }
+
+        <div class="footer-actions-right">
+          <button
+            tuiButton
+            type="button"
+            appearance="flat"
+            size="m"
+            [disabled]="loading()"
+            (click)="close()"
+          >
+            {{ 'cancel' | translate }}
+          </button>
+          @if (!isQuickAiMode() || canCreateQuickRoute()) {
             <button
               tuiButton
               type="button"
               appearance="primary"
               size="m"
-              [iconEnd]="isSingleRouteMode() ? '@tui.arrow-right' : ''"
+              [iconEnd]="
+                isSingleRouteMode() && !isQuickAiMode()
+                  ? '@tui.arrow-right'
+                  : ''
+              "
               [disabled]="
                 loading() || (isSingleRouteMode() && draftPointCount() < 2)
               "
               (click)="saveAll()"
             >
-              {{ (isSingleRouteMode() ? 'next' : 'save') | translate }}
+              {{
+                (isQuickAiMode()
+                  ? 'create'
+                  : isSingleRouteMode()
+                    ? 'next'
+                    : 'save'
+                ) | translate
+              }}
             </button>
-          </div>
-        }
+          }
+        </div>
       </footer>
+
+      <!-- Shared AI grade + moves inputs (used in Quick AI bar and floating AI panel) -->
+      <ng-template
+        #aiGradeMovesTpl
+        let-idPrefix="idPrefix"
+        let-fieldClass="fieldClass"
+        let-isTraverse="isTraverse"
+        let-instant="instant"
+      >
+        <tui-textfield
+          tuiChevron
+          [stringify]="aiGradeStringify"
+          [content]="gradeOptionTpl"
+          [class]="fieldClass"
+        >
+          <label tuiLabel [for]="idPrefix + '-grade'">{{
+            'autoRoutes.approxGrade' | translate
+          }}</label>
+          <input
+            tuiSelect
+            [id]="idPrefix + '-grade'"
+            [ngModel]="aiGrade()"
+            (ngModelChange)="
+              instant ? onQuickAiGradeChange($event) : aiGrade.set($event)
+            "
+          />
+          <tui-data-list-wrapper
+            *tuiDropdown
+            new
+            [items]="aiGradeValues"
+            [itemContent]="gradeOptionTpl"
+          />
+        </tui-textfield>
+
+        <tui-textfield [class]="fieldClass">
+          <label tuiLabel [for]="idPrefix + '-moves'">{{
+            'autoRoutes.movesCount' | translate
+          }}</label>
+          <input
+            tuiInputNumber
+            [id]="idPrefix + '-moves'"
+            [min]="isTraverse ? 5 : 3"
+            [max]="25"
+            [step]="1"
+            [ngModel]="aiMovesCount()"
+            (ngModelChange)="
+              instant ? onQuickAiMovesChange($event) : onAiMovesChange($event)
+            "
+          />
+        </tui-textfield>
+      </ng-template>
 
       <!-- Foot-rule bottom sheet: large touch targets, mobile friendly -->
       @if (showFootPanel() && context.data.isIndoor) {
@@ -1284,7 +1191,9 @@ const POINT_STATE_OPTIONS: readonly {
           role="presentation"
         >
           <div
-            class="absolute inset-x-0 bottom-0 sm:inset-x-auto sm:left-4 sm:bottom-20 sm:w-96 rounded-t-3xl sm:rounded-3xl bg-(--tui-background-base) border border-(--tui-border-normal) shadow-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-2 max-h-[85dvh] overflow-y-auto"
+            class="absolute bottom-16 left-3 w-[min(24rem,calc(100vw-1.5rem))] rounded-3xl bg-(--tui-background-base) border border-(--tui-border-normal) shadow-2xl p-4 flex flex-col gap-2 max-h-[calc(100dvh-5rem)] overflow-y-auto"
+            [style.bottom.px]="footPanelAnchor()?.bottom ?? null"
+            [style.left.px]="footPanelAnchor()?.left ?? null"
             (click)="$event.stopPropagation()"
             (keydown.escape)="showFootPanel.set(false)"
             role="dialog"
@@ -2054,13 +1963,22 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.selectedRoute() !== null,
   );
 
+  private readonly isIndoorStaff = computed(
+    () =>
+      this.authState.isAdmin() ||
+      Boolean(
+        this.authState.canCreateIndoorInCenter?.(this.context.data.centerId),
+      ),
+  );
+
   protected readonly canShowCalibratedHoldsOverlay = computed(
     () =>
-      this.authState.isAdmin() &&
+      this.isIndoorStaff() &&
       Boolean(this.context.data.isIndoor) &&
       this.effectiveAiHolds().length > 0,
   );
 
+  protected readonly calibrationMenuOpen = signal(false);
   protected readonly showCalibratedHolds = signal(false);
 
   protected readonly calibratedHoldsOverlay = computed(() => {
@@ -2074,6 +1992,7 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
       this.width(),
       this.height(),
       usedPoints,
+      this.selectedRouteIsTraverse(),
     );
   });
 
@@ -2220,8 +2139,13 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
 
   protected readonly canOpenHoldDetection = computed(
     () =>
-      this.canShowCalibratedHoldsOverlay() &&
+      this.isIndoorStaff() &&
+      Boolean(this.context.data.isIndoor) &&
       Boolean(this.context.data.centerId && this.context.data.topoId),
+  );
+
+  protected readonly canShowCalibrationMenu = computed(
+    () => this.canShowCalibratedHoldsOverlay() || this.canOpenHoldDetection(),
   );
 
   protected toggleCalibratedHolds(): void {
@@ -2263,10 +2187,32 @@ export class TopoPathEditorDialogComponent implements AfterViewInit {
   protected readonly footColorOptions = INDOOR_ROUTE_COLORS_LIST;
   protected readonly showFootPanel = signal(false);
   protected readonly footPanelLevel = signal<'root' | 'type'>('root');
+  protected readonly footPanelAnchor = signal<{
+    bottom: number;
+    left: number;
+  } | null>(null);
 
-  protected toggleFootPanel(): void {
+  protected toggleFootPanel(event?: MouseEvent): void {
     this.footPanelLevel.set('root');
-    this.showFootPanel.update((v) => !v);
+    const next = !this.showFootPanel();
+    if (next) {
+      const target = event?.currentTarget as HTMLElement | null;
+      const rect = target?.getBoundingClientRect();
+      if (rect && rect.top > 0) {
+        const panelWidth = Math.min(384, window.innerWidth - 24);
+        const left = Math.max(
+          12,
+          Math.min(rect.left, window.innerWidth - panelWidth - 12),
+        );
+        this.footPanelAnchor.set({
+          bottom: Math.round(window.innerHeight - rect.top + 8),
+          left,
+        });
+      } else {
+        this.footPanelAnchor.set(null);
+      }
+    }
+    this.showFootPanel.set(next);
   }
 
   /** Feet removed by the free rule, per route, to restore them in-session. */

@@ -386,21 +386,6 @@ import { RoutePathMeta } from './topo-path-editor.utils';
                 <span>{{ 'topos.editor.traverse' | translate }}</span>
               </button>
             </tui-segmented>
-            <button
-              tuiButton
-              type="button"
-              size="s"
-              appearance="flat"
-              iconStart="@tui.footprints"
-              data-foot-rule-button
-              [title]="'autoRoutes.footLabel' | translate"
-              [attr.aria-label]="'autoRoutes.footLabel' | translate"
-              (click)="footRuleClick.emit()"
-            >
-              <span class="hidden sm:inline">{{
-                'autoRoutes.footLabel' | translate
-              }}</span>
-            </button>
           </div>
         }
 
@@ -751,7 +736,6 @@ export class TopoPathEditorSidebarComponent {
   readonly clearAllPaths = output<void>();
   readonly routeUnlink = output<{ route: TopoRouteWithRoute; event: Event }>();
   readonly traverseChange = output<boolean>();
-  readonly footRuleClick = output<void>();
   readonly lineWidthChange = output<number>();
 
   protected readonly hasAnyPath = computed(() => {

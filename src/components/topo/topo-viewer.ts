@@ -21,7 +21,7 @@ import { TranslatePipe } from '@ngx-translate/core';
 import type { TopoRouteWithRoute } from '../../models';
 
 import { IconSrcPipe } from '../../pipes';
-import { isRouteClimbed } from '../../utils';
+import { isRouteClimbed, resolveFootRule } from '../../utils';
 
 import { ZoomPanController } from '../../utils/zoom-pan.controller';
 import {
@@ -33,6 +33,7 @@ import { IS_BROWSER } from '../../app/is-browser';
 
 import { GradeComponent } from '../ui/avatar-grade';
 
+import { FootRuleHintComponent } from './foot-rule-hint';
 import {
   RenderedRoute,
   TopoRouteRendererComponent,
@@ -41,6 +42,7 @@ import {
 @Component({
   selector: 'app-topo-viewer',
   imports: [
+    FootRuleHintComponent,
     GradeComponent,
     IconSrcPipe,
     TopoRouteRendererComponent,
@@ -115,6 +117,18 @@ import {
           </div>
         </div>
       }
+      @if (selectedFootRule(); as foot) {
+        <div
+          class="absolute bottom-3 left-3 z-20 pointer-events-none rounded-xl bg-black/80 text-white px-3 py-1.5 text-sm font-semibold shadow-lg inline-flex items-center gap-1.5"
+          data-foot-rule-indicator
+        >
+          <app-foot-rule-hint [compact]="true" [resolved]="foot" />
+          @if (foot.rule === 'marked') {
+            <tui-icon icon="@tui.footprints" />
+            <span>{{ 'autoRoutes.footShort.marked' | translate }}</span>
+          }
+        </div>
+      }
     </div>
 
     <!-- Fullscreen overlay -->
@@ -153,6 +167,18 @@ import {
               {{ 'close' | translate }}
             </button>
           </div>
+          @if (selectedFootRule(); as foot) {
+            <div
+              class="absolute bottom-3 left-3 z-1001 pointer-events-none rounded-xl bg-black/80 text-white px-3 py-1.5 text-sm font-semibold shadow-lg inline-flex items-center gap-1.5"
+              data-foot-rule-indicator
+            >
+              <app-foot-rule-hint [compact]="true" [resolved]="foot" />
+              @if (foot.rule === 'marked') {
+                <tui-icon icon="@tui.footprints" />
+                <span>{{ 'autoRoutes.footShort.marked' | translate }}</span>
+              }
+            </div>
+          }
 
           <div
             #fullscreenZoomContainer
@@ -405,6 +431,13 @@ export class TopoViewerComponent {
   protected readonly selectedRouteClimbed = computed(() =>
     isRouteClimbed(this.selectedRouteInfo()?.route),
   );
+
+  protected readonly selectedFootRule = computed(() => {
+    if (!this.isIndoor()) return null;
+    const sel = this.selectedRouteInfo();
+    if (!sel) return null;
+    return resolveFootRule(sel.path, sel.route.generated_metadata);
+  });
 
   protected readonly selectableRoutes = computed(() => {
     const routes = this.renderedRoutes();
