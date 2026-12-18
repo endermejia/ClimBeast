@@ -1,6 +1,10 @@
 import {
   DEFAULT_ROUTE_GENERATION_CONFIG,
   DetectedHold,
+  defaultFootRule,
+  FootRule,
+  GENERATOR_VERSION,
+  GeneratedRouteMetadata,
   GeneratedRouteProposal,
   GRADE_NUMBER_TO_LABEL,
   RouteGenerationConfig,
@@ -9,6 +13,14 @@ import {
   VERTICAL_LIFE_GRADES,
 } from '../models';
 
+import {
+  annotatePointsWithBody,
+  assignHands,
+  detectCheatBeta,
+  footRuleDifficultyDelta,
+  planFootSequence,
+  wallAngleDifficultyDelta,
+} from './route-body.utils';
 import { calculateRouteMoves, getRouteColor } from './topo-styles.utils';
 import { getEffectiveHoldDifficulty } from './yolo-holds.utils';
 
@@ -1136,7 +1148,16 @@ function selectFootHolds(
   return bestPair ?? [candidates[0].item];
 }
 
+export interface GenerationBodyOptions {
+  footRule?: FootRule;
+  wallAngleDegrees?: number | null;
+  /** Automatic calibration scale from feedback and ascents (1 = neutral). */
+  calibrationScale?: number | null;
+}
+
 interface SequenceCandidateResult {
+  cheatBetaRisk: number;
+  unsupportedMoves: number;
   points: TopoPoint[];
   quality: number;
   /** Whole-route difficulty estimate on the 1..5 hold-difficulty scale. */
@@ -1162,6 +1183,7 @@ function estimateSequenceDifficulty(
   isTraverse: boolean,
   aspect: number,
   geometry?: WallGeometry,
+  body: GenerationBodyOptions = {},
 ): number {
   if (sequence.length < 2) return 1;
   const stepDiffs: number[] = [];
@@ -1169,7 +1191,11 @@ function estimateSequenceDifficulty(
     const reach = measureReach(sequence[i - 1], sequence[i], aspect, geometry);
     const reachDiff = clamp(1 + (reach.edgeDist - 0.045) / 0.038, 1, 5);
     const holdDiff = getEffectiveHoldDifficulty(sequence[i]);
-    stepDiffs.push(0.62 * holdDiff + 0.38 * reachDiff);
+    stepDiffs.push(
+      0.62 * holdDiff +
+        0.38 * reachDiff +
+        wallAngleDifficultyDelta(body.wallAngleDegrees) * 0.55,
+    );
   }
   if (stepDiffs.length === 0) return 1;
   const sortedDesc = [...stepDiffs].sort((a, b) => b - a);
@@ -1185,7 +1211,11 @@ function estimateSequenceDifficulty(
     ? clamp((stepDiffs.length - 8) * 0.02, 0, 0.2)
     : 0;
   return clamp(
-    0.42 * crux + 0.38 * avgStep + 0.2 * fatigueComponent + traverseLengthLoad,
+    0.42 * crux +
+      0.38 * avgStep +
+      0.2 * fatigueComponent +
+      traverseLengthLoad +
+      footRuleDifficultyDelta(body.footRule),
     1,
     5,
   );
@@ -1205,8 +1235,13 @@ export function estimateGeneratedRouteDifficulty(
   const aspect = resolveAspectRatio(aspectRatio);
   const geometry = estimateWallGeometry(holds, aspect);
   const handPoints = points.filter((pt) => pt.state !== 'foot');
+  const byId = new Map(holds.map((h) => [h.id, h]));
   const sequence = handPoints
-    .map((pt) => holds.find((h) => dist(h, pt) < 0.005))
+    .map(
+      (pt) =>
+        (pt.hold_id ? byId.get(pt.hold_id) : undefined) ??
+        holds.find((h) => dist(h, pt) < 0.005),
+    )
     .filter((h): h is DetectedHold => Boolean(h));
   const startCount = Math.max(
     1,
@@ -1587,14 +1622,13 @@ function buildBoulderSequence(
   rng: () => number,
   aspect = DEFAULT_ASPECT_RATIO,
   geometry?: WallGeometry,
+  body: GenerationBodyOptions = {},
 ): SequenceCandidateResult | null {
   if (handHolds.length < 3) return null;
 
-  const targetDiff = calibratedDifficultyTarget(
-    targetGrade,
-    false,
-    targetMoves,
-  );
+  const targetDiff =
+    calibratedDifficultyTarget(targetGrade, false, targetMoves) *
+    clamp(body.calibrationScale ?? 1, 0.82, 1.15);
   const profile = drawRouteProfile(rng);
   const intensity = difficultyIntensity(targetDiff);
   const minReach = minHandReach(targetDiff);
@@ -2158,40 +2192,36 @@ function buildBoulderSequence(
     startCount,
     geometry,
   );
-  const points: TopoPoint[] = sequence.map((h, idx) => ({
-    x: h.x,
-    y: h.y,
-    state:
-      idx < startCount
-        ? 'start'
-        : idx === sequence.length - 1
-          ? 'top'
-          : 'neutral',
-  }));
-  for (const foot of feet) {
-    points.push({ x: foot.x, y: foot.y, state: 'foot' });
-  }
-  const hardConstraintsOk = passesHardConstraints(
+  const finalized = finalizeCandidate(
     sequence,
     startCount,
     feet,
+    allHolds,
+    quality,
     false,
-    startBandMinRelY,
-    maxReach,
     aspect,
     geometry,
+    body,
   );
-  if (!hardConstraintsOk) return null;
-  return {
-    points,
-    quality,
-    estimatedDifficulty: estimateSequenceDifficulty(
+  const hardConstraintsOk =
+    finalized.feasible &&
+    passesHardConstraints(
       sequence,
       startCount,
+      feet,
       false,
+      startBandMinRelY,
+      maxReach,
       aspect,
       geometry,
-    ),
+    );
+  if (!hardConstraintsOk) return null;
+  return {
+    points: finalized.points,
+    quality: finalized.quality,
+    estimatedDifficulty: finalized.estimatedDifficulty,
+    cheatBetaRisk: finalized.cheatBetaRisk,
+    unsupportedMoves: finalized.unsupportedMoves,
     targetDifficulty: targetDiff,
     directionPattern: directionPatternOf(
       sequence,
@@ -2200,6 +2230,118 @@ function buildBoulderSequence(
       geometry,
     ),
     hardConstraintsOk,
+  };
+}
+
+interface FinalizedCandidate {
+  points: TopoPoint[];
+  quality: number;
+  estimatedDifficulty: number;
+  cheatBetaRisk: number;
+  unsupportedMoves: number;
+  feasible: boolean;
+}
+
+/**
+ * Turns a hand sequence plus marked feet into candidate points carrying hold
+ * identity and hand/foot suggestions, and evaluates the light body model:
+ * hand assignment, foot support under the foot rule, cheat-beta risk. The
+ * estimated difficulty already includes inclination, foot rule and hold
+ * and foot rule, and is softened by cheat-beta risk because an easier
+ * unmarked beta is what climbers will actually use.
+ */
+function finalizeCandidate(
+  sequence: DetectedHold[],
+  startCount: number,
+  feet: DetectedHold[],
+  allHolds: DetectedHold[],
+  quality: number,
+  isTraverse: boolean,
+  aspect: number,
+  geometry: WallGeometry | undefined,
+  body: GenerationBodyOptions,
+): FinalizedCandidate {
+  const hands = assignHands(sequence, startCount, aspect);
+  const footPlan = planFootSequence(
+    sequence,
+    allHolds,
+    feet,
+    body.footRule ?? defaultFootRule(isTraverse),
+    startCount,
+    aspect,
+  );
+  const cheat = detectCheatBeta(sequence, allHolds, aspect);
+  const rawPoints: TopoPoint[] = sequence.map((h, idx) => ({
+    x: h.x,
+    y: h.y,
+    hold_id: h.id,
+    state:
+      idx < startCount
+        ? 'start'
+        : idx === sequence.length - 1
+          ? 'top'
+          : 'neutral',
+  }));
+  for (const foot of feet) {
+    rawPoints.push({ x: foot.x, y: foot.y, hold_id: foot.id, state: 'foot' });
+  }
+  if (isTraverse && feet.length === 0) {
+    // Every traverse marks its feet with the foot colour only. Bucket feet
+    // normally do this; if none were picked, mark the planned placements
+    // that sit clearly below the hand line.
+    const lowestHandY = Math.max(...sequence.map((h) => h.y));
+    const markedFootIds = new Set<string>();
+    for (const step of footPlan.steps) {
+      if (markedFootIds.has(step.hold.id)) continue;
+      if (step.hold.y - lowestHandY < 0.08) continue;
+      markedFootIds.add(step.hold.id);
+      rawPoints.push({
+        x: step.hold.x,
+        y: step.hold.y,
+        hold_id: step.hold.id,
+        state: 'foot',
+      });
+    }
+  }
+  const points = annotatePointsWithBody(rawPoints, hands.hands, footPlan.steps);
+  const estimated = estimateSequenceDifficulty(
+    sequence,
+    startCount,
+    isTraverse,
+    aspect,
+    geometry,
+    body,
+  );
+  const bodyPenalty =
+    hands.sameHandMoves * 0.25 +
+    hands.crosses * 0.15 +
+    footPlan.unsupportedMoves * 0.9 +
+    cheat.risk * 1.0;
+  return {
+    points,
+    quality: quality - bodyPenalty,
+    estimatedDifficulty: clamp(estimated - cheat.risk * 0.45, 1, 5),
+    cheatBetaRisk: cheat.risk,
+    unsupportedMoves: footPlan.unsupportedMoves,
+    feasible: hands.feasible && footPlan.unsupportedMoves <= 1,
+  };
+}
+
+function buildMetadata(
+  candidate: SequenceCandidateResult,
+  path: TopoPath,
+  targetGrade: number,
+  body: GenerationBodyOptions,
+): GeneratedRouteMetadata {
+  return {
+    generator_version: GENERATOR_VERSION,
+    target_grade: targetGrade,
+    foot_rule: body.footRule ?? defaultFootRule(path.isTraverse ?? false),
+    wall_angle_degrees: body.wallAngleDegrees ?? null,
+    estimated_difficulty: Number(candidate.estimatedDifficulty.toFixed(3)),
+    cheat_beta_risk: Number(candidate.cheatBetaRisk.toFixed(3)),
+    calibration_scale: body.calibrationScale ?? null,
+    generated_path: JSON.parse(JSON.stringify(path)) as TopoPath,
   };
 }
 
@@ -2212,12 +2354,15 @@ function buildTraverseSequence(
   rng: () => number,
   aspect = DEFAULT_ASPECT_RATIO,
   geometry?: WallGeometry,
+  body: GenerationBodyOptions = {},
 ): SequenceCandidateResult | null {
   if (handHolds.length < 5) return null;
 
   // Traverses get the fatigue-aware calibrated target (see
   // calibratedDifficultyTarget): same grade, softer moves than a boulder.
-  const targetDiff = calibratedDifficultyTarget(targetGrade, true, targetMoves);
+  const targetDiff =
+    calibratedDifficultyTarget(targetGrade, true, targetMoves) *
+    clamp(body.calibrationScale ?? 1, 0.82, 1.15);
   const profile = drawRouteProfile(rng);
   const intensity = difficultyIntensity(targetDiff);
   const minReach = minHandReach(targetDiff);
@@ -2475,36 +2620,36 @@ function buildTraverseSequence(
     1,
     geometry,
   );
-  const points: TopoPoint[] = sequence.map((h, idx) => ({
-    x: h.x,
-    y: h.y,
-    state:
-      idx === 0 ? 'start' : idx === sequence.length - 1 ? 'top' : 'neutral',
-  }));
-  for (const f of feet) {
-    points.push({ x: f.x, y: f.y, state: 'foot' });
-  }
-  const hardConstraintsOk = passesHardConstraints(
+  const finalized = finalizeCandidate(
     sequence,
     1,
     feet,
+    allHolds,
+    quality,
     true,
-    startBandMinRelY,
-    maxReach,
     aspect,
     geometry,
+    body,
   );
-  if (!hardConstraintsOk) return null;
-  return {
-    points,
-    quality,
-    estimatedDifficulty: estimateSequenceDifficulty(
+  const hardConstraintsOk =
+    finalized.feasible &&
+    passesHardConstraints(
       sequence,
       1,
+      feet,
       true,
+      startBandMinRelY,
+      maxReach,
       aspect,
       geometry,
-    ),
+    );
+  if (!hardConstraintsOk) return null;
+  return {
+    points: finalized.points,
+    quality: finalized.quality,
+    estimatedDifficulty: finalized.estimatedDifficulty,
+    cheatBetaRisk: finalized.cheatBetaRisk,
+    unsupportedMoves: finalized.unsupportedMoves,
     targetDifficulty: targetDiff,
     directionPattern: directionPatternOf(sequence, 1, aspect, geometry),
     hardConstraintsOk,
@@ -2527,6 +2672,11 @@ export function generateSprayWallRoutes(
   };
   const aspect = resolveAspectRatio(config.aspectRatio);
   const geometry = estimateWallGeometry(holds, aspect, config.wallHeightMeters);
+  const bodyFor = (isTraverse: boolean): GenerationBodyOptions => ({
+    footRule: isTraverse ? config.footRuleTraverse : config.footRuleBoulder,
+    wallAngleDegrees: config.wallAngleDegrees,
+    calibrationScale: config.calibrationScale,
+  });
 
   if (holds.length < 4 || config.totalCount <= 0) return [];
 
@@ -2617,6 +2767,7 @@ export function generateSprayWallRoutes(
             rng,
             aspect,
             geometry,
+            bodyFor(true),
           )
         : buildBoulderSequence(
             usableHands,
@@ -2627,6 +2778,7 @@ export function generateSprayWallRoutes(
             rng,
             aspect,
             geometry,
+            bodyFor(false),
           );
 
       if (!candidate || !candidate.hardConstraintsOk) continue;
@@ -2693,6 +2845,13 @@ export function generateSprayWallRoutes(
       ? `Travesía #${traverseIndex++} (${gradeLabel})`
       : `Bloque #${boulderIndex++} (${gradeLabel})`;
 
+    const path: TopoPath = {
+      points,
+      type: job.isTraverse ? 'line' : 'circle',
+      width: pathWidth,
+      isTraverse: job.isTraverse,
+      color,
+    };
     proposals.push({
       id: `proposal-${proposals.length + 1}`,
       selected: true,
@@ -2701,13 +2860,13 @@ export function generateSprayWallRoutes(
       isTraverse: job.isTraverse,
       movesCount,
       color,
-      path: {
-        points,
-        type: job.isTraverse ? 'line' : 'circle',
-        width: pathWidth,
-        isTraverse: job.isTraverse,
-        color,
-      },
+      path,
+      metadata: buildMetadata(
+        bestCandidate,
+        path,
+        job.grade,
+        bodyFor(job.isTraverse),
+      ),
     });
   }
 
@@ -2723,6 +2882,9 @@ export interface SingleRouteGenerationOptions {
   aspectRatio?: number;
   /** Physical wall height in meters (typical gym range: 3.5–4.5 m, default 4.0). */
   wallHeightMeters?: number;
+  footRule?: FootRule;
+  wallAngleDegrees?: number | null;
+  calibrationScale?: number | null;
 }
 
 /**
@@ -2746,6 +2908,11 @@ export function generateSingleSprayWallRoute(
   const rng = createSeededRandom(
     seed ?? Math.floor(Math.random() * 1_000_000) ^ (holds.length * 1337),
   );
+  const body: GenerationBodyOptions = {
+    footRule: options.footRule ?? defaultFootRule(options.isTraverse),
+    wallAngleDegrees: options.wallAngleDegrees,
+    calibrationScale: options.calibrationScale,
+  };
   const handHolds = holds.filter((h) => h.role !== 'foot');
   if (handHolds.length < 3) return null;
 
@@ -2778,6 +2945,7 @@ export function generateSingleSprayWallRoute(
           rng,
           aspect,
           geometry,
+          body,
         )
       : buildBoulderSequence(
           handHolds,
@@ -2788,6 +2956,7 @@ export function generateSingleSprayWallRoute(
           rng,
           aspect,
           geometry,
+          body,
         );
     if (!candidate || !candidate.hardConstraintsOk) continue;
 
@@ -2837,11 +3006,18 @@ export function generateSingleSprayWallRoute(
 
   const pathWidth = Number(clamp(avgHoldDiameter / 7, 0.003, 0.012).toFixed(4));
 
-  return {
+  const path: TopoPath = {
     points,
     type: options.isTraverse ? 'line' : 'circle',
     width: pathWidth,
     isTraverse: options.isTraverse,
     color: getRouteColor(options.grade),
   };
+  path['generated_metadata'] = buildMetadata(
+    chosen,
+    path,
+    options.grade,
+    body,
+  ) as unknown as Record<string, unknown>;
+  return path;
 }

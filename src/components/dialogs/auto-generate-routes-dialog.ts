@@ -29,7 +29,7 @@ import {
 } from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 
 import { AppDialogsService } from '../../services/app-dialogs.service';
 import { AuthStateService } from '../../services/auth-state.service';
@@ -48,6 +48,7 @@ import {
   ClimbingKinds,
   DEFAULT_ROUTE_GENERATION_CONFIG,
   DetectedHold,
+  FootRule,
   GeneratedRouteProposal,
   GRADE_NUMBER_TO_LABEL,
   TopoPath,
@@ -724,6 +725,40 @@ const HOLD_LEVEL_OPTIONS: readonly {
               <tui-data-list-wrapper *tuiDropdown new [items]="gradeValues" />
             </tui-textfield>
 
+            <tui-textfield tuiChevron [stringify]="footRuleStringify">
+              <label tuiLabel for="gen-foot-rule-boulder">{{
+                'autoRoutes.footRuleBoulder' | translate
+              }}</label>
+              <input
+                tuiSelect
+                id="gen-foot-rule-boulder"
+                [ngModel]="footRuleBoulder()"
+                (ngModelChange)="footRuleBoulder.set($event)"
+              />
+              <tui-data-list-wrapper
+                *tuiDropdown
+                new
+                [items]="footRuleValues"
+              />
+            </tui-textfield>
+
+            <tui-textfield tuiChevron [stringify]="footRuleStringify">
+              <label tuiLabel for="gen-foot-rule-traverse">{{
+                'autoRoutes.footRuleTraverse' | translate
+              }}</label>
+              <input
+                tuiSelect
+                id="gen-foot-rule-traverse"
+                [ngModel]="footRuleTraverse()"
+                (ngModelChange)="footRuleTraverse.set($event)"
+              />
+              <tui-data-list-wrapper
+                *tuiDropdown
+                new
+                [items]="footRuleValues"
+              />
+            </tui-textfield>
+
             <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="flex items-center gap-2 cursor-pointer text-xs">
                 <input
@@ -1163,6 +1198,7 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   private readonly authState = inject(AuthStateService);
   private readonly holdDetector = inject(HoldDetectorService);
   private readonly indoor = inject(IndoorService);
+  private readonly translate = inject(TranslateService);
   private readonly layoutService = inject(LayoutService);
   private readonly toast = inject(ToastService);
   private readonly unsavedChanges = inject(UnsavedChangesService);
@@ -1333,6 +1369,18 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   protected readonly includeTraverses = signal<boolean>(
     DEFAULT_ROUTE_GENERATION_CONFIG.includeTraverses,
   );
+  protected readonly footRuleBoulder = signal<FootRule>('delimited');
+  protected readonly footRuleTraverse = signal<FootRule>('free');
+  protected readonly footRuleValues: FootRule[] = [
+    'free',
+    'delimited',
+    'wooden',
+    'small',
+  ];
+  protected readonly footRuleStringify = (rule: FootRule): string =>
+    this.translate.instant(`autoRoutes.footRule.${rule}`);
+  protected readonly wallAngleDegrees = signal<number | null>(null);
+  protected readonly calibrationScale = signal<number | null>(null);
 
   private holdsDirty = false;
   private manualCounter = 1;
@@ -1586,6 +1634,23 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   });
 
   async ngOnInit(): Promise<void> {
+    try {
+      const inclination = await this.indoor.getTopoInclination(
+        this.data.topoId,
+      );
+      this.wallAngleDegrees.set(inclination.angleDegrees);
+    } catch {
+      // Inclination is optional; generation proceeds without it.
+    }
+    try {
+      // Automatic calibration from votes and ascents; refresh is safe for
+      // any authenticated user and only aggregates stored signals.
+      this.calibrationScale.set(
+        await this.indoor.refreshGeneratorCalibration(this.data.topoId),
+      );
+    } catch {
+      // Calibration is optional; generation proceeds neutral.
+    }
     try {
       const saved = await this.indoor.getTopoHolds(this.data.topoId);
       if (saved.length > 0) {
@@ -2289,6 +2354,10 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
         maxGrade: this.maxGrade(),
         includeTraverses: this.includeTraverses(),
         aspectRatio: this.imageAspectRatio(),
+        footRuleBoulder: this.footRuleBoulder(),
+        footRuleTraverse: this.footRuleTraverse(),
+        wallAngleDegrees: this.wallAngleDegrees(),
+        calibrationScale: this.calibrationScale(),
       },
       this.data.existingPaths ?? [],
     );
