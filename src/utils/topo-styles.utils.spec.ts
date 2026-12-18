@@ -13,6 +13,7 @@ import {
   getPointsString,
   getRouteStyleProperties,
   getTopoPointPillWidthMultiplier,
+  gradeAnchorPoint,
   hasPath,
   isRouteClimbed,
 } from './topo-styles.utils';
@@ -433,6 +434,48 @@ describe('topo-styles.utils', () => {
       expect(metrics.circleDash).toBe('none');
       expect(metrics.strokeW).toBeCloseTo(3);
       expect(metrics.haloW).toBeCloseTo(3 + 3 * 0.55);
+    });
+  });
+
+  describe('gradeAnchorPoint', () => {
+    it('anchors to the lowest start hold when there are two starts', () => {
+      const higher = { x: 0.4, y: 0.72, state: 'start' as const };
+      const lower = { x: 0.55, y: 0.85, state: 'start' as const };
+      const points = [
+        higher,
+        lower,
+        { x: 0.5, y: 0.5 },
+        { x: 0.5, y: 0.2, state: 'top' as const },
+      ];
+
+      expect(gradeAnchorPoint(points)).toBe(lower);
+      // Path order does not matter, only height on the image.
+      expect(gradeAnchorPoint([lower, higher])).toBe(lower);
+    });
+
+    it('anchors to the only start hold', () => {
+      const start = { x: 0.4, y: 0.8, state: 'start' as const };
+
+      expect(gradeAnchorPoint([start, { x: 0.5, y: 0.9 }])).toBe(start);
+    });
+
+    it('keeps the earliest start in path order on a height tie', () => {
+      const first = { x: 0.4, y: 0.8, state: 'start' as const };
+      const second = { x: 0.6, y: 0.8, state: 'start' as const };
+
+      expect(gradeAnchorPoint([first, second])).toBe(first);
+    });
+
+    it('falls back to the first hand point without a marked start', () => {
+      const hand = { x: 0.4, y: 0.8 };
+      const points = [{ x: 0.3, y: 0.9, state: 'foot' as const }, hand];
+
+      expect(gradeAnchorPoint(points)).toBe(hand);
+      expect(
+        gradeAnchorPoint([{ x: 0.3, y: 0.9, state: 'foot' as const }]),
+      ).toEqual({ x: 0.3, y: 0.9, state: 'foot' });
+      expect(gradeAnchorPoint([])).toBeUndefined();
+      expect(gradeAnchorPoint(undefined)).toBeUndefined();
     });
   });
 });

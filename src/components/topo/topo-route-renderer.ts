@@ -15,6 +15,7 @@ import {
   computeTopoPathVisuals,
   findNearestPolylineItem,
   getPointsString,
+  gradeAnchorPoint,
   isRouteClimbed,
   visiblePathPoints,
 } from '../../utils';
@@ -400,8 +401,8 @@ export interface RenderedRoute extends TopoRouteWithRoute {
         @for (tr of routesWithMetrics(); track tr.route_id) {
           @if (tr.path && tr.path.points.length > 0) {
             @if (tr.path.isTraverse) {
-              <!-- Traverse route grade pill at start point -->
-              @if (tr.path.points[0]; as first) {
+              <!-- Traverse route grade pill at the lowest start hold -->
+              @if (tr.gradeAnchor; as first) {
                 <g
                   class="pointer-events-auto cursor-pointer transition-opacity duration-300"
                   [style.opacity]="tr.style.opacity"
@@ -447,7 +448,7 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                 </g>
               }
             } @else {
-              <!-- Standard route grade circle at start point -->
+              <!-- Standard route grade circle at the lowest start hold -->
               <g
                 class="pointer-events-auto cursor-pointer transition-opacity duration-300"
                 [style.opacity]="tr.style.opacity"
@@ -457,7 +458,7 @@ export interface RenderedRoute extends TopoRouteWithRoute {
                 (mouseenter)="hoverRoute.emit(tr.route_id)"
                 (mouseleave)="unhoverRoute.emit()"
               >
-                @if (tr.path.points[0]; as first) {
+                @if (tr.gradeAnchor; as first) {
                   @let startColor =
                     first.state | topoPointStateColor: tr.style.stroke;
                   <circle
@@ -583,7 +584,15 @@ export class TopoRouteRendererComponent {
     const indoor = this.isIndoor();
     return this.renderedRoutes().map((tr) => {
       const climbed = isRouteClimbed(tr.route);
-      const first = tr.path?.points?.[0];
+      // Only marked feet are drawn: by type/colour, free and campus hide
+      // stored foot points and show an indication instead (route list /
+      // route view), also for routes saved before this semantics.
+      const points = visiblePathPoints(tr.path, tr.route.generated_metadata);
+      const path = tr.path ? { ...tr.path, points } : tr.path;
+      // Indoor grade indicator sits on the lowest start hold; outdoor
+      // routes keep it on the first point of the line.
+      const gradeAnchor = indoor ? gradeAnchorPoint(points) : points[0];
+      const first = gradeAnchor;
       let climbedBadge: {
         cx: number;
         cy: number;
@@ -606,11 +615,6 @@ export class TopoRouteRendererComponent {
         };
       }
 
-      // Only marked feet are drawn: by type/colour, free and campus hide
-      // stored foot points and show an indication instead (route list /
-      // route view), also for routes saved before this semantics.
-      const points = visiblePathPoints(tr.path, tr.route.generated_metadata);
-      const path = tr.path ? { ...tr.path, points } : tr.path;
       const visuals = computeTopoPathVisuals(points, {
         type: tr.path?.type,
         isTraverse: tr.path?.isTraverse,
@@ -626,6 +630,7 @@ export class TopoRouteRendererComponent {
         pointsString: getPointsString(points, 1000, hScale),
         climbed,
         climbedBadge,
+        gradeAnchor,
         ...visuals,
         ...computeRouteRenderMetrics(tr.width, tr.style.isDashed, 1000),
       };
