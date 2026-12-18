@@ -1,4 +1,9 @@
-import { TopoPath, TopoPoint, TopoRouteWithRoute } from '../../models';
+import {
+  FootRule,
+  TopoPath,
+  TopoPoint,
+  TopoRouteWithRoute,
+} from '../../models';
 
 export interface EditorPathEntry {
   points: TopoPoint[];
@@ -6,6 +11,9 @@ export interface EditorPathEntry {
   width?: number;
   type?: 'line' | 'circle';
   isTraverse?: boolean;
+  /** Foot rule saved in the path JSON; only 'marked' draws foot points. */
+  footRule?: FootRule | null;
+  footTypes?: string[] | null;
   _ref: TopoRouteWithRoute;
 }
 
@@ -425,6 +433,7 @@ export function clonePathsMap(
     cloned.set(key, {
       ...entry,
       points: entry.points.map(cloneTopoPoint),
+      footTypes: entry.footTypes ? [...entry.footTypes] : entry.footTypes,
     });
   }
   return cloned;
@@ -445,6 +454,8 @@ export function serializeTopoPath(path: TopoPath | null | undefined): string {
     })),
     type: path.type || 'line',
     t: !!path.isTraverse,
+    fr: path.foot_rule ?? null,
+    ft: path.foot_types ?? null,
   });
 }
 
@@ -492,13 +503,26 @@ export function buildPathsToUpdate(
       routeId: tr.route_id,
       path: hasPoints
         ? ({
-            points: path.points.map(cloneTopoPoint),
+            // Only marked feet are saved as foot points; other rules are
+            // an indication on the route, never drawn feet.
+            points: path.points
+              .filter(
+                (pt) =>
+                  !path.footRule ||
+                  path.footRule === 'marked' ||
+                  pt.state !== 'foot',
+              )
+              .map(cloneTopoPoint),
             color: isIndoor
               ? (path._ref?.route?.color ?? path.color)
               : undefined,
             width: lineWidth,
             type: path.type || 'line',
             isTraverse: path.isTraverse || false,
+            ...(path.footRule ? { foot_rule: path.footRule } : {}),
+            ...(path.footRule === 'type'
+              ? { foot_types: [...(path.footTypes ?? [])] }
+              : {}),
           } as TopoPath)
         : null,
     };

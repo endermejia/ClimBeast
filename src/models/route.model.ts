@@ -1,5 +1,6 @@
 import { AscentType } from './app-enums.model';
 import { CragDto } from './crag.model';
+import type { GeneratedRouteMetadata } from './generated-route.model';
 import { IndoorRouteWithExtras } from './indoor.model';
 import { EquipperDto, RouteAscentDto, RouteDto } from './supabase-interfaces';
 import type { TopoPath } from './topo.model';
@@ -20,6 +21,8 @@ export interface RouteBasicDto extends Pick<
 export interface RouteBasicWithOwnData extends RouteBasicDto {
   own_ascent?: RouteAscentDto | null;
   project?: boolean;
+  /** Generator metadata for generated routes (foot rule lives here too). */
+  generated_metadata?: GeneratedRouteMetadata | null;
 }
 
 export interface RouteWithExtras extends RouteDto {

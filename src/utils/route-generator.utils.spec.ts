@@ -95,7 +95,9 @@ describe('route-generator.utils', () => {
         expect(p.movesCount).toBeGreaterThanOrEqual(5);
         const hands = p.path.points.filter((pt) => pt.state !== 'foot');
         const feet = p.path.points.filter((pt) => pt.state === 'foot');
-        expect(feet.length).toBeGreaterThanOrEqual(2);
+        // Traverses default to free feet: indicated, never drawn.
+        expect(p.path.foot_rule).toBe('free');
+        expect(feet).toHaveLength(0);
         // Traverse hands must leave enough vertical room below for a climber's body
         expect(hands.every((h) => h.y <= 0.56)).toBe(true);
         // Start and top must stay well separated even on bounce-back traverses
@@ -109,13 +111,7 @@ describe('route-generator.utils', () => {
         const minX = Math.min(...hands.map((h) => h.x));
         const maxX = Math.max(...hands.map((h) => h.x));
         const span = maxX - minX;
-        if (span > 0.3) {
-          // Ensure at least one foot exists in the middle half of the traverse
-          const hasMidFoot = feet.some(
-            (f) => f.x >= minX + span * 0.2 && f.x <= maxX - span * 0.2,
-          );
-          expect(hasMidFoot).toBe(true);
-        }
+        expect(span).toBeGreaterThan(0);
       }
     }
   });
@@ -942,15 +938,13 @@ describe('route-generator.utils', () => {
       expect(proposal.metadata?.generated_path.points.length).toBe(
         proposal.path.points.length,
       );
+      expect(proposal.path.foot_rule).toBe('type');
+      expect(proposal.path.foot_types).toEqual(['wooden']);
       for (const pt of proposal.path.points) {
         expect(pt.hold_id).toBeTruthy();
-        if (pt.state !== 'foot') {
-          expect(['left', 'right']).toContain(pt.hand);
-        } else {
-          // Marked feet really are wooden (foot-only) holds.
-          const footHold = holds.find((h) => h.id === pt.hold_id);
-          expect(footHold?.role).toBe('foot');
-        }
+        // Delimiting by type draws no feet: hands only.
+        expect(pt.state).not.toBe('foot');
+        expect(['left', 'right']).toContain(pt.hand);
       }
     }
   });
@@ -1012,7 +1006,7 @@ describe('route-generator.utils', () => {
     }
   });
 
-  it('marks feet with the foot state on every traverse', () => {
+  it('delimiting traverses by type draws no feet, only the indication', () => {
     const holds = createDenseSprayWallHolds();
     const proposals = generateSprayWallRoutes(
       holds,
@@ -1032,13 +1026,15 @@ describe('route-generator.utils', () => {
     for (const traverse of traverses) {
       expect(traverse.metadata?.foot_rule).toBe('type');
       expect(traverse.metadata?.foot_types).toEqual(['small']);
-      const feet = traverse.path.points.filter((pt) => pt.state === 'foot');
-      expect(feet.length).toBeGreaterThanOrEqual(2);
-      for (const foot of feet) expect(foot.hold_id).toBeTruthy();
+      expect(traverse.path.foot_rule).toBe('type');
+      expect(traverse.path.foot_types).toEqual(['small']);
+      expect(
+        traverse.path.points.filter((pt) => pt.state === 'foot'),
+      ).toHaveLength(0);
     }
   });
 
-  it('records only-red-feet in metadata and paints foot points red', () => {
+  it('records only-red-feet in metadata and path, drawing no feet', () => {
     const holds = createDenseSprayWallHolds();
     const proposals = generateSprayWallRoutes(
       holds,
@@ -1061,11 +1057,15 @@ describe('route-generator.utils', () => {
         '#EAB308',
       ]);
       expect(proposal.metadata?.foot_colors).toEqual(['#EF4444', '#EAB308']);
-      for (const foot of proposal.path.points.filter(
-        (pt) => pt.state === 'foot',
-      )) {
-        expect(['#EF4444', '#EAB308']).toContain(foot.color);
-      }
+      expect(proposal.path.foot_rule).toBe('type');
+      expect(proposal.path.foot_types).toEqual([
+        'wooden',
+        '#EF4444',
+        '#EAB308',
+      ]);
+      expect(
+        proposal.path.points.filter((pt) => pt.state === 'foot'),
+      ).toHaveLength(0);
     }
   });
 
@@ -1088,7 +1088,7 @@ describe('route-generator.utils', () => {
     }
   });
 
-  it('marked feet really fit the chosen type, and free boulders mark none', () => {
+  it('only marked feet are drawn; type and free draw none', () => {
     const holds = createDenseSprayWallHolds().map((hold, idx) =>
       idx % 3 === 0 ? { ...hold, role: 'foot' as const } : hold,
     );
@@ -1110,12 +1110,12 @@ describe('route-generator.utils', () => {
     );
     expect(wooden.length).toBeGreaterThan(0);
     for (const proposal of wooden) {
-      for (const foot of proposal.path.points.filter(
-        (pt) => pt.state === 'foot',
-      )) {
-        expect(byId.get(foot.hold_id ?? '')?.role).toBe('foot');
-      }
+      expect(proposal.path.foot_rule).toBe('type');
+      expect(
+        proposal.path.points.filter((pt) => pt.state === 'foot'),
+      ).toHaveLength(0);
     }
+    expect(byId.size).toBeGreaterThan(0);
 
     const small = generateSprayWallRoutes(
       createDenseSprayWallHolds(),
@@ -1136,14 +1136,30 @@ describe('route-generator.utils', () => {
       createDenseSprayWallHolds().map((h) => [h.id, h]),
     );
     for (const proposal of small) {
-      for (const foot of proposal.path.points.filter(
-        (pt) => pt.state === 'foot',
-      )) {
-        const hold = denseById.get(foot.hold_id ?? '');
-        expect(hold).toBeDefined();
-        expect(hold?.role).not.toBe('hand');
-        expect((hold?.w ?? 1) * (hold?.h ?? 1)).toBeLessThanOrEqual(0.0012);
-      }
+      expect(
+        proposal.path.points.filter((pt) => pt.state === 'foot'),
+      ).toHaveLength(0);
+    }
+    expect(denseById.size).toBeGreaterThan(0);
+
+    const marked = generateSprayWallRoutes(
+      createDenseSprayWallHolds(),
+      {
+        totalCount: 6,
+        includeTraverses: true,
+        aspectRatio: 1.2,
+        footRuleBoulder: 'marked',
+        footRuleTraverse: 'marked',
+      },
+      [],
+      1414,
+    );
+    expect(marked.length).toBeGreaterThan(0);
+    for (const proposal of marked) {
+      expect(proposal.path.foot_rule).toBe('marked');
+      expect(
+        proposal.path.points.filter((pt) => pt.state === 'foot').length,
+      ).toBeGreaterThanOrEqual(proposal.isTraverse ? 2 : 1);
     }
 
     const free = generateSprayWallRoutes(
@@ -1163,6 +1179,79 @@ describe('route-generator.utils', () => {
         proposal.path.points.filter((pt) => pt.state === 'foot'),
       ).toHaveLength(0);
     }
+  });
+
+  it('campus draws no feet, persists its rule and builds softer', () => {
+    const holds = createDenseSprayWallHolds();
+    const campus = generateSprayWallRoutes(
+      holds,
+      {
+        totalCount: 6,
+        includeTraverses: false,
+        aspectRatio: 1.2,
+        footRuleBoulder: 'campus',
+        minGrade: 14,
+        maxGrade: 18,
+      },
+      [],
+      7,
+    );
+    expect(campus.length).toBeGreaterThan(0);
+    for (const proposal of campus) {
+      expect(proposal.path.foot_rule).toBe('campus');
+      expect(proposal.metadata?.foot_rule).toBe('campus');
+      expect(
+        proposal.path.points.filter((pt) => pt.state === 'foot'),
+      ).toHaveLength(0);
+    }
+    // Same grade/seed: the campus line itself is built softer than the
+    // free-feet one, because no feet will help on it.
+    const campusSingle = generateSingleSprayWallRoute(
+      holds,
+      {
+        grade: 16,
+        movesCount: 7,
+        isTraverse: false,
+        aspectRatio: 1.2,
+        footRule: 'campus',
+      },
+      [],
+      99,
+    );
+    const freeSingle = generateSingleSprayWallRoute(
+      holds,
+      {
+        grade: 16,
+        movesCount: 7,
+        isTraverse: false,
+        aspectRatio: 1.2,
+        footRule: 'free',
+      },
+      [],
+      99,
+    );
+    expect(campusSingle).not.toBeNull();
+    expect(freeSingle).not.toBeNull();
+    if (!campusSingle || !freeSingle) return;
+    expect(campusSingle.foot_rule).toBe('campus');
+    expect(
+      campusSingle.points.filter((pt) => pt.state === 'foot'),
+    ).toHaveLength(0);
+    expect(
+      estimateGeneratedRouteDifficulty(holds, campusSingle.points, false, 1.2),
+    ).toBeLessThan(
+      estimateGeneratedRouteDifficulty(holds, freeSingle.points, false, 1.2),
+    );
+    // Construction target compensates campus far more than free feet.
+    const freeTarget = constructionDifficultyTarget(16, false, 7, {
+      footRule: 'free',
+    });
+    const campusTarget = constructionDifficultyTarget(16, false, 7, {
+      footRule: 'campus',
+    });
+    expect(campusTarget.constructionTarget).toBeLessThan(
+      freeTarget.constructionTarget - 0.7,
+    );
   });
 
   it('applies calibration additively and bounded, never below the scale', () => {

@@ -628,13 +628,13 @@ export function constructionDifficultyTarget(
     calibratedDifficultyTarget(grade, isTraverse, targetMoves),
     body.calibrationScale,
   );
+  const footRule = body.footRule ?? defaultFootRule(isTraverse);
   const environmentDelta =
     wallAngleDifficultyDelta(body.wallAngleDegrees) * 0.45 +
-    footRuleDifficultyDelta(
-      body.footRule ?? defaultFootRule(isTraverse),
-      body.footTypes ?? [],
-    ) *
-      0.5;
+    footRuleDifficultyDelta(footRule, body.footTypes ?? []) *
+      // Campus has no feet to compensate with, so the line itself must be
+      // built much softer to land on grade.
+      (footRule === 'campus' ? 0.85 : 0.5);
   return {
     gradeTarget,
     constructionTarget: clamp(gradeTarget - environmentDelta, 1, 5),
@@ -916,9 +916,10 @@ function selectFootHolds(
 ): DetectedHold[] {
   if (handHolds.length === 0) return [];
   const footRule = body.footRule ?? defaultFootRule(isTraverse);
-  // Free feet on a boulder means no marked feet at all. Traverses keep
-  // marking feet with the foot colour only, as decided for that kind.
-  if (!isTraverse && footRule === 'free') return [];
+  // Only marked feet are drawn on the image. Free feet, delimiting by
+  // type/colour and campus emit no foot points at all (boulders and
+  // traverses alike); the rule is shown as an indication on the route.
+  if (footRule !== 'marked') return [];
   const fitsFootRule = (hold: DetectedHold): boolean =>
     footHoldFitsRule(hold, footRule, body.footTypes ?? []);
   const intensity = difficultyIntensity(targetDifficulty);
@@ -1461,9 +1462,10 @@ function passesHardConstraints(
   }
   const lowestHandY = Math.max(...sequence.map((h) => h.y));
   if (feet.some((f) => f.y < lowestHandY - 0.01)) return false;
+  const footRule = body.footRule ?? defaultFootRule(isTraverse);
+  if (footRule !== 'marked' && feet.length !== 0) return false;
   if (isTraverse) {
-    if (feet.length < 2) return false;
-    const footRule = body.footRule ?? defaultFootRule(true);
+    if (footRule === 'marked' && feet.length < 2) return false;
     if (
       feet.some((f) => !footHoldFitsRule(f, footRule, body.footTypes ?? []))
     ) {
@@ -1474,11 +1476,7 @@ function passesHardConstraints(
       return false;
     }
   } else {
-    const footRule = body.footRule ?? defaultFootRule(false);
-    if (footRule === 'free') {
-      // Free feet on a boulder: no marked feet may be emitted.
-      if (feet.length !== 0) return false;
-    } else if (feet.length < 1 || feet.length > 2) {
+    if (footRule === 'marked' && (feet.length < 1 || feet.length > 2)) {
       return false;
     }
     if (
@@ -2391,42 +2389,15 @@ function finalizeCandidate(
           ? 'top'
           : 'neutral',
   }));
-  const footColors =
-    body.footRule === 'type' ? footColorsFromTypes(body.footTypes) : [];
-  let footPaintIndex = 0;
-  const nextFootColor = (): string | undefined =>
-    footColors.length > 0
-      ? footColors[footPaintIndex++ % footColors.length]
-      : undefined;
-  for (const foot of feet) {
-    rawPoints.push({
-      x: foot.x,
-      y: foot.y,
-      hold_id: foot.id,
-      state: 'foot',
-      ...(nextFootColor()
-        ? { color: footColors[(footPaintIndex - 1) % footColors.length] }
-        : {}),
-    });
-  }
-  if (isTraverse && feet.length === 0) {
-    // Every traverse marks its feet with the foot colour only. Bucket feet
-    // normally do this; if none were picked, mark the planned placements
-    // that sit clearly below the hand line.
-    const lowestHandY = Math.max(...sequence.map((h) => h.y));
-    const markedFootIds = new Set<string>();
-    for (const step of footPlan.steps) {
-      if (markedFootIds.has(step.hold.id)) continue;
-      if (step.hold.y - lowestHandY < 0.08) continue;
-      markedFootIds.add(step.hold.id);
+  // Only marked feet become foot points on the image; every other rule is
+  // an indication on the route, never drawn feet.
+  if ((body.footRule ?? defaultFootRule(isTraverse)) === 'marked') {
+    for (const foot of feet) {
       rawPoints.push({
-        x: step.hold.x,
-        y: step.hold.y,
-        hold_id: step.hold.id,
+        x: foot.x,
+        y: foot.y,
+        hold_id: foot.id,
         state: 'foot',
-        ...(nextFootColor()
-          ? { color: footColors[(footPaintIndex - 1) % footColors.length] }
-          : {}),
       });
     }
   }
@@ -2525,6 +2496,7 @@ function evaluateSequence(
   // it within standing offset, or the climber campuses sideways.
   const supportCorridorOk =
     ctx.isTraverse ||
+    ctx.body.footRule === 'campus' ||
     sequence.every((hold, i) => {
       if (i < Math.max(1, ctx.startCount)) return true;
       const maxSupportDxH =
@@ -3145,7 +3117,7 @@ export function generateSprayWallRoutes(
   // scaled down for large batches so total generation time stays bounded.
   const targetCandidates =
     config.totalCount <= 10 ? 6 : config.totalCount <= 25 ? 4 : 3;
-  const maxAttempts = targetCandidates * 5;
+  const maxAttempts = targetCandidates * 8;
 
   for (const job of jobs) {
     const candidates: SequenceCandidateResult[] = [];
@@ -3265,12 +3237,16 @@ export function generateSprayWallRoutes(
       ? `Travesía #${traverseIndex++} (${gradeLabel})`
       : `Bloque #${boulderIndex++} (${gradeLabel})`;
 
+    const jobBody = bodyFor(job.isTraverse, job.grade);
     const path: TopoPath = {
       points,
       type: job.isTraverse ? 'line' : 'circle',
       width: pathWidth,
       isTraverse: job.isTraverse,
       color,
+      foot_rule: jobBody.footRule ?? defaultFootRule(job.isTraverse),
+      foot_types:
+        jobBody.footRule === 'type' ? [...(jobBody.footTypes ?? [])] : null,
     };
     proposals.push({
       id: `proposal-${proposals.length + 1}`,
@@ -3281,12 +3257,7 @@ export function generateSprayWallRoutes(
       movesCount,
       color,
       path,
-      metadata: buildMetadata(
-        bestCandidate,
-        path,
-        job.grade,
-        bodyFor(job.isTraverse, job.grade),
-      ),
+      metadata: buildMetadata(bestCandidate, path, job.grade, jobBody),
     });
   }
 
@@ -3450,6 +3421,8 @@ export function generateSingleSprayWallRoute(
     width: pathWidth,
     isTraverse: options.isTraverse,
     color: getRouteColor(options.grade),
+    foot_rule: body.footRule ?? defaultFootRule(options.isTraverse),
+    foot_types: body.footRule === 'type' ? [...(body.footTypes ?? [])] : null,
   };
   path['generated_metadata'] = buildMetadata(
     chosen,

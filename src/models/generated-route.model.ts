@@ -7,7 +7,16 @@ export type GeneratedRouteStatus = 'proposal' | 'validated' | 'discarded';
 export type IndoorRouteOrigin = 'manual' | 'generated';
 
 /** Foot rule the route was generated and must be climbed with. */
-export type FootRule = 'free' | 'marked' | 'type';
+export type FootRule = 'free' | 'marked' | 'type' | 'campus';
+
+/**
+ * Only marked feet are drawn on the image. Delimiting by type/colour, free
+ * feet and campus (no feet) are communicated as a route indication instead:
+ * the climber is told which feet to use, without foot points on the photo.
+ */
+export function footRuleDrawsFeet(rule: FootRule | null | undefined): boolean {
+  return rule === 'marked';
+}
 
 /**
  * One entry of the "delimit by type" multi-selection: 'wooden', 'small' or a

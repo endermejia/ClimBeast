@@ -1,4 +1,9 @@
-import { TopoPath, TopoPoint, TopoRouteWithRoute } from '../../models';
+import {
+  FootRule,
+  TopoPath,
+  TopoPoint,
+  TopoRouteWithRoute,
+} from '../../models';
 
 import {
   cloneTopoPoint,
@@ -14,6 +19,8 @@ export interface TopoPathSnapshotEntry {
   readonly width?: number;
   readonly type?: 'line' | 'circle';
   readonly isTraverse?: boolean;
+  readonly footRule?: FootRule | null;
+  readonly footTypes?: readonly string[] | null;
 }
 
 export type TopoPathHistorySnapshot = ReadonlyMap<
@@ -162,6 +169,8 @@ export function createPathsSnapshot(
       width: entry.width,
       type: entry.type,
       isTraverse: entry.isTraverse,
+      footRule: entry.footRule ?? null,
+      footTypes: entry.footTypes ? [...entry.footTypes] : null,
     });
   }
   return snapshot;
@@ -185,7 +194,10 @@ export function arePathsSnapshotsEqual(
       (entryA.type || 'line') !== (entryB.type || 'line') ||
       !!entryA.isTraverse !== !!entryB.isTraverse ||
       entryA.color !== entryB.color ||
-      entryA.width !== entryB.width
+      entryA.width !== entryB.width ||
+      (entryA.footRule ?? null) !== (entryB.footRule ?? null) ||
+      JSON.stringify(entryA.footTypes ?? null) !==
+        JSON.stringify(entryB.footTypes ?? null)
     ) {
       return false;
     }
@@ -218,6 +230,8 @@ export function applyPathsSnapshot(
       width: entry.width,
       type: entry.type,
       isTraverse: entry.isTraverse,
+      footRule: entry.footRule ?? null,
+      footTypes: entry.footTypes ? [...entry.footTypes] : null,
       _ref: ref,
     });
     if (clonedPoints.length > 0) {
@@ -227,6 +241,10 @@ export function applyPathsSnapshot(
         width: entry.width,
         type: entry.type,
         isTraverse: entry.isTraverse,
+        ...(entry.footRule ? { foot_rule: entry.footRule } : {}),
+        ...(entry.footRule === 'type'
+          ? { foot_types: [...(entry.footTypes ?? [])] }
+          : {}),
       };
     }
   }

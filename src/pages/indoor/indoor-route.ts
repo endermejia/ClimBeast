@@ -39,6 +39,7 @@ import { ChartAscentsByGradeComponent } from '../../components/charts/chart-asce
 import { ChartAscentsByStyleComponent } from '../../components/charts/chart-ascents-by-style';
 import { RouteDetailSkeletonComponent } from '../../components/route/route-detail-skeleton';
 import { RouteMetaLinksComponent } from '../../components/route/route-meta-links';
+import { FootRuleHintComponent } from '../../components/topo/foot-rule-hint';
 import {
   type RouteTopoPreviewItem,
   RouteTopoPreviewsComponent,
@@ -61,13 +62,16 @@ import {
   RouteAscentWithExtras,
   IndoorAscentWithExtras,
   IndoorCenterDto,
+  type GeneratedRouteMetadata,
   type RouteBasicWithOwnData,
   type TopoPath,
 } from '../../models';
 
 import {
   calculateRouteMoves,
+  footRuleHintChips,
   inputValueOrUndefined,
+  resolveFootRule,
   safeResourceValue,
 } from '../../utils';
 
@@ -84,6 +88,7 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
     NgTemplateOutlet,
     LowerCasePipe,
     EmptyStateComponent,
+    FootRuleHintComponent,
     GradeComponent,
     OfflineNotCachedComponent,
     RouteDetailSkeletonComponent,
@@ -182,6 +187,23 @@ import { AscentCountDirective } from '../../directives/ascent-count.directive';
                             <span class="text-xl font-semibold">{{
                               moves
                             }}</span>
+                          </div>
+                        </div>
+                      }
+
+                      <!-- Foot rule: indication instead of drawn feet -->
+                      @if (footRule(); as foot) {
+                        <div class="flex flex-col items-center">
+                          <span
+                            class="text-xs uppercase opacity-60 font-semibold tracking-wider mb-2"
+                          >
+                            {{ 'autoRoutes.footLabel' | translate }}
+                          </span>
+                          <div class="flex items-center gap-2">
+                            <app-foot-rule-hint
+                              [resolved]="foot"
+                              class="text-xl font-semibold"
+                            />
                           </div>
                         </div>
                       }
@@ -424,6 +446,22 @@ export class IndoorRouteComponent {
       if (m > 0) return m;
     }
     return 0;
+  });
+
+  /** Foot rule to indicate in the route view (null when feet are drawn). */
+  protected readonly footRule = computed(() => {
+    const r = this.route();
+    if (!r) return null;
+    const metadata = r.generated_metadata as GeneratedRouteMetadata | null;
+    for (const t of r.topos ?? []) {
+      const resolved = resolveFootRule(
+        t.path as TopoPath | null | undefined,
+        metadata,
+      );
+      if (resolved && footRuleHintChips(resolved).length > 0) return resolved;
+    }
+    const resolved = resolveFootRule(null, metadata);
+    return resolved && footRuleHintChips(resolved).length > 0 ? resolved : null;
   });
 
   protected readonly photoTopos = computed(() => {
