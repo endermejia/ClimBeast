@@ -5,6 +5,7 @@ import {
   GradeLabel,
   PointState,
   TopoPath,
+  TopoPoint,
   colorForGrade,
 } from '../models';
 
@@ -244,6 +245,27 @@ export function getPointsString(
     .filter((p) => p.state !== 'foot')
     .map((p) => `${p.x * scaleX},${p.y * scaleY}`)
     .join(' ');
+}
+
+/**
+ * Point the grade indicator of an indoor route is anchored to: the start
+ * hold that sits lowest on the image. Coordinates are normalized with y
+ * growing downwards, so the lowest start is the one with the greatest y.
+ * Ties keep the earliest start in path order, so the anchor is stable.
+ * Routes without a marked start (legacy data) fall back to the first
+ * hand point, then to the first point of any kind.
+ */
+export function gradeAnchorPoint(
+  points: readonly TopoPoint[] | null | undefined,
+): TopoPoint | undefined {
+  if (!points || points.length === 0) return undefined;
+  let lowestStart: TopoPoint | undefined;
+  for (const pt of points) {
+    if (pt.state !== 'start') continue;
+    if (!lowestStart || pt.y > lowestStart.y) lowestStart = pt;
+  }
+  if (lowestStart) return lowestStart;
+  return points.find((pt) => pt.state !== 'foot') ?? points[0];
 }
 
 export interface CircleToCircleSegment {

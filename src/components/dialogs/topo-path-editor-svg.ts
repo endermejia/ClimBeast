@@ -15,6 +15,7 @@ import {
   computeTopoPathVisuals,
   findNearestPolylineItem,
   getRouteStyleProperties,
+  gradeAnchorPoint,
 } from '../../utils';
 
 import { EditorPathEntry } from './topo-path-editor.utils';
@@ -333,9 +334,9 @@ export type EditorRouteStyle = ReturnType<typeof getRouteStyleProperties>;
             }
           }
 
-          <!-- Traverse route grade pill at start point -->
+          <!-- Traverse route grade pill at the lowest start hold -->
           @if (pathData.isTraverse && pathData.points.length > 0) {
-            @if (pathData.points[0]; as first) {
+            @if (item.gradeAnchor; as first) {
               @let gradeStr = pathData._ref.route.grade | gradeLabel;
               @if (gradeStr) {
                 <g class="pointer-events-none" style="user-select: none">
@@ -625,6 +626,11 @@ export class TopoPathEditorSvgComponent {
       return {
         routeId,
         pathData,
+        // Indoor grade indicator sits on the lowest start hold; outdoor
+        // routes keep it on the first point of the line.
+        gradeAnchor: indoor
+          ? gradeAnchorPoint(pathData.points)
+          : pathData.points[0],
         isSelected,
         style,
         strokeWidthFactor,
