@@ -1,5 +1,5 @@
 import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import webpush from 'https://esm.sh/web-push@3.6.4';
 
 import { cleanupInvalidSubscriptions } from './cleanup.ts';
@@ -246,11 +246,12 @@ serve(async (req) => {
     const apiKey = req.headers.get('apikey') || '';
     const secretHeader = req.headers.get('x-webhook-secret') || '';
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+    const supabaseSecretKey = Deno.env.get('SB_SECRET_KEY') || serviceRoleKey;
     const webhookSecret = Deno.env.get('NOTIFY_PUSH_SECRET') || '';
 
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL')!,
-      serviceRoleKey,
+      supabaseSecretKey,
     );
 
     const token = authHeader.replace(/^Bearer\s+/i, '');
@@ -258,6 +259,10 @@ serve(async (req) => {
       Boolean(
         webhookSecret &&
         (token === webhookSecret || secretHeader === webhookSecret),
+      ) ||
+      Boolean(
+        supabaseSecretKey &&
+        (token === supabaseSecretKey || apiKey === supabaseSecretKey),
       ) ||
       Boolean(
         serviceRoleKey &&
