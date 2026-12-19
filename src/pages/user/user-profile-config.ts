@@ -89,7 +89,11 @@ import {
   UserProfileDto,
 } from '../../models';
 
-import { isComplexPassword, ThemeTransitionEvent } from '../../utils';
+import {
+  isComplexPassword,
+  isSupportedImageFile,
+  ThemeTransitionEvent,
+} from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
 
@@ -892,15 +896,17 @@ export class UserProfileConfigComponent {
 
       if (!file) return;
 
-      if (!file.type.startsWith('image/')) {
+      if (!isSupportedImageFile(file)) {
         console.error('Please select an image file');
         this.toast.error('profile.avatar.upload.invalidType');
         return;
       }
 
-      const maxSize = 5 * 1024 * 1024;
-      if (file.size > maxSize) {
-        console.error('File size must be less than 5MB');
+      // Allow large smartphone camera photos before cropping (the cropper
+      // resizes the avatar to 512px and enforces the 5MB post-crop limit).
+      const maxPreCropSize = 25 * 1024 * 1024;
+      if (file.size > maxPreCropSize) {
+        console.error('File size must be less than 25MB');
         this.toast.error('profile.avatar.upload.tooLarge');
         return;
       }

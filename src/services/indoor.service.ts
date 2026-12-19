@@ -55,6 +55,7 @@ import type { TopoPath } from '../models/topo.model';
 import {
   handleErrorToast,
   mapRouteTopos,
+  sanitizeStorageFileName,
   selectCalibrationScale,
   slugify,
   summarizeRouteEdits,
@@ -490,7 +491,8 @@ export class IndoorService {
   ): Promise<string | null> {
     if (!this.isBrowser) return null;
     await this.supabase.whenReady();
-    const fileName = `${Date.now()}_${file.name}`;
+    const safeName = sanitizeStorageFileName(file.name);
+    const fileName = `${Date.now()}_${safeName}`;
     const filePath = `centers/${centerId}/${fileName}`;
 
     const { data, error } = await this.supabase.client.storage
@@ -508,7 +510,7 @@ export class IndoorService {
       const { error: thumbError } = await this.supabase.client.storage
         .from('indoor-assets')
         .upload(thumbPath, thumbnailFile, {
-          contentType: 'image/webp',
+          contentType: thumbnailFile.type || 'image/webp',
           upsert: true,
         });
 

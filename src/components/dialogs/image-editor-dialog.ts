@@ -25,6 +25,15 @@ import {
   UnsavedChangesService,
 } from '../../services/unsaved-changes.service';
 
+import {
+  compressBlobToMaxSize,
+  downscaleImageIfNeeded,
+  getBestUploadImageFormat,
+  mimeTypeToExtension,
+  sanitizeStorageFileName,
+  type UploadImageFormat,
+} from '../../utils';
+
 import { IS_BROWSER } from '../../app/is-browser';
 
 export interface ImageEditorConfig {
@@ -196,7 +205,7 @@ export interface ImageEditorConfig {
           <image-cropper
             class="max-w-full max-h-full"
             [imageChangedEvent]="imageChangedEvent"
-            [imageFile]="imageFile"
+            [imageFile]="imageFile()"
             [imageBase64]="imageBase64()"
             [maintainAspectRatio]="maintainAspectRatio"
             [aspectRatio]="aspectRatio"
@@ -207,7 +216,8 @@ export interface ImageEditorConfig {
             [transform]="transform"
             [alignImage]="'center'"
             [imageQuality]="imageQuality"
-            format="webp"
+            [format]="outputFormat"
+            [checkImageType]="false"
             (imageCropped)="imageCropped($event)"
             (cropperReady)="cropperReady()"
             (loadImageFailed)="loadImageFailed()"
@@ -244,9 +254,7 @@ export interface ImageEditorConfig {
             tuiButton
             appearance="primary"
             size="m"
-            [disabled]="
-              loading() || (!croppedImageBlob && !imageFile && !imageBase64())
-            "
+            [disabled]="loading() || !cropperVisible() || !croppedImageBlob()"
             (click)="save()"
           >
             {{ 'save' | translate }}
@@ -296,11 +304,12 @@ export class ImageEditorDialogComponent {
   private readonly unsavedGuard: UnsavedChangesHandle;
 
   imageChangedEvent: Event | null = null;
-  imageFile: File | undefined;
+  imageFile = signal<File | undefined>(undefined);
   imageBase64 = signal<string | undefined>(undefined);
   croppedImage: SafeUrl = '';
   cropperVisible = signal(false);
   loading = signal(false);
+  readonly outputFormat: UploadImageFormat;
 
   // Cropper settings
   maintainAspectRatio = true;
@@ -312,7 +321,7 @@ export class ImageEditorDialogComponent {
     flipV: false,
   };
 
-  protected croppedImageBlob: Blob | null | undefined = null;
+  protected readonly croppedImageBlob = signal<Blob | null>(null);
 
   availableRatios: { titleKey: string; ratio: number }[] = [
     { titleKey: '1:1', ratio: 1 },
@@ -331,6 +340,7 @@ export class ImageEditorDialogComponent {
     @Inject(IS_BROWSER) private readonly isBrowser: boolean,
     private readonly cdr: ChangeDetectorRef,
   ) {
+    this.outputFormat = this.isBrowser ? getBestUploadImageFormat() : 'webp';
     this.unsavedGuard = this.unsavedChanges.register(
       () =>
         this.canvasRotation !== 0 ||
@@ -359,12 +369,21 @@ export class ImageEditorDialogComponent {
     }
 
     if (data.file) {
-      this.imageFile = data.file;
+      void this.prepareInputFile(data.file);
     } else if (data.imageUrl && this.isBrowser) {
       this.loadFromUrl(data.imageUrl);
     } else {
       this.cropperVisible.set(true);
     }
+  }
+
+  private async prepareInputFile(file: File): Promise<void> {
+    if (!this.isBrowser) {
+      this.imageFile.set(file);
+      return;
+    }
+    const prepared = await downscaleImageIfNeeded(file);
+    this.imageFile.set(prepared);
   }
 
   private async loadFromUrl(url: string): Promise<void> {
@@ -397,7 +416,7 @@ export class ImageEditorDialogComponent {
         event.objectUrl,
       );
     }
-    this.croppedImageBlob = event.blob;
+    this.croppedImageBlob.set(event.blob ?? null);
   }
 
   cropperReady(): void {
@@ -405,7 +424,7 @@ export class ImageEditorDialogComponent {
   }
 
   loadImageFailed(): void {
-    if ((this.imageFile || this.imageBase64()) && !this.imageChangedEvent) {
+    if ((this.imageFile() || this.imageBase64()) && !this.imageChangedEvent) {
       this.toast.error('imageEditor.invalidImageError');
       this.unsavedGuard.markClean();
       this.context.completeWith(null);
@@ -469,7 +488,8 @@ export class ImageEditorDialogComponent {
   }
 
   async save(): Promise<void> {
-    if (!this.croppedImageBlob && !this.imageFile && !this.imageBase64()) {
+    const initialBlob = this.croppedImageBlob();
+    if (!initialBlob && !this.imageFile() && !this.imageBase64()) {
       return;
     }
 
@@ -477,44 +497,59 @@ export class ImageEditorDialogComponent {
       this.context.data.maxFileSize !== undefined
         ? this.context.data.maxFileSize
         : 5 * 1024 * 1024;
-    if (
-      this.croppedImageBlob &&
-      maxFileSize > 0 &&
-      this.croppedImageBlob.size > maxFileSize
-    ) {
-      this.toast.error('profile.avatar.upload.tooLarge');
-      return;
-    }
 
     this.loading.set(true);
     try {
-      let file: File | undefined = this.imageFile;
+      let file: File | undefined = this.imageFile();
 
-      if (this.croppedImageBlob) {
-        let fileName = 'image.webp';
+      if (initialBlob) {
+        let blob = initialBlob;
+        if (maxFileSize > 0 && blob.size > maxFileSize) {
+          blob = await compressBlobToMaxSize(
+            blob,
+            maxFileSize,
+            this.outputFormat,
+          );
+          if (blob.size > maxFileSize) {
+            this.toast.error('profile.avatar.upload.tooLarge');
+            return;
+          }
+        }
+
+        const actualMime = blob.type || `image/${this.outputFormat}`;
+        const actualExt = mimeTypeToExtension(
+          actualMime,
+          this.outputFormat === 'webp' ? 'webp' : 'jpg',
+        );
+
+        let sourceName = 'image';
         if (this.context.data.file) {
-          fileName =
-            this.context.data.file.name.replace(/\.[^/.]+$/, '') + '.webp';
+          sourceName = this.context.data.file.name;
         } else if (this.imageChangedEvent) {
           const input = this.imageChangedEvent.target as HTMLInputElement;
           if (input.files?.[0]) {
-            fileName = input.files[0].name.replace(/\.[^/.]+$/, '') + '.webp';
+            sourceName = input.files[0].name;
           }
         } else if (this.context.data.imageUrl) {
-          fileName =
-            (this.context.data.imageUrl.split('/').pop() || 'image')
-              .split('?')[0]
-              .replace(/\.[^/.]+$/, '') + '.webp';
+          sourceName =
+            (this.context.data.imageUrl.split('/').pop() || 'image').split(
+              '?',
+            )[0] || 'image';
         }
 
-        file = new File([this.croppedImageBlob], fileName, {
-          type: 'image/webp',
+        const fileName = sanitizeStorageFileName(sourceName, actualExt);
+        file = new File([blob], fileName, {
+          type: actualMime,
         });
       } else if (!file && this.imageBase64()) {
         const base64 = this.imageBase64()!;
         const res = await fetch(base64);
         const blob = await res.blob();
-        file = new File([blob], 'image.webp', { type: blob.type });
+        const actualMime = blob.type || `image/${this.outputFormat}`;
+        const actualExt = mimeTypeToExtension(actualMime, 'jpg');
+        file = new File([blob], sanitizeStorageFileName('image', actualExt), {
+          type: actualMime,
+        });
       }
 
       this.unsavedGuard.markClean();

@@ -171,18 +171,29 @@ export async function generateThumbnail(
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, width, height);
 
-    const blob = await new Promise<Blob | null>((resolve) => {
+    let blob = await new Promise<Blob | null>((resolve) => {
       canvas.toBlob((b) => resolve(b), 'image/webp', quality);
     });
+
+    if (blob && blob.type && blob.type !== 'image/webp') {
+      const jpegBlob = await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob((b) => resolve(b), 'image/jpeg', quality);
+      });
+      if (jpegBlob) {
+        blob = jpegBlob;
+      }
+    }
 
     if (!blob) {
       return { file, base64: '' };
     }
 
+    const thumbType = blob.type || 'image/webp';
+    const thumbExt = thumbType === 'image/jpeg' ? 'jpg' : 'webp';
     const baseName =
       file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
-    const thumbFileName = `${baseName}_thumb.webp`;
-    const thumbFile = new File([blob], thumbFileName, { type: 'image/webp' });
+    const thumbFileName = `${baseName}_thumb.${thumbExt}`;
+    const thumbFile = new File([blob], thumbFileName, { type: thumbType });
 
     const base64 = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();

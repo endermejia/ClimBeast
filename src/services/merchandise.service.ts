@@ -20,6 +20,8 @@ import type {
   OrderStatus,
 } from '../models';
 
+import { sanitizeStorageFileName } from '../utils';
+
 import { IS_BROWSER } from '../app/is-browser';
 
 import { AppDialogsService } from './app-dialogs.service';
@@ -308,7 +310,8 @@ export class MerchandiseService {
     if (!this.isBrowser) return null;
     await this.supabase.whenReady();
 
-    const fileName = `${Date.now()}_${file.name}`;
+    const safeName = sanitizeStorageFileName(file.name);
+    const fileName = `${Date.now()}_${safeName}`;
     const filePath = `shop/${fileName}`;
 
     const { data, error } = await this.supabase.client.storage

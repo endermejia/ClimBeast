@@ -72,6 +72,55 @@ describe('generateThumbnail', () => {
       vi.restoreAllMocks();
     }
   });
+
+  it('falls back to image/jpeg when Safari returns image/png for image/webp', async () => {
+    const file = new File(['mock'], 'photo.jpg', { type: 'image/jpeg' });
+
+    const originalImage = window.Image;
+    class MockImage {
+      onload: (() => void) | null = null;
+      onerror: ((err: unknown) => void) | null = null;
+      width = 1200;
+      height = 800;
+      set src(_val: string) {
+        setTimeout(() => this.onload?.(), 5);
+      }
+    }
+    (window as unknown as { Image: unknown }).Image = MockImage;
+
+    const originalCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation(
+      (tagName: string) => {
+        if (tagName === 'canvas') {
+          const canvas = originalCreateElement('canvas');
+          canvas.getContext = vi.fn().mockReturnValue({
+            imageSmoothingEnabled: true,
+            imageSmoothingQuality: 'high',
+            drawImage: vi.fn(),
+          } as unknown as CanvasRenderingContext2D);
+          canvas.toBlob = (callback: BlobCallback, type?: string) => {
+            if (type === 'image/webp') {
+              callback(new Blob(['huge-png'], { type: 'image/png' }));
+            } else {
+              callback(new Blob(['jpeg-thumb'], { type: 'image/jpeg' }));
+            }
+          };
+          return canvas;
+        }
+        return originalCreateElement(tagName);
+      },
+    );
+
+    try {
+      const result = await generateThumbnail(file);
+      expect(result.file.name).toBe('photo_thumb.jpg');
+      expect(result.file.type).toBe('image/jpeg');
+      expect(result.base64).toContain('data:image/jpeg;base64');
+    } finally {
+      (window as unknown as { Image: unknown }).Image = originalImage;
+      vi.restoreAllMocks();
+    }
+  });
 });
 
 describe('extractPhotoMetadata', () => {

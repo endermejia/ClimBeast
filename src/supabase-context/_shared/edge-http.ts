@@ -1,6 +1,7 @@
 export const ALLOWED_ORIGINS = [
   'http://localhost:4200',
   'https://climbeast.com',
+  'https://www.climbeast.com',
 ] as const;
 
 export const R2_STORAGE_URL = 'https://climbeast-storage.climbeast.workers.dev';

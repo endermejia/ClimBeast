@@ -18,6 +18,7 @@ export * from './hold-visual-calibration.utils';
 export * from './hold-identity.utils';
 export * from './image-gallery.utils';
 export * from './image-thumbnail';
+export * from './image-upload.utils';
 export * from './input.utils';
 export * from './keyboard.utils';
 export * from './map-location-url';
