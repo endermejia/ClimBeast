@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { provideEventPlugins } from '@taiga-ui/event-plugins';
+import { provideTaiga, TUI_DARK_MODE } from '@taiga-ui/core';
 import { POLYMORPHEUS_CONTEXT } from '@taiga-ui/polymorpheus';
 
 import { TranslateModule } from '@ngx-translate/core';
@@ -36,7 +36,8 @@ describe('AreaDonationDialogComponent', () => {
     await TestBed.configureTestingModule({
       imports: [AreaDonationDialogComponent, TranslateModule.forRoot()],
       providers: [
-        provideEventPlugins(),
+        provideTaiga(),
+        { provide: TUI_DARK_MODE, useValue: signal(false) },
         { provide: AreaDonationsService, useValue: mockDonationsService },
         {
           provide: OutdoorDataService,

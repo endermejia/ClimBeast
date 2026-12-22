@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { provideTaiga, TUI_DARK_MODE } from '@taiga-ui/core';
 import { POLYMORPHEUS_CONTEXT } from '@taiga-ui/polymorpheus';
 
 import { TranslateModule } from '@ngx-translate/core';
@@ -36,6 +37,8 @@ describe('CookieSettingsDialogComponent', () => {
     await TestBed.configureTestingModule({
       imports: [CookieSettingsDialogComponent, TranslateModule.forRoot()],
       providers: [
+        provideTaiga(),
+        { provide: TUI_DARK_MODE, useValue: signal(false) },
         { provide: ConsentService, useValue: mockConsent },
         { provide: ToastService, useValue: mockToast },
         {
