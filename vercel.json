@@ -1,5 +1,5 @@
 {
-  "installCommand": "bun install",
+  "installCommand": "rm -rf node_modules/@angular* && bun install",
   "buildCommand": "bun run build",
   "outputDirectory": "dist/climbeast/browser",
   "cleanUrls": true,
