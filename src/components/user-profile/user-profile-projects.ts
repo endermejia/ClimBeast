@@ -162,7 +162,7 @@ export class UserProfileProjectsComponent {
         new PolymorpheusComponent(FilterDialogComponent),
         {
           label: this.translate.instant('filters'),
-          size: 'l',
+          size: 's',
           data,
           dismissible: false,
         },

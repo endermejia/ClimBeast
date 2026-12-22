@@ -56,22 +56,15 @@ export interface TopoFilterDialogResult {
       <tui-scrollbar class="lw-form-sheet-body">
         <div class="flex flex-col divide-y divide-(--tui-border-normal)/70">
           <!-- Grade Range -->
-          <section class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1">
-            <div class="flex flex-col gap-0.5">
-              <div class="flex items-center gap-2">
-                <tui-icon
-                  icon="@tui.trending-up"
-                  class="text-base! text-(--tui-text-secondary) shrink-0"
-                />
-                <h3 class="m-0 text-sm font-semibold text-(--tui-text-primary)">
-                  {{ 'filters.section.gradeRange.title' | translate }}
-                </h3>
-              </div>
-              <p
-                class="m-0 text-xs text-(--tui-text-secondary) leading-relaxed"
-              >
-                {{ 'filters.section.gradeRange.description' | translate }}
-              </p>
+          <section class="flex flex-col gap-2.5 py-3.5 first:pt-1 last:pb-1">
+            <div class="flex items-center gap-2">
+              <tui-icon
+                icon="@tui.trending-up"
+                class="text-base! text-(--tui-text-secondary) shrink-0"
+              />
+              <h3 class="m-0 text-sm font-semibold text-(--tui-text-primary)">
+                {{ 'filters.section.gradeRange.title' | translate }}
+              </h3>
             </div>
             <app-grade-range-selector
               rangeId="topo-grade-range"
@@ -146,18 +139,13 @@ export interface TopoFilterDialogResult {
           }
 
           <!-- Show Climbed -->
-          <section class="py-4 first:pt-1 last:pb-1">
+          <section class="py-3.5 first:pt-1 last:pb-1">
             <div class="flex items-center justify-between gap-4">
               <label
                 for="topoFilterShowClimbed"
-                class="flex flex-col gap-0.5 min-w-0 cursor-pointer"
+                class="text-sm font-medium text-(--tui-text-primary) min-w-0 cursor-pointer"
               >
-                <span class="text-sm font-medium text-(--tui-text-primary)">
-                  {{ 'filters.showClimbed' | translate }}
-                </span>
-                <span class="text-xs text-(--tui-text-secondary) leading-snug">
-                  {{ 'filters.showClimbed.hint' | translate }}
-                </span>
+                {{ 'filters.showClimbed' | translate }}
               </label>
               <input
                 id="topoFilterShowClimbed"

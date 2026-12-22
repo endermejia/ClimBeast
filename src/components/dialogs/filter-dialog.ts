@@ -162,24 +162,15 @@ const SHADE_OPTION_CONFIGS: readonly ShadeOptionConfig[] = [
         <div class="flex flex-col divide-y divide-(--tui-border-normal)/70">
           <!-- Environment (Outdoor / Indoor) -->
           @if (showIndoorOutdoor) {
-            <section class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1">
-              <div class="flex flex-col gap-0.5">
-                <div class="flex items-center gap-2">
-                  <tui-icon
-                    icon="@tui.compass"
-                    class="text-base! text-(--tui-text-secondary) shrink-0"
-                  />
-                  <h3
-                    class="m-0 text-sm font-semibold text-(--tui-text-primary)"
-                  >
-                    {{ 'filters.section.environment.title' | translate }}
-                  </h3>
-                </div>
-                <p
-                  class="m-0 text-xs text-(--tui-text-secondary) leading-relaxed"
-                >
-                  {{ 'filters.section.environment.description' | translate }}
-                </p>
+            <section class="flex flex-col gap-2.5 py-3.5 first:pt-1 last:pb-1">
+              <div class="flex items-center gap-2">
+                <tui-icon
+                  icon="@tui.compass"
+                  class="text-base! text-(--tui-text-secondary) shrink-0"
+                />
+                <h3 class="m-0 text-sm font-semibold text-(--tui-text-primary)">
+                  {{ 'filters.section.environment.title' | translate }}
+                </h3>
               </div>
               <div class="flex flex-wrap gap-1.5">
                 <button
@@ -214,24 +205,15 @@ const SHADE_OPTION_CONFIGS: readonly ShadeOptionConfig[] = [
 
           <!-- Climbing Disciplines / Categories -->
           @if (showCategories) {
-            <section class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1">
-              <div class="flex flex-col gap-0.5">
-                <div class="flex items-center gap-2">
-                  <tui-icon
-                    icon="@tui.layers"
-                    class="text-base! text-(--tui-text-secondary) shrink-0"
-                  />
-                  <h3
-                    class="m-0 text-sm font-semibold text-(--tui-text-primary)"
-                  >
-                    {{ 'filters.section.categories.title' | translate }}
-                  </h3>
-                </div>
-                <p
-                  class="m-0 text-xs text-(--tui-text-secondary) leading-relaxed"
-                >
-                  {{ 'filters.section.categories.description' | translate }}
-                </p>
+            <section class="flex flex-col gap-2.5 py-3.5 first:pt-1 last:pb-1">
+              <div class="flex items-center gap-2">
+                <tui-icon
+                  icon="@tui.layers"
+                  class="text-base! text-(--tui-text-secondary) shrink-0"
+                />
+                <h3 class="m-0 text-sm font-semibold text-(--tui-text-primary)">
+                  {{ 'filters.section.categories.title' | translate }}
+                </h3>
               </div>
               <div class="flex flex-wrap gap-1.5">
                 @for (cfg of categoryConfigs; track cfg.id) {
@@ -255,24 +237,15 @@ const SHADE_OPTION_CONFIGS: readonly ShadeOptionConfig[] = [
 
           <!-- Ascent Styles (ascent-form style) -->
           @if (showAscentTypes) {
-            <section class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1">
-              <div class="flex flex-col gap-0.5">
-                <div class="flex items-center gap-2">
-                  <tui-icon
-                    icon="@tui.award"
-                    class="text-base! text-(--tui-text-secondary) shrink-0"
-                  />
-                  <h3
-                    class="m-0 text-sm font-semibold text-(--tui-text-primary)"
-                  >
-                    {{ 'filters.section.ascentTypes.title' | translate }}
-                  </h3>
-                </div>
-                <p
-                  class="m-0 text-xs text-(--tui-text-secondary) leading-relaxed"
-                >
-                  {{ 'filters.section.ascentTypes.description' | translate }}
-                </p>
+            <section class="flex flex-col gap-2.5 py-3.5 first:pt-1 last:pb-1">
+              <div class="flex items-center gap-2">
+                <tui-icon
+                  icon="@tui.award"
+                  class="text-base! text-(--tui-text-secondary) shrink-0"
+                />
+                <h3 class="m-0 text-sm font-semibold text-(--tui-text-primary)">
+                  {{ 'filters.section.ascentTypes.title' | translate }}
+                </h3>
               </div>
               <div class="grid grid-cols-4 gap-2">
                 @for (cfg of ascentTypeConfigs; track cfg.type) {
@@ -308,25 +281,18 @@ const SHADE_OPTION_CONFIGS: readonly ShadeOptionConfig[] = [
 
           <!-- Grade Range -->
           @if (showGradeRange) {
-            <section class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1">
-              <div class="flex items-start justify-between gap-3">
-                <div class="flex flex-col gap-0.5 min-w-0">
-                  <div class="flex items-center gap-2">
-                    <tui-icon
-                      icon="@tui.trending-up"
-                      class="text-base! text-(--tui-text-secondary) shrink-0"
-                    />
-                    <h3
-                      class="m-0 text-sm font-semibold text-(--tui-text-primary)"
-                    >
-                      {{ 'filters.section.gradeRange.title' | translate }}
-                    </h3>
-                  </div>
-                  <p
-                    class="m-0 text-xs text-(--tui-text-secondary) leading-relaxed"
+            <section class="flex flex-col gap-2.5 py-3.5 first:pt-1 last:pb-1">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2 min-w-0">
+                  <tui-icon
+                    icon="@tui.trending-up"
+                    class="text-base! text-(--tui-text-secondary) shrink-0"
+                  />
+                  <h3
+                    class="m-0 text-sm font-semibold text-(--tui-text-primary)"
                   >
-                    {{ 'filters.section.gradeRange.description' | translate }}
-                  </p>
+                    {{ 'filters.section.gradeRange.title' | translate }}
+                  </h3>
                 </div>
                 @if (!isGradeNarrowed()) {
                   <span tuiBadge size="s" appearance="neutral" class="shrink-0">
@@ -345,24 +311,15 @@ const SHADE_OPTION_CONFIGS: readonly ShadeOptionConfig[] = [
 
           <!-- Sun & Shade -->
           @if (showShade) {
-            <section class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1">
-              <div class="flex flex-col gap-0.5">
-                <div class="flex items-center gap-2">
-                  <tui-icon
-                    icon="@tui.sun"
-                    class="text-base! text-(--tui-text-secondary) shrink-0"
-                  />
-                  <h3
-                    class="m-0 text-sm font-semibold text-(--tui-text-primary)"
-                  >
-                    {{ 'filters.section.shade.title' | translate }}
-                  </h3>
-                </div>
-                <p
-                  class="m-0 text-xs text-(--tui-text-secondary) leading-relaxed"
-                >
-                  {{ 'filters.section.shade.description' | translate }}
-                </p>
+            <section class="flex flex-col gap-2.5 py-3.5 first:pt-1 last:pb-1">
+              <div class="flex items-center gap-2">
+                <tui-icon
+                  icon="@tui.sun"
+                  class="text-base! text-(--tui-text-secondary) shrink-0"
+                />
+                <h3 class="m-0 text-sm font-semibold text-(--tui-text-primary)">
+                  {{ 'filters.section.shade.title' | translate }}
+                </h3>
               </div>
               <div class="grid grid-cols-2 gap-2">
                 @for (opt of shadeConfigs; track opt.key) {
@@ -387,7 +344,7 @@ const SHADE_OPTION_CONFIGS: readonly ShadeOptionConfig[] = [
 
           <!-- Display Options (user-profile-config style switches) -->
           @if (hasOptionsSection) {
-            <section class="flex flex-col gap-2 py-4 first:pt-1 last:pb-1">
+            <section class="flex flex-col gap-2 py-3.5 first:pt-1 last:pb-1">
               <div class="flex items-center gap-2">
                 <tui-icon
                   icon="@tui.sliders-horizontal"
@@ -403,22 +360,13 @@ const SHADE_OPTION_CONFIGS: readonly ShadeOptionConfig[] = [
               >
                 @if (showClimbed) {
                   <div
-                    class="flex items-center justify-between gap-4 py-3 first:pt-1.5 last:pb-0.5"
+                    class="flex items-center justify-between gap-4 py-2.5 first:pt-1 last:pb-0.5"
                   >
                     <label
                       for="filterShowClimbed"
-                      class="flex flex-col gap-0.5 min-w-0 cursor-pointer"
+                      class="text-sm font-medium text-(--tui-text-primary) min-w-0 cursor-pointer"
                     >
-                      <span
-                        class="text-sm font-medium text-(--tui-text-primary)"
-                      >
-                        {{ 'filters.showClimbed' | translate }}
-                      </span>
-                      <span
-                        class="text-xs text-(--tui-text-secondary) leading-snug"
-                      >
-                        {{ 'filters.showClimbed.hint' | translate }}
-                      </span>
+                      {{ 'filters.showClimbed' | translate }}
                     </label>
                     <input
                       id="filterShowClimbed"
@@ -433,22 +381,13 @@ const SHADE_OPTION_CONFIGS: readonly ShadeOptionConfig[] = [
 
                 @if (showToposOnly) {
                   <div
-                    class="flex items-center justify-between gap-4 py-3 first:pt-1.5 last:pb-0.5"
+                    class="flex items-center justify-between gap-4 py-2.5 first:pt-1 last:pb-0.5"
                   >
                     <label
                       for="filterToposOnly"
-                      class="flex flex-col gap-0.5 min-w-0 cursor-pointer"
+                      class="text-sm font-medium text-(--tui-text-primary) min-w-0 cursor-pointer"
                     >
-                      <span
-                        class="text-sm font-medium text-(--tui-text-primary)"
-                      >
-                        {{ 'filters.toposOnly' | translate }}
-                      </span>
-                      <span
-                        class="text-xs text-(--tui-text-secondary) leading-snug"
-                      >
-                        {{ 'filters.toposOnly.hint' | translate }}
-                      </span>
+                      {{ 'filters.toposOnly' | translate }}
                     </label>
                     <input
                       id="filterToposOnly"
@@ -463,22 +402,13 @@ const SHADE_OPTION_CONFIGS: readonly ShadeOptionConfig[] = [
 
                 @if (showIndoorAscents) {
                   <div
-                    class="flex items-center justify-between gap-4 py-3 first:pt-1.5 last:pb-0.5"
+                    class="flex items-center justify-between gap-4 py-2.5 first:pt-1 last:pb-0.5"
                   >
                     <label
                       for="filterShowIndoorAscents"
-                      class="flex flex-col gap-0.5 min-w-0 cursor-pointer"
+                      class="text-sm font-medium text-(--tui-text-primary) min-w-0 cursor-pointer"
                     >
-                      <span
-                        class="text-sm font-medium text-(--tui-text-primary)"
-                      >
-                        {{ 'indoor.showIndoorAscents' | translate }}
-                      </span>
-                      <span
-                        class="text-xs text-(--tui-text-secondary) leading-snug"
-                      >
-                        {{ 'filters.showIndoorAscents.hint' | translate }}
-                      </span>
+                      {{ 'indoor.showIndoorAscents' | translate }}
                     </label>
                     <input
                       id="filterShowIndoorAscents"

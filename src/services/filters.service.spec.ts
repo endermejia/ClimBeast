@@ -68,7 +68,7 @@ describe('FiltersService', () => {
       const [, options] = dialogOpenSpy.mock.calls[0];
       expect(options).toMatchObject({
         label: 'filters',
-        size: 'l',
+        size: 's',
         dismissible: false,
         data: {
           categories: [0, 1],
