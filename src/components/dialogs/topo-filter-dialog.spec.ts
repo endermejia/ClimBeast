@@ -1,6 +1,7 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import { provideEventPlugins } from '@taiga-ui/event-plugins';
+import { provideTaiga, TUI_DARK_MODE } from '@taiga-ui/core';
 import { POLYMORPHEUS_CONTEXT } from '@taiga-ui/polymorpheus';
 
 import { TranslateModule } from '@ngx-translate/core';
@@ -20,7 +21,8 @@ describe('TopoFilterDialogComponent', () => {
     await TestBed.configureTestingModule({
       imports: [TopoFilterDialogComponent, TranslateModule.forRoot()],
       providers: [
-        provideEventPlugins(),
+        provideTaiga(),
+        { provide: TUI_DARK_MODE, useValue: signal(false) },
         {
           provide: POLYMORPHEUS_CONTEXT,
           useValue: { data, completeWith },
@@ -37,7 +39,7 @@ describe('TopoFilterDialogComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('renders moves range in indoor mode and hides height range', async () => {
+  it('renders shared grade range selector, moves range in indoor mode, and hides height range', async () => {
     const fixture = await setup({
       mode: 'indoor',
       gradeRange: [1, 8],
@@ -48,6 +50,12 @@ describe('TopoFilterDialogComponent', () => {
 
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('form.lw-form-sheet')).not.toBeNull();
+    expect(el.querySelector('app-grade-range-selector')).not.toBeNull();
+    expect(el.querySelector('#topo-grade-range')).not.toBeNull();
+    expect(
+      el.querySelectorAll('app-grade-range-selector app-grade [tuiBadge]')
+        .length,
+    ).toBe(2);
     expect(el.querySelector('#topo-moves-range')).not.toBeNull();
     expect(el.querySelector('#topo-height-range')).toBeNull();
   });

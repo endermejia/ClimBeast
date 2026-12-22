@@ -1,40 +1,26 @@
-import {
-  Component,
-  computed,
-  effect,
-  inject,
-  signal,
-  Signal,
-  WritableSignal,
-} from '@angular/core';
+import { Component, computed, effect, Signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  FormControl,
-  FormGroup,
-  FormsModule,
-  ReactiveFormsModule,
-} from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
-import { type TuiBooleanHandler } from '@taiga-ui/cdk';
 import {
   TuiButton,
-  TuiCheckbox,
   type TuiDialogContext,
   TuiIcon,
-  type TuiKeySteps,
-  TuiLink,
   TuiScrollbar,
 } from '@taiga-ui/core';
-import { TuiFilter, TuiRange } from '@taiga-ui/kit';
+import { TuiBadge, TuiSwitch } from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
-import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { TranslatePipe } from '@ngx-translate/core';
 
-import { map, merge, startWith } from 'rxjs';
+import { map, startWith } from 'rxjs';
+
+import { GradeRangeSelectorComponent } from '../ui/grade-range-selector';
 
 import {
   AscentType,
   AscentTypes,
+  CLIMBING_ICONS,
   ClimbingKind,
   ClimbingKinds,
   ORDERED_GRADE_VALUES,
@@ -42,16 +28,15 @@ import {
 
 import { clamp } from '../../utils';
 
-import { ClimbingKindIconComponent } from '../ui/climbing-kind-icon';
+export type ShadeFilterKey =
+  'shade_morning' | 'shade_afternoon' | 'shade_all_day' | 'sun_all_day';
 
 export interface FilterDialog {
   categories: number[]; // 0=Sport, 1=Boulder, 2=Multipitch
   gradeRange: [number, number]; // indices into ORDERED_GRADE_VALUES
   ascentTypes?: AscentType[]; // os, f, rp, attempt
   // Shade/sun filters (multi-selection); if empty/undefined, it doesn't filter
-  selectedShade?: (
-    'shade_morning' | 'shade_afternoon' | 'shade_all_day' | 'sun_all_day'
-  )[];
+  selectedShade?: ShadeFilterKey[];
   indoor?: boolean;
   outdoor?: boolean;
   toposOnly?: boolean;
@@ -72,181 +57,440 @@ interface AscentTypeFilterConfig {
   readonly type: AscentType;
   readonly labelKey: string;
   readonly icon: string;
+  readonly appearance: 'positive' | 'warning' | 'negative' | 'neutral';
 }
 
 const ASCENT_TYPE_CONFIGS: readonly AscentTypeFilterConfig[] = [
-  { type: AscentTypes.OS, labelKey: 'ascentTypes.os', icon: '@tui.eye' },
-  { type: AscentTypes.F, labelKey: 'ascentTypes.f', icon: '@tui.zap' },
-  { type: AscentTypes.RP, labelKey: 'ascentTypes.rp', icon: '@tui.circle' },
+  {
+    type: AscentTypes.OS,
+    labelKey: 'ascentTypes.os',
+    icon: '@tui.eye',
+    appearance: 'positive',
+  },
+  {
+    type: AscentTypes.F,
+    labelKey: 'ascentTypes.f',
+    icon: '@tui.zap',
+    appearance: 'warning',
+  },
+  {
+    type: AscentTypes.RP,
+    labelKey: 'ascentTypes.rp',
+    icon: '@tui.circle',
+    appearance: 'negative',
+  },
   {
     type: AscentTypes.ATTEMPT,
     labelKey: 'ascentTypes.attempt',
     icon: '@tui.circle-dashed',
+    appearance: 'neutral',
   },
 ];
 
 interface CategoryConfig {
   readonly id: number;
   readonly kind: ClimbingKind;
+  readonly icon: string;
   readonly labelKey: string;
 }
 
 const CATEGORY_CONFIGS: readonly CategoryConfig[] = [
-  { id: 0, kind: ClimbingKinds.SPORT, labelKey: 'filters.types.sport' },
-  { id: 1, kind: ClimbingKinds.BOULDER, labelKey: 'filters.types.boulder' },
+  {
+    id: 0,
+    kind: ClimbingKinds.SPORT,
+    icon: CLIMBING_ICONS[ClimbingKinds.SPORT],
+    labelKey: 'filters.types.sport',
+  },
+  {
+    id: 1,
+    kind: ClimbingKinds.BOULDER,
+    icon: CLIMBING_ICONS[ClimbingKinds.BOULDER],
+    labelKey: 'filters.types.boulder',
+  },
   {
     id: 2,
     kind: ClimbingKinds.MULTIPITCH,
+    icon: CLIMBING_ICONS[ClimbingKinds.MULTIPITCH],
     labelKey: 'filters.types.multipitch',
+  },
+];
+
+interface ShadeOptionConfig {
+  readonly key: ShadeFilterKey;
+  readonly labelKey: string;
+  readonly icon: string;
+}
+
+const SHADE_OPTION_CONFIGS: readonly ShadeOptionConfig[] = [
+  {
+    key: 'shade_morning',
+    labelKey: 'filters.shade.morning',
+    icon: '@tui.sunrise',
+  },
+  {
+    key: 'shade_afternoon',
+    labelKey: 'filters.shade.afternoon',
+    icon: '@tui.sunset',
+  },
+  {
+    key: 'shade_all_day',
+    labelKey: 'filters.shade.allDay',
+    icon: '@tui.cloud',
+  },
+  {
+    key: 'sun_all_day',
+    labelKey: 'filters.shade.noShade',
+    icon: '@tui.sun',
   },
 ];
 
 @Component({
   selector: 'app-filter-dialog',
   imports: [
-    ClimbingKindIconComponent,
-    FormsModule,
+    GradeRangeSelectorComponent,
     ReactiveFormsModule,
     TranslatePipe,
+    TuiBadge,
     TuiButton,
-    TuiCheckbox,
-    TuiFilter,
     TuiIcon,
-    TuiLink,
-    TuiRange,
     TuiScrollbar,
+    TuiSwitch,
   ],
   template: `
     <form class="lw-form-sheet" [formGroup]="form">
       <tui-scrollbar class="lw-form-sheet-body">
-        <div class="flex flex-col gap-5">
+        <div class="flex flex-col divide-y divide-(--tui-border-normal)/70">
+          <!-- Environment (Outdoor / Indoor) -->
           @if (showIndoorOutdoor) {
-            <section>
-              <tui-filter
-                formControlName="indoorOutdoor"
-                size="l"
-                [items]="indoorOutdoorItems()"
-                [disabledItemHandler]="ioDisabledHandler"
-              />
-            </section>
-          }
-
-          @if (showCategories) {
-            <section>
-              <tui-filter
-                formControlName="filters"
-                size="l"
-                [items]="categoryIndices"
-                [content]="climbingKindContent"
-              />
-              <ng-template #climbingKindContent let-index>
-                <span class="inline-flex items-center gap-1.5">
-                  <app-climbing-kind-icon
-                    [kind]="categoryKinds[index]"
-                    [showHint]="false"
+            <section class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1">
+              <div class="flex flex-col gap-0.5">
+                <div class="flex items-center gap-2">
+                  <tui-icon
+                    icon="@tui.compass"
+                    class="text-base! text-(--tui-text-secondary) shrink-0"
                   />
-                  <span>{{ categoryLabels()[index] }}</span>
-                </span>
-              </ng-template>
-            </section>
-          }
-
-          @if (showAscentTypes) {
-            <section>
-              <tui-filter
-                formControlName="ascentTypes"
-                size="l"
-                [items]="ascentTypeValues"
-                [content]="ascentTypeContent"
-              />
-              <ng-template #ascentTypeContent let-type>
-                <span class="inline-flex items-center gap-1.5">
-                  <tui-icon [icon]="ascentTypeIcons[type]" class="text-base!" />
-                  <span>{{ ascentTypeLabels()[type] }}</span>
-                </span>
-              </ng-template>
-            </section>
-          }
-
-          @if (showGradeRange) {
-            <section>
-              <div class="flex flex-wrap gap-2 justify-between">
-                <span class="font-medium">{{ selectedMinLabel() }}</span>
-                <span class="font-medium">{{ selectedMaxLabel() }}</span>
-              </div>
-              <tui-range
-                id="grade-range"
-                [style.--tui-thumb-size.rem]="0.75"
-                [min]="minIndex"
-                [max]="maxIndex"
-                [step]="1"
-                [segments]="segments"
-                [keySteps]="keySteps"
-                formControlName="gradeRange"
-              />
-
-              <div class="hidden sm:flex flex-wrap gap-2 justify-between">
-                @for (label of tickLabels; track label; let i = $index) {
-                  <a
-                    tuiLink
-                    appearance="action-grayscale"
-                    role="button"
-                    tabindex="0"
-                    (click.zoneless)="onTickClick(keySteps[i][1])"
-                    (keydown.enter)="onTickClick(keySteps[i][1])"
-                    >{{ label }}</a
+                  <h3
+                    class="m-0 text-sm font-semibold text-(--tui-text-primary)"
                   >
+                    {{ 'filters.section.environment.title' | translate }}
+                  </h3>
+                </div>
+                <p
+                  class="m-0 text-xs text-(--tui-text-secondary) leading-relaxed"
+                >
+                  {{ 'filters.section.environment.description' | translate }}
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  tuiButton
+                  type="button"
+                  size="s"
+                  iconStart="@tui.mountain"
+                  [appearance]="outdoorSelected() ? 'primary' : 'outline'"
+                  [disabled]="isOutdoorDisabled()"
+                  [attr.aria-pressed]="outdoorSelected()"
+                  data-environment="outdoor"
+                  (click.zoneless)="toggleEnvironment('outdoor')"
+                >
+                  {{ 'outdoor.button' | translate }}
+                </button>
+                <button
+                  tuiButton
+                  type="button"
+                  size="s"
+                  iconStart="@tui.warehouse"
+                  [appearance]="indoorSelected() ? 'primary' : 'outline'"
+                  [disabled]="isIndoorDisabled()"
+                  [attr.aria-pressed]="indoorSelected()"
+                  data-environment="indoor"
+                  (click.zoneless)="toggleEnvironment('indoor')"
+                >
+                  {{ 'indoor.button' | translate }}
+                </button>
+              </div>
+            </section>
+          }
+
+          <!-- Climbing Disciplines / Categories -->
+          @if (showCategories) {
+            <section class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1">
+              <div class="flex flex-col gap-0.5">
+                <div class="flex items-center gap-2">
+                  <tui-icon
+                    icon="@tui.layers"
+                    class="text-base! text-(--tui-text-secondary) shrink-0"
+                  />
+                  <h3
+                    class="m-0 text-sm font-semibold text-(--tui-text-primary)"
+                  >
+                    {{ 'filters.section.categories.title' | translate }}
+                  </h3>
+                </div>
+                <p
+                  class="m-0 text-xs text-(--tui-text-secondary) leading-relaxed"
+                >
+                  {{ 'filters.section.categories.description' | translate }}
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                @for (cfg of categoryConfigs; track cfg.id) {
+                  @let active = selectedCategoryMap()[cfg.id];
+                  <button
+                    tuiButton
+                    type="button"
+                    size="s"
+                    [appearance]="active ? 'primary' : 'outline'"
+                    [iconStart]="cfg.icon"
+                    [attr.aria-pressed]="active"
+                    [attr.data-category]="cfg.id"
+                    (click.zoneless)="toggleCategory(cfg.id)"
+                  >
+                    {{ cfg.labelKey | translate }}
+                  </button>
                 }
               </div>
             </section>
           }
 
-          @if (showIndoorAscents) {
-            <section class="flex flex-col gap-3">
-              <label class="flex items-center gap-2">
-                <input
-                  tuiCheckbox
-                  type="checkbox"
-                  formControlName="showIndoorAscents"
-                />
-                <span>{{ 'indoor.showIndoorAscents' | translate }}</span>
-              </label>
+          <!-- Ascent Styles (ascent-form style) -->
+          @if (showAscentTypes) {
+            <section class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1">
+              <div class="flex flex-col gap-0.5">
+                <div class="flex items-center gap-2">
+                  <tui-icon
+                    icon="@tui.award"
+                    class="text-base! text-(--tui-text-secondary) shrink-0"
+                  />
+                  <h3
+                    class="m-0 text-sm font-semibold text-(--tui-text-primary)"
+                  >
+                    {{ 'filters.section.ascentTypes.title' | translate }}
+                  </h3>
+                </div>
+                <p
+                  class="m-0 text-xs text-(--tui-text-secondary) leading-relaxed"
+                >
+                  {{ 'filters.section.ascentTypes.description' | translate }}
+                </p>
+              </div>
+              <div class="grid grid-cols-4 gap-2">
+                @for (cfg of ascentTypeConfigs; track cfg.type) {
+                  @let active = selectedAscentTypeMap()[cfg.type];
+                  <div class="flex flex-col items-center gap-1.5">
+                    <button
+                      tuiIconButton
+                      type="button"
+                      size="l"
+                      [appearance]="active ? cfg.appearance : 'neutral'"
+                      [tuiAppearanceMode]="active ? 'checked' : null"
+                      [iconStart]="cfg.icon"
+                      [attr.aria-pressed]="active"
+                      [attr.aria-label]="cfg.labelKey | translate"
+                      [attr.data-ascent-type]="cfg.type"
+                      (click.zoneless)="toggleAscentType(cfg.type)"
+                    >
+                      {{ cfg.labelKey | translate }}
+                    </button>
+                    <span
+                      class="text-xs font-medium text-center cursor-pointer select-none"
+                      [class.text-(--tui-text-primary)]="active"
+                      [class.text-(--tui-text-secondary)]="!active"
+                      (click.zoneless)="toggleAscentType(cfg.type)"
+                    >
+                      {{ cfg.labelKey | translate }}
+                    </span>
+                  </div>
+                }
+              </div>
             </section>
           }
 
-          @if (showToposOnly) {
-            <section class="flex flex-col gap-3">
-              <label class="flex items-center gap-2">
-                <input
-                  tuiCheckbox
-                  type="checkbox"
-                  formControlName="toposOnly"
-                />
-                <span>{{ 'filters.toposOnly' | translate }}</span>
-              </label>
-            </section>
-          }
+          <!-- Grade Range -->
+          @if (showGradeRange) {
+            <section class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex flex-col gap-0.5 min-w-0">
+                  <div class="flex items-center gap-2">
+                    <tui-icon
+                      icon="@tui.trending-up"
+                      class="text-base! text-(--tui-text-secondary) shrink-0"
+                    />
+                    <h3
+                      class="m-0 text-sm font-semibold text-(--tui-text-primary)"
+                    >
+                      {{ 'filters.section.gradeRange.title' | translate }}
+                    </h3>
+                  </div>
+                  <p
+                    class="m-0 text-xs text-(--tui-text-secondary) leading-relaxed"
+                  >
+                    {{ 'filters.section.gradeRange.description' | translate }}
+                  </p>
+                </div>
+                @if (!isGradeNarrowed()) {
+                  <span tuiBadge size="s" appearance="neutral" class="shrink-0">
+                    {{ 'all' | translate }}
+                  </span>
+                }
+              </div>
 
-          @if (showClimbed) {
-            <section class="flex flex-col gap-3">
-              <label class="flex items-center gap-2">
-                <input
-                  tuiCheckbox
-                  type="checkbox"
-                  formControlName="showClimbed"
-                />
-                <span>{{ 'filters.showClimbed' | translate }}</span>
-              </label>
-            </section>
-          }
-
-          @if (showShade) {
-            <section>
-              <tui-filter
-                formControlName="shade"
-                size="l"
-                [items]="shadeItems()"
+              <app-grade-range-selector
+                rangeId="grade-range"
+                [value]="gradeRange()"
+                (valueChange)="onGradeRangeChange($event)"
               />
+            </section>
+          }
+
+          <!-- Sun & Shade -->
+          @if (showShade) {
+            <section class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1">
+              <div class="flex flex-col gap-0.5">
+                <div class="flex items-center gap-2">
+                  <tui-icon
+                    icon="@tui.sun"
+                    class="text-base! text-(--tui-text-secondary) shrink-0"
+                  />
+                  <h3
+                    class="m-0 text-sm font-semibold text-(--tui-text-primary)"
+                  >
+                    {{ 'filters.section.shade.title' | translate }}
+                  </h3>
+                </div>
+                <p
+                  class="m-0 text-xs text-(--tui-text-secondary) leading-relaxed"
+                >
+                  {{ 'filters.section.shade.description' | translate }}
+                </p>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                @for (opt of shadeConfigs; track opt.key) {
+                  @let active = selectedShadeMap()[opt.key];
+                  <button
+                    tuiButton
+                    type="button"
+                    size="s"
+                    class="lw-button-wrap"
+                    [appearance]="active ? 'primary' : 'outline'"
+                    [iconStart]="opt.icon"
+                    [attr.aria-pressed]="active"
+                    [attr.data-shade]="opt.key"
+                    (click.zoneless)="toggleShade(opt.key)"
+                  >
+                    {{ opt.labelKey | translate }}
+                  </button>
+                }
+              </div>
+            </section>
+          }
+
+          <!-- Display Options (user-profile-config style switches) -->
+          @if (hasOptionsSection) {
+            <section class="flex flex-col gap-2 py-4 first:pt-1 last:pb-1">
+              <div class="flex items-center gap-2">
+                <tui-icon
+                  icon="@tui.sliders-horizontal"
+                  class="text-base! text-(--tui-text-secondary) shrink-0"
+                />
+                <h3 class="m-0 text-sm font-semibold text-(--tui-text-primary)">
+                  {{ 'filters.section.options.title' | translate }}
+                </h3>
+              </div>
+
+              <div
+                class="flex flex-col divide-y divide-(--tui-border-normal)/50"
+              >
+                @if (showClimbed) {
+                  <div
+                    class="flex items-center justify-between gap-4 py-3 first:pt-1.5 last:pb-0.5"
+                  >
+                    <label
+                      for="filterShowClimbed"
+                      class="flex flex-col gap-0.5 min-w-0 cursor-pointer"
+                    >
+                      <span
+                        class="text-sm font-medium text-(--tui-text-primary)"
+                      >
+                        {{ 'filters.showClimbed' | translate }}
+                      </span>
+                      <span
+                        class="text-xs text-(--tui-text-secondary) leading-snug"
+                      >
+                        {{ 'filters.showClimbed.hint' | translate }}
+                      </span>
+                    </label>
+                    <input
+                      id="filterShowClimbed"
+                      tuiSwitch
+                      type="checkbox"
+                      formControlName="showClimbed"
+                      class="shrink-0"
+                      autocomplete="off"
+                    />
+                  </div>
+                }
+
+                @if (showToposOnly) {
+                  <div
+                    class="flex items-center justify-between gap-4 py-3 first:pt-1.5 last:pb-0.5"
+                  >
+                    <label
+                      for="filterToposOnly"
+                      class="flex flex-col gap-0.5 min-w-0 cursor-pointer"
+                    >
+                      <span
+                        class="text-sm font-medium text-(--tui-text-primary)"
+                      >
+                        {{ 'filters.toposOnly' | translate }}
+                      </span>
+                      <span
+                        class="text-xs text-(--tui-text-secondary) leading-snug"
+                      >
+                        {{ 'filters.toposOnly.hint' | translate }}
+                      </span>
+                    </label>
+                    <input
+                      id="filterToposOnly"
+                      tuiSwitch
+                      type="checkbox"
+                      formControlName="toposOnly"
+                      class="shrink-0"
+                      autocomplete="off"
+                    />
+                  </div>
+                }
+
+                @if (showIndoorAscents) {
+                  <div
+                    class="flex items-center justify-between gap-4 py-3 first:pt-1.5 last:pb-0.5"
+                  >
+                    <label
+                      for="filterShowIndoorAscents"
+                      class="flex flex-col gap-0.5 min-w-0 cursor-pointer"
+                    >
+                      <span
+                        class="text-sm font-medium text-(--tui-text-primary)"
+                      >
+                        {{ 'indoor.showIndoorAscents' | translate }}
+                      </span>
+                      <span
+                        class="text-xs text-(--tui-text-secondary) leading-snug"
+                      >
+                        {{ 'filters.showIndoorAscents.hint' | translate }}
+                      </span>
+                    </label>
+                    <input
+                      id="filterShowIndoorAscents"
+                      tuiSwitch
+                      type="checkbox"
+                      formControlName="showIndoorAscents"
+                      class="shrink-0"
+                      autocomplete="off"
+                    />
+                  </div>
+                }
+              </div>
             </section>
           }
         </div>
@@ -258,11 +502,18 @@ const CATEGORY_CONFIGS: readonly CategoryConfig[] = [
           size="m"
           tuiButton
           type="button"
+          iconStart="@tui.rotate-ccw"
           (click.zoneless)="clear()"
         >
           {{ 'clear' | translate }}
         </button>
-        <button size="m" tuiButton type="submit">
+        <button
+          appearance="primary"
+          size="m"
+          tuiButton
+          type="submit"
+          iconStart="@tui.check"
+        >
           {{ 'apply' | translate }}
         </button>
       </div>
@@ -271,12 +522,8 @@ const CATEGORY_CONFIGS: readonly CategoryConfig[] = [
   host: { '(submit.prevent)': 'submit()' },
 })
 export class FilterDialogComponent {
-  private readonly translate = inject(TranslateService);
   protected readonly context =
     injectContext<TuiDialogContext<FilterDialog, FilterDialog>>();
-
-  // i18n tick to recompute signals when language/translation changes
-  private readonly _i18nTick: WritableSignal<number> = signal(0);
 
   protected readonly showCategories = this.context.data?.showCategories ?? true;
   protected readonly showAscentTypes =
@@ -289,64 +536,23 @@ export class FilterDialogComponent {
     this.context.data?.showIndoorAscents ?? false;
   protected readonly showToposOnly = this.context.data?.showToposOnly ?? false;
   protected readonly showClimbed = this.context.data?.showClimbed ?? false;
+  protected readonly hasOptionsSection =
+    this.showClimbed || this.showToposOnly || this.showIndoorAscents;
 
-  // Category items and kinds for TuiFilter
-  protected readonly categoryIndices = CATEGORY_CONFIGS.map((c) => c.id);
-  protected readonly categoryKinds = CATEGORY_CONFIGS.map((c) => c.kind);
-  readonly categoryLabels: Signal<readonly string[]> = computed(() => {
-    // read to establish dependency
-    this._i18nTick();
-    return CATEGORY_CONFIGS.map((c) => this.translate.instant(c.labelKey));
-  });
+  protected readonly categoryConfigs = CATEGORY_CONFIGS;
+  protected readonly ascentTypeConfigs = ASCENT_TYPE_CONFIGS;
+  protected readonly shadeConfigs = SHADE_OPTION_CONFIGS;
 
-  // Ascent type items and icons for TuiFilter
-  protected readonly ascentTypeValues: readonly AscentType[] =
-    ASCENT_TYPE_CONFIGS.map((c) => c.type);
-  protected readonly ascentTypeIcons: Record<string, string> =
-    Object.fromEntries(ASCENT_TYPE_CONFIGS.map((c) => [c.type, c.icon]));
-  readonly ascentTypeLabels: Signal<Record<string, string>> = computed(() => {
-    this._i18nTick();
-    return Object.fromEntries(
-      ASCENT_TYPE_CONFIGS.map((c) => [
-        c.type,
-        this.translate.instant(c.labelKey),
-      ]),
-    );
-  });
+  protected readonly minIndex = 0;
+  protected readonly maxIndex = ORDERED_GRADE_VALUES.length - 2; // exclude last item ('?') from range filter
 
-  // Items for shade filter (no-op for now) as a signal
-  readonly shadeItems: Signal<string[]> = computed(() => {
-    this._i18nTick();
-    return [
-      this.translate.instant('filters.shade.morning'),
-      this.translate.instant('filters.shade.afternoon'),
-      this.translate.instant('filters.shade.allDay'),
-      this.translate.instant('filters.shade.noShade'),
-    ];
-  });
-
-  readonly indoorOutdoorItems: Signal<string[]> = computed(() => {
-    this._i18nTick();
-    return [
-      this.translate.instant('outdoor.button'),
-      this.translate.instant('indoor.button'),
-    ];
-  });
-
-  protected readonly ioDisabledHandler: TuiBooleanHandler<string> = (
-    item: string,
-  ) => {
-    const selected = this.form.controls.indoorOutdoor.value ?? [];
-    return selected.length === 1 && selected[0] === item;
-  };
-
-  // Reactive form for types (and shade placeholder)
   protected readonly form = new FormGroup({
-    filters: new FormControl<number[]>([]),
-    ascentTypes: new FormControl<AscentType[]>([]),
-    shade: new FormControl<string[]>([]),
-    indoorOutdoor: new FormControl<string[]>([]),
-    gradeRange: new FormControl<[number, number]>([0, 0], {
+    filters: new FormControl<number[]>([], { nonNullable: true }),
+    ascentTypes: new FormControl<AscentType[]>([], { nonNullable: true }),
+    shade: new FormControl<ShadeFilterKey[]>([], { nonNullable: true }),
+    outdoor: new FormControl<boolean>(true, { nonNullable: true }),
+    indoor: new FormControl<boolean>(true, { nonNullable: true }),
+    gradeRange: new FormControl<[number, number]>([0, this.maxIndex], {
       nonNullable: true,
     }),
     showIndoorAscents: new FormControl<boolean>(false, { nonNullable: true }),
@@ -354,131 +560,139 @@ export class FilterDialogComponent {
     showClimbed: new FormControl<boolean>(true, { nonNullable: true }),
   });
 
-  // Bounds for indices
-  protected readonly minIndex = 0;
-  protected readonly maxIndex = ORDERED_GRADE_VALUES.length - 2; // exclude last item ('?') from range filter
-
-  // Grades range state as signal (mirror of form control)
+  protected readonly selectedCategories: Signal<number[]>;
+  protected readonly selectedAscentTypes: Signal<AscentType[]>;
+  protected readonly selectedShades: Signal<ShadeFilterKey[]>;
+  protected readonly outdoorSelected: Signal<boolean>;
+  protected readonly indoorSelected: Signal<boolean>;
   protected readonly gradeRange: Signal<[number, number]>;
 
-  // Key steps and tick labels for the range (more segments)
-  protected readonly segments = 8; // increase visual segments for finer guidance
-  protected readonly keySteps: TuiKeySteps = [
-    [0, 0],
-    ...Array.from({ length: this.segments - 1 }, (_, i) => {
-      const percent = (100 / this.segments) * (i + 1);
-      const idx = Math.round(this.maxIndex * (percent / 100));
-      return [percent, idx] satisfies [number, number];
-    }),
-    [100, this.maxIndex],
-  ];
-  protected readonly tickLabels: string[] = this.keySteps.map(
-    ([, idx]) => ORDERED_GRADE_VALUES[idx] ?? '',
+  protected readonly selectedCategoryMap = computed<Record<number, boolean>>(
+    () => {
+      const selected = this.selectedCategories();
+      return Object.fromEntries(
+        CATEGORY_CONFIGS.map((c) => [c.id, selected.includes(c.id)]),
+      );
+    },
   );
 
-  // React to i18n changes
-  private readonly langUpdateTrigger = toSignal(
-    merge(
-      this.translate.onLangChange,
-      this.translate.onDefaultLangChange,
-      this.translate.onTranslationChange,
-    ),
+  protected readonly selectedAscentTypeMap = computed<Record<string, boolean>>(
+    () => {
+      const selected = this.selectedAscentTypes();
+      return Object.fromEntries(
+        ASCENT_TYPE_CONFIGS.map((c) => [c.type, selected.includes(c.type)]),
+      );
+    },
   );
+
+  protected readonly selectedShadeMap = computed<
+    Record<ShadeFilterKey, boolean>
+  >(() => {
+    const selected = this.selectedShades();
+    return {
+      shade_morning: selected.includes('shade_morning'),
+      shade_afternoon: selected.includes('shade_afternoon'),
+      shade_all_day: selected.includes('shade_all_day'),
+      sun_all_day: selected.includes('sun_all_day'),
+    };
+  });
+
+  protected readonly isOutdoorDisabled = computed(
+    () => this.outdoorSelected() && !this.indoorSelected(),
+  );
+
+  protected readonly isIndoorDisabled = computed(
+    () => this.indoorSelected() && !this.outdoorSelected(),
+  );
+
+  protected readonly isGradeNarrowed = computed(() => {
+    const [lo, hi] = this.sanitizeRange(this.gradeRange());
+    return lo > this.minIndex || hi < this.maxIndex;
+  });
 
   constructor() {
     const d = this.context.data;
     if (d) {
       if (Array.isArray(d.categories)) {
-        this.form.patchValue({
-          filters: d.categories,
-        });
+        this.form.controls.filters.setValue([...d.categories]);
       }
       if (Array.isArray(d.ascentTypes)) {
-        this.form.patchValue({
-          ascentTypes: d.ascentTypes,
-        });
+        this.form.controls.ascentTypes.setValue([...d.ascentTypes]);
       }
-
       if (Array.isArray(d.selectedShade) && d.selectedShade.length) {
-        const shadeNow = this.shadeItems();
-        const indexByKey: Record<string, number> = {
-          shade_morning: 0,
-          shade_afternoon: 1,
-          shade_all_day: 2,
-          sun_all_day: 3,
-        };
-        const selectedLabels = d.selectedShade
-          .map((k) => shadeNow[indexByKey[k] ?? -1])
-          .filter(Boolean);
         this.form.patchValue({
-          shade: selectedLabels,
-          toposOnly: selectedLabels.length > 0 || (d.toposOnly ?? false),
+          shade: [...d.selectedShade],
+          toposOnly: true,
         });
       }
       if (Array.isArray(d.gradeRange) && d.gradeRange.length === 2) {
-        const sanitized = this.sanitizeRange(d.gradeRange as [number, number]);
-        this.form.patchValue({ gradeRange: sanitized });
+        this.form.controls.gradeRange.setValue(
+          this.sanitizeRange(d.gradeRange),
+        );
       }
       if (d.showIndoorAscentsValue !== undefined) {
-        this.form.patchValue({ showIndoorAscents: d.showIndoorAscentsValue });
+        this.form.controls.showIndoorAscents.setValue(d.showIndoorAscentsValue);
       }
       if (d.showClimbedValue !== undefined) {
-        this.form.patchValue({ showClimbed: d.showClimbedValue });
+        this.form.controls.showClimbed.setValue(d.showClimbedValue);
       }
       if (
         d.toposOnly !== undefined &&
         (!d.selectedShade || !d.selectedShade.length)
       ) {
-        this.form.patchValue({ toposOnly: d.toposOnly });
+        this.form.controls.toposOnly.setValue(d.toposOnly);
       }
-
       if (d.showIndoorOutdoor) {
-        const ioNow = this.indoorOutdoorItems();
-        const selectedIO: string[] = [];
-        if (d.outdoor) selectedIO.push(ioNow[0]);
-        if (d.indoor) selectedIO.push(ioNow[1]);
-        // Default to both selected when neither is explicitly set
-        if (selectedIO.length === 0) {
-          selectedIO.push(ioNow[0], ioNow[1]);
-        }
-        this.form.patchValue({ indoorOutdoor: selectedIO });
+        const hasExplicit = d.outdoor || d.indoor;
+        this.form.patchValue({
+          outdoor: hasExplicit ? !!d.outdoor : true,
+          indoor: hasExplicit ? !!d.indoor : true,
+        });
       }
     }
 
-    // Auto-enable toposOnly when any shade is selected
-    const shadeChanges = toSignal(this.form.controls.shade.valueChanges, {
+    this.selectedCategories = toSignal(
+      this.form.controls.filters.valueChanges,
+      { initialValue: this.form.controls.filters.value },
+    );
+    this.selectedAscentTypes = toSignal(
+      this.form.controls.ascentTypes.valueChanges,
+      { initialValue: this.form.controls.ascentTypes.value },
+    );
+    this.selectedShades = toSignal(this.form.controls.shade.valueChanges, {
       initialValue: this.form.controls.shade.value,
     });
+    this.outdoorSelected = toSignal(this.form.controls.outdoor.valueChanges, {
+      initialValue: this.form.controls.outdoor.value,
+    });
+    this.indoorSelected = toSignal(this.form.controls.indoor.valueChanges, {
+      initialValue: this.form.controls.indoor.value,
+    });
+
     const toposOnlyChanges = toSignal(
       this.form.controls.toposOnly.valueChanges,
-      {
-        initialValue: this.form.controls.toposOnly.value,
-      },
+      { initialValue: this.form.controls.toposOnly.value },
     );
 
+    // Auto-enable toposOnly when any shade is selected
     effect(() => {
-      const shade = shadeChanges();
-      if (shade && shade.length > 0 && !this.form.controls.toposOnly.value) {
+      if (
+        this.selectedShades().length > 0 &&
+        !this.form.controls.toposOnly.value
+      ) {
         this.form.controls.toposOnly.setValue(true);
       }
     });
 
+    // Clear shade selection when toposOnly is turned off
     effect(() => {
-      const topos = toposOnlyChanges();
-      if (!topos && (this.form.controls.shade.value?.length ?? 0) > 0) {
+      if (!toposOnlyChanges() && this.form.controls.shade.value.length > 0) {
         this.form.controls.shade.setValue([]);
       }
     });
 
-    // React to i18n changes
-    effect(() => {
-      this.langUpdateTrigger();
-      this._i18nTick.update((v) => v + 1);
-    });
-
     const grCtrl = this.form.controls.gradeRange;
-    const initial = grCtrl.value;
-    const sanitizedInitial = this.sanitizeRange(initial);
+    const sanitizedInitial = this.sanitizeRange(grCtrl.value);
     if (
       grCtrl.value[0] !== sanitizedInitial[0] ||
       grCtrl.value[1] !== sanitizedInitial[1]
@@ -486,14 +700,53 @@ export class FilterDialogComponent {
       grCtrl.setValue(sanitizedInitial, { emitEvent: false });
     }
 
-    // React to grade range changes
     this.gradeRange = toSignal(
       grCtrl.valueChanges.pipe(
         startWith(grCtrl.value),
         map((v) => this.sanitizeRange(v ?? [this.minIndex, this.maxIndex])),
       ),
       { initialValue: sanitizedInitial },
-    ) as Signal<[number, number]>;
+    );
+  }
+
+  protected toggleEnvironment(target: 'outdoor' | 'indoor'): void {
+    const outdoor = this.form.controls.outdoor.value;
+    const indoor = this.form.controls.indoor.value;
+    if (target === 'outdoor') {
+      if (outdoor && !indoor) return;
+      this.form.controls.outdoor.setValue(!outdoor);
+    } else {
+      if (indoor && !outdoor) return;
+      this.form.controls.indoor.setValue(!indoor);
+    }
+  }
+
+  protected toggleCategory(id: number): void {
+    const current = this.form.controls.filters.value;
+    const next = current.includes(id)
+      ? current.filter((item) => item !== id)
+      : [...current, id];
+    this.form.controls.filters.setValue(next);
+  }
+
+  protected toggleAscentType(type: AscentType): void {
+    const current = this.form.controls.ascentTypes.value;
+    const next = current.includes(type)
+      ? current.filter((item) => item !== type)
+      : [...current, type];
+    this.form.controls.ascentTypes.setValue(next);
+  }
+
+  protected toggleShade(key: ShadeFilterKey): void {
+    const current = this.form.controls.shade.value;
+    const next = current.includes(key)
+      ? current.filter((item) => item !== key)
+      : [...current, key];
+    this.form.controls.shade.setValue(next);
+  }
+
+  protected onGradeRangeChange(next: [number, number]): void {
+    this.form.controls.gradeRange.setValue(this.sanitizeRange(next));
   }
 
   private sanitizeRange([a, b]: [number, number]): [number, number] {
@@ -502,103 +755,49 @@ export class FilterDialogComponent {
     return [Math.min(lo, hi), Math.max(lo, hi)];
   }
 
-  protected onTickClick(targetIdx: number): void {
-    const grCtrl = this.form.get('gradeRange') as FormControl<
-      [number, number] | null
-    >;
-    const current = (grCtrl.value ?? [this.minIndex, this.maxIndex]) as [
-      number,
-      number,
-    ];
-    const [lo, hi] = current;
-    const t = clamp(targetIdx, this.minIndex, this.maxIndex);
-    // Move the nearest thumb to the clicked tick
-    const moveMin = Math.abs(t - lo) <= Math.abs(t - hi);
-    const next: [number, number] = moveMin ? [t, hi] : [lo, t];
-    grCtrl.setValue(this.sanitizeRange(next));
-  }
-
-  protected readonly selectedMinLabel: Signal<string> = computed(() => {
-    const [lo] = this.sanitizeRange(this.gradeRange());
-    return ORDERED_GRADE_VALUES[lo] ?? '';
-  });
-
-  protected readonly selectedMaxLabel: Signal<string> = computed(() => {
-    const [, hi] = this.sanitizeRange(this.gradeRange());
-    return ORDERED_GRADE_VALUES[hi] ?? '';
-  });
-
   protected submit(): void {
-    const categories = this.form.value.filters ?? [];
-
-    const selectedShadeLabels = this.form.value.shade ?? [];
-    const shadeNow = this.shadeItems();
-    const selectedShade: NonNullable<FilterDialog['selectedShade']> =
-      selectedShadeLabels
-        .map((label) => shadeNow.findIndex((s) => s === label))
-        .map((idx) =>
-          idx === 0
-            ? 'shade_morning'
-            : idx === 1
-              ? 'shade_afternoon'
-              : idx === 2
-                ? 'shade_all_day'
-                : idx === 3
-                  ? 'sun_all_day'
-                  : undefined,
-        )
-        .filter((v): v is Exclude<typeof v, undefined> => !!v);
-
-    const selectedIO = this.form.value.indoorOutdoor ?? [];
-    const ioNow = this.indoorOutdoorItems();
-    const outdoor = selectedIO.includes(ioNow[0]);
-    const indoor = selectedIO.includes(ioNow[1]);
-
+    const selectedShade = this.form.controls.shade.value;
     const rawGradeRange = this.sanitizeRange(
-      (this.form.value.gradeRange as [number, number]) ?? [
-        this.minIndex,
-        this.maxIndex,
-      ],
+      this.form.controls.gradeRange.value,
     );
 
     const payload: FilterDialog = {
-      categories: categories.length ? categories : [],
-      ascentTypes: this.form.value.ascentTypes?.length
-        ? this.form.value.ascentTypes
-        : [],
+      categories: [...this.form.controls.filters.value],
+      ascentTypes: [...this.form.controls.ascentTypes.value],
       gradeRange: [
         rawGradeRange[0],
         rawGradeRange[1] >= this.maxIndex
           ? ORDERED_GRADE_VALUES.length - 1
           : rawGradeRange[1],
       ],
-      selectedShade,
-      indoor,
-      outdoor,
-      toposOnly:
-        (this.form.value.toposOnly ?? false) || selectedShade.length > 0,
+      selectedShade: [...selectedShade],
+      indoor: this.showIndoorOutdoor ? this.form.controls.indoor.value : false,
+      outdoor: this.showIndoorOutdoor
+        ? this.form.controls.outdoor.value
+        : false,
+      toposOnly: this.form.controls.toposOnly.value || selectedShade.length > 0,
       showCategories: this.context.data?.showCategories,
       showAscentTypes: this.context.data?.showAscentTypes,
       showShade: this.context.data?.showShade,
       showGradeRange: this.context.data?.showGradeRange,
       showIndoorOutdoor: this.context.data?.showIndoorOutdoor,
       showIndoorAscents: this.context.data?.showIndoorAscents,
-      showIndoorAscentsValue: this.form.value.showIndoorAscents ?? false,
+      showIndoorAscentsValue: this.form.controls.showIndoorAscents.value,
       showToposOnly: this.context.data?.showToposOnly,
       showClimbed: this.context.data?.showClimbed,
-      showClimbedValue: this.form.value.showClimbed ?? true,
+      showClimbedValue: this.form.controls.showClimbed.value,
     };
     this.context.completeWith(payload);
   }
 
   protected clear(): void {
-    const ioNow = this.indoorOutdoorItems();
     this.form.reset({
       filters: [],
       ascentTypes: [],
       shade: [],
       gradeRange: [this.minIndex, this.maxIndex],
-      indoorOutdoor: this.showIndoorOutdoor ? [ioNow[0], ioNow[1]] : [],
+      outdoor: true,
+      indoor: true,
       showIndoorAscents: false,
       toposOnly: false,
       showClimbed: true,

@@ -4,17 +4,18 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 
 import {
   TuiButton,
-  TuiCheckbox,
   type TuiDialogContext,
-  type TuiKeySteps,
-  TuiLink,
+  TuiIcon,
   TuiScrollbar,
 } from '@taiga-ui/core';
-import { TuiRange } from '@taiga-ui/kit';
+import { TuiRange, TuiSwitch } from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 
 import { TranslatePipe } from '@ngx-translate/core';
+
 import { map, startWith } from 'rxjs';
+
+import { GradeRangeSelectorComponent } from '../ui/grade-range-selector';
 
 import { ORDERED_GRADE_VALUES } from '../../models';
 
@@ -41,64 +42,48 @@ export interface TopoFilterDialogResult {
 @Component({
   selector: 'app-topo-filter-dialog',
   imports: [
+    GradeRangeSelectorComponent,
     ReactiveFormsModule,
     TranslatePipe,
     TuiButton,
-    TuiCheckbox,
-    TuiLink,
+    TuiIcon,
     TuiRange,
     TuiScrollbar,
+    TuiSwitch,
   ],
   template: `
     <form class="lw-form-sheet" [formGroup]="form">
       <tui-scrollbar class="lw-form-sheet-body">
-        <div class="flex flex-col gap-4">
+        <div class="flex flex-col divide-y divide-(--tui-border-normal)/70">
           <!-- Grade Range -->
-          <section class="flex flex-col gap-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold text-sm">{{
-                'grade' | translate
-              }}</span>
-              <span
-                class="text-xs font-semibold px-2 py-0.5 rounded-full bg-(--tui-background-neutral-1) tabular-nums"
+          <section class="flex flex-col gap-3 py-4 first:pt-1 last:pb-1">
+            <div class="flex flex-col gap-0.5">
+              <div class="flex items-center gap-2">
+                <tui-icon
+                  icon="@tui.trending-up"
+                  class="text-base! text-(--tui-text-secondary) shrink-0"
+                />
+                <h3 class="m-0 text-sm font-semibold text-(--tui-text-primary)">
+                  {{ 'filters.section.gradeRange.title' | translate }}
+                </h3>
+              </div>
+              <p
+                class="m-0 text-xs text-(--tui-text-secondary) leading-relaxed"
               >
-                {{ selectedMinGradeLabel() }} - {{ selectedMaxGradeLabel() }}
-              </span>
+                {{ 'filters.section.gradeRange.description' | translate }}
+              </p>
             </div>
-            <tui-range
-              id="topo-grade-range"
-              [style.--tui-thumb-size.rem]="0.75"
-              [min]="minGradeIndex"
-              [max]="maxGradeIndex"
-              [step]="1"
-              [segments]="gradeSegments"
-              [keySteps]="gradeKeySteps"
-              [attr.aria-label]="'grade' | translate"
-              formControlName="gradeRange"
+            <app-grade-range-selector
+              rangeId="topo-grade-range"
+              [value]="gradeRangeSignal()"
+              (valueChange)="onGradeRangeChange($event)"
             />
-            <div
-              class="hidden sm:flex justify-between text-xs opacity-60 px-0.5 mt-0.5"
-            >
-              @for (label of gradeTickLabels; track label; let i = $index) {
-                <a
-                  tuiLink
-                  appearance="action-grayscale"
-                  role="button"
-                  tabindex="0"
-                  (click.zoneless)="onGradeTickClick(gradeKeySteps[i][1])"
-                  (keydown.enter)="onGradeTickClick(gradeKeySteps[i][1])"
-                  >{{ label }}</a
-                >
-              }
-            </div>
           </section>
 
           <!-- Moves Range (indoor) / Height Range (outdoor) -->
           @if (isIndoor) {
             @if (hasMovesData) {
-              <section
-                class="flex flex-col gap-2 pt-4 border-t border-(--tui-border-normal)"
-              >
+              <section class="flex flex-col gap-2 py-4 first:pt-1 last:pb-1">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-semibold text-sm">{{
                     'moves' | translate
@@ -129,9 +114,7 @@ export interface TopoFilterDialogResult {
             }
           } @else {
             @if (hasHeightData) {
-              <section
-                class="flex flex-col gap-2 pt-4 border-t border-(--tui-border-normal)"
-              >
+              <section class="flex flex-col gap-2 py-4 first:pt-1 last:pb-1">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-semibold text-sm">{{
                     'height' | translate
@@ -163,19 +146,28 @@ export interface TopoFilterDialogResult {
           }
 
           <!-- Show Climbed -->
-          <section class="pt-4 border-t border-(--tui-border-normal)">
-            <label
-              class="flex items-center justify-between gap-3 cursor-pointer select-none"
-            >
-              <span class="text-sm font-medium">
-                {{ 'filters.showClimbed' | translate }}
-              </span>
+          <section class="py-4 first:pt-1 last:pb-1">
+            <div class="flex items-center justify-between gap-4">
+              <label
+                for="topoFilterShowClimbed"
+                class="flex flex-col gap-0.5 min-w-0 cursor-pointer"
+              >
+                <span class="text-sm font-medium text-(--tui-text-primary)">
+                  {{ 'filters.showClimbed' | translate }}
+                </span>
+                <span class="text-xs text-(--tui-text-secondary) leading-snug">
+                  {{ 'filters.showClimbed.hint' | translate }}
+                </span>
+              </label>
               <input
-                tuiCheckbox
+                id="topoFilterShowClimbed"
+                tuiSwitch
                 type="checkbox"
                 formControlName="showClimbed"
+                class="shrink-0"
+                autocomplete="off"
               />
-            </label>
+            </div>
           </section>
         </div>
       </tui-scrollbar>
@@ -187,11 +179,18 @@ export interface TopoFilterDialogResult {
           size="m"
           tuiButton
           type="button"
+          iconStart="@tui.rotate-ccw"
           (click.zoneless)="clear()"
         >
           {{ 'clear' | translate }}
         </button>
-        <button size="m" tuiButton type="submit">
+        <button
+          appearance="primary"
+          size="m"
+          tuiButton
+          type="submit"
+          iconStart="@tui.check"
+        >
           {{ 'apply' | translate }}
         </button>
       </div>
@@ -210,7 +209,6 @@ export class TopoFilterDialogComponent {
 
   protected readonly minGradeIndex = 0;
   protected readonly maxGradeIndex = ORDERED_GRADE_VALUES.length - 2;
-  protected readonly gradeSegments = 8;
 
   protected readonly hasMovesData =
     this.isIndoor && (this.context.data?.maxPossibleMoves ?? 0) > 0;
@@ -232,20 +230,6 @@ export class TopoFilterDialogComponent {
   protected readonly heightSegments = Math.min(
     Math.max(this.maxPossibleHeight, 1),
     10,
-  );
-
-  protected readonly gradeKeySteps: TuiKeySteps = [
-    [0, 0],
-    ...Array.from({ length: this.gradeSegments - 1 }, (_, i) => {
-      const percent = (100 / this.gradeSegments) * (i + 1);
-      const idx = Math.round(this.maxGradeIndex * (percent / 100));
-      return [percent, idx] satisfies [number, number];
-    }),
-    [100, this.maxGradeIndex],
-  ];
-
-  protected readonly gradeTickLabels: string[] = this.gradeKeySteps.map(
-    ([, idx]: [number, number]) => ORDERED_GRADE_VALUES[idx] ?? '',
   );
 
   protected readonly form = new FormGroup({
@@ -314,16 +298,6 @@ export class TopoFilterDialogComponent {
     { initialValue: this.form.controls.heightRange.value },
   );
 
-  protected readonly selectedMinGradeLabel: Signal<string> = computed(() => {
-    const [lo] = this.gradeRangeSignal();
-    return ORDERED_GRADE_VALUES[lo] ?? '';
-  });
-
-  protected readonly selectedMaxGradeLabel: Signal<string> = computed(() => {
-    const [, hi] = this.gradeRangeSignal();
-    return ORDERED_GRADE_VALUES[hi] ?? '';
-  });
-
   protected readonly selectedMinMoves: Signal<number> = computed(
     () => this.movesRangeSignal()[0],
   );
@@ -340,15 +314,7 @@ export class TopoFilterDialogComponent {
     () => this.heightRangeSignal()[1],
   );
 
-  protected onGradeTickClick(targetIdx: number): void {
-    const current = (this.form.controls.gradeRange.value ?? [
-      this.minGradeIndex,
-      this.maxGradeIndex,
-    ]) as [number, number];
-    const [lo, hi] = current;
-    const t = clamp(targetIdx, this.minGradeIndex, this.maxGradeIndex);
-    const moveMin = Math.abs(t - lo) <= Math.abs(t - hi);
-    const next: [number, number] = moveMin ? [t, hi] : [lo, t];
+  protected onGradeRangeChange(next: [number, number]): void {
     this.form.controls.gradeRange.setValue(this.sanitizeGradeRange(next));
   }
 

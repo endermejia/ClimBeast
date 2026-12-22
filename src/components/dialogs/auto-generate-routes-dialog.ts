@@ -48,6 +48,7 @@ import { UnsavedChangesService } from '../../services/unsaved-changes.service';
 
 import { FootRuleHintComponent } from '../topo/foot-rule-hint';
 import { GradeComponent } from '../ui/avatar-grade';
+import { GradeRangeSelectorComponent } from '../ui/grade-range-selector';
 
 import {
   CalibrationScaleEntry,
@@ -57,9 +58,7 @@ import {
   FootRule,
   INDOOR_ROUTE_COLORS_LIST,
   GeneratedRouteProposal,
-  GRADE_NUMBER_TO_LABEL,
   TopoPath,
-  VERTICAL_LIFE_GRADES,
 } from '../../models';
 
 import {
@@ -160,6 +159,7 @@ const HOLD_LEVEL_OPTIONS: readonly {
     FootRuleHintComponent,
     FormsModule,
     GradeComponent,
+    GradeRangeSelectorComponent,
     TranslatePipe,
     TuiButton,
     TuiCheckbox,
@@ -711,31 +711,20 @@ const HOLD_LEVEL_OPTIONS: readonly {
               />
             </tui-textfield>
 
-            <tui-textfield tuiChevron [stringify]="gradeStringify">
-              <label tuiLabel for="gen-min-grade">{{
-                'autoRoutes.minGrade' | translate
-              }}</label>
-              <input
-                tuiSelect
-                id="gen-min-grade"
-                [ngModel]="minGrade()"
-                (ngModelChange)="minGrade.set($event)"
+            <div
+              class="col-span-2 px-3 py-1.5 rounded-xl bg-(--tui-background-base) border border-(--tui-border-normal)"
+            >
+              <app-grade-range-selector
+                rangeId="gen-grade-range"
+                [grades]="gradeValues"
+                [kind]="boulderKind"
+                [compact]="true"
+                [showTicks]="false"
+                [label]="'grade' | translate"
+                [value]="gradeRangeIndices()"
+                (valueChange)="onGradeRangeIndicesChange($event)"
               />
-              <tui-data-list-wrapper *tuiDropdown new [items]="gradeValues" />
-            </tui-textfield>
-
-            <tui-textfield tuiChevron [stringify]="gradeStringify">
-              <label tuiLabel for="gen-max-grade">{{
-                'autoRoutes.maxGrade' | translate
-              }}</label>
-              <input
-                tuiSelect
-                id="gen-max-grade"
-                [ngModel]="maxGrade()"
-                (ngModelChange)="maxGrade.set($event)"
-              />
-              <tui-data-list-wrapper *tuiDropdown new [items]="gradeValues" />
-            </tui-textfield>
+            </div>
 
             <tui-textfield tuiChevron [stringify]="footRuleStringify">
               <label tuiLabel for="gen-foot-rule-boulder">{{
@@ -1364,8 +1353,6 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   protected readonly data = this.ctx.data;
   protected readonly mode = this.ctx.data.mode ?? 'full';
   protected readonly gradeValues = AI_SELECTABLE_GRADES;
-  protected readonly gradeStringify = (grade: number): string =>
-    GRADE_NUMBER_TO_LABEL[grade as VERTICAL_LIFE_GRADES] ?? String(grade);
   protected readonly boulderKind = ClimbingKinds.BOULDER;
 
   protected readonly step = signal<WizardStep>('holds');
@@ -1445,6 +1432,15 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
   protected readonly maxGrade = signal<number>(
     DEFAULT_ROUTE_GENERATION_CONFIG.maxGrade,
   );
+  protected readonly gradeRangeIndices = computed<[number, number]>(() => {
+    const maxIdx = Math.max(this.gradeValues.length - 1, 0);
+    const minIdx = this.findClosestGradeIndex(this.minGrade());
+    const maxGIdx = this.findClosestGradeIndex(this.maxGrade());
+    return [
+      Math.min(Math.max(Math.min(minIdx, maxGIdx), 0), maxIdx),
+      Math.min(Math.max(Math.max(minIdx, maxGIdx), 0), maxIdx),
+    ];
+  });
   protected readonly includeTraverses = signal<boolean>(
     DEFAULT_ROUTE_GENERATION_CONFIG.includeTraverses,
   );
@@ -1873,6 +1869,31 @@ export class AutoGenerateRoutesDialogComponent implements OnInit, OnDestroy {
     if (!Number.isNaN(parsed)) {
       this.totalCount.set(Math.min(50, Math.max(1, Math.round(parsed))));
     }
+  }
+
+  protected onGradeRangeIndicesChange([loIdx, hiIdx]: [number, number]): void {
+    const grades = this.gradeValues;
+    if (!grades.length) return;
+    const maxIdx = grades.length - 1;
+    const lo = Math.min(Math.max(Math.round(loIdx), 0), maxIdx);
+    const hi = Math.min(Math.max(Math.round(hiIdx), 0), maxIdx);
+    this.minGrade.set(grades[Math.min(lo, hi)]);
+    this.maxGrade.set(grades[Math.max(lo, hi)]);
+  }
+
+  private findClosestGradeIndex(grade: number): number {
+    const grades = this.gradeValues;
+    if (!grades.length) return 0;
+    let bestIdx = 0;
+    let bestDiff = Math.abs(grades[0] - grade);
+    for (let i = 1; i < grades.length; i++) {
+      const diff = Math.abs(grades[i] - grade);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
   }
 
   async confirmRunDetection(): Promise<void> {
