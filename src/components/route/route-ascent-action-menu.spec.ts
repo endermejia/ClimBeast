@@ -123,6 +123,10 @@ describe('RouteAscentActionMenuComponent', () => {
         document.querySelectorAll('tui-data-list button[tuiOption]'),
       ) as HTMLButtonElement[];
 
+    expect(
+      document.querySelector('tui-data-list')?.getAttribute('data-size'),
+    ).toBe('l');
+
     let options = getOptions();
     expect(options.map((o) => o.textContent?.trim())).toEqual([
       'ascent.view',

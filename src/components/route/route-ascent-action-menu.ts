@@ -26,7 +26,7 @@ import { TranslatePipe } from '@ngx-translate/core';
     </button>
 
     <ng-template #actionMenu>
-      <tui-data-list size="m">
+      <tui-data-list size="l">
         @if (hasOwnAscent()) {
           <button tuiOption class="whitespace-nowrap" (click)="onViewAscent()">
             <tui-icon icon="@tui.eye" class="mr-2" />
