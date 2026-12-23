@@ -3,6 +3,7 @@ import {
   afterNextRender,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   signal,
@@ -34,6 +35,7 @@ import {
   classifyAuthError,
   isComplexPassword,
   isValidEmail,
+  readUrlAuthError,
 } from '../../utils';
 
 import { IS_BROWSER } from '../../app/is-browser';
@@ -84,6 +86,20 @@ import { IS_BROWSER } from '../../app/is-browser';
             </h2>
           </header>
 
+          @let success = successMessage();
+          @if (success) {
+            <div tuiNotification appearance="positive">
+              <h3 tuiTitle>
+                {{ success | translate }}
+              </h3>
+              @if (showConfirmationHint()) {
+                <p class="mt-1 text-xs">
+                  {{ 'auth.confirmationHint' | translate }}
+                </p>
+              }
+            </div>
+          }
+
           @let err = error();
           @if (err) {
             <div tuiNotification appearance="warning">
@@ -91,6 +107,27 @@ import { IS_BROWSER } from '../../app/is-browser';
                 {{ err | translate }}
               </h3>
             </div>
+          }
+
+          @if (showResendConfirmation()) {
+            <button
+              tuiButton
+              type="button"
+              appearance="secondary"
+              size="s"
+              class="w-full"
+              [disabled]="resendDisabled()"
+              (click.zoneless)="resendConfirmation()"
+            >
+              @if (hasResendCooldown()) {
+                {{
+                  'auth.resendConfirmationWait'
+                    | translate: { seconds: resendCooldownSeconds() }
+                }}
+              } @else {
+                {{ 'auth.resendConfirmation' | translate }}
+              }
+            </button>
           }
 
           @if (!isRecovery()) {
@@ -412,12 +449,20 @@ export class LoginComponent {
   private readonly errorLog = inject(ErrorLogService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly isBrowser = inject(IS_BROWSER);
+
+  private static readonly RESEND_COOLDOWN_SECONDS = 60;
+  private resendTimerId: ReturnType<typeof setInterval> | null = null;
 
   email: WritableSignal<string> = signal('');
   password: WritableSignal<string> = signal('');
   error: WritableSignal<string | null> = signal<string | null>(null);
+  successMessage: WritableSignal<string | null> = signal<string | null>(null);
   loading: WritableSignal<boolean> = signal(false);
+  resending: WritableSignal<boolean> = signal(false);
+  canResendConfirmation: WritableSignal<boolean> = signal(false);
+  resendCooldownSeconds: WritableSignal<number> = signal(0);
   validate: WritableSignal<boolean> = signal(false);
   isRegister: WritableSignal<boolean> = signal(false);
   acceptTerms: WritableSignal<boolean> = signal(false);
@@ -502,11 +547,31 @@ export class LoginComponent {
     () => this.validate() && this.confirmPassword() !== this.newPassword(),
   );
 
+  readonly showConfirmationHint = computed(() => {
+    const msg = this.successMessage();
+    return (
+      msg === 'auth.registrationSuccess' || msg === 'auth.confirmationResent'
+    );
+  });
+
+  readonly showResendConfirmation = computed(
+    () =>
+      !this.isRecovery() && !this.isRegister() && this.canResendConfirmation(),
+  );
+
+  readonly hasResendCooldown = computed(() => this.resendCooldownSeconds() > 0);
+
+  readonly resendDisabled = computed(
+    () => this.loading() || this.resending() || this.hasResendCooldown(),
+  );
+
   private readonly registerQueryParam = toSignal(this.route.queryParams, {
     initialValue: {},
   });
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.clearResendTimer());
+
     effect(() => {
       const params = this.registerQueryParam();
       if (params && 'register' in params && params['register'] === 'true') {
@@ -514,16 +579,30 @@ export class LoginComponent {
       }
     });
 
-    // Ensure that when entering from a recovery link, the token is exchanged and there is an active session
+    // Handle auth callback errors (expired signup confirmation or recovery links)
+    // and ensure recovery links exchange their session token.
     if (this.isBrowser && typeof window !== 'undefined') {
       afterNextRender(() => {
-        if (this.isRecovery()) {
-          const urlError = this.readUrlAuthError();
-          if (urlError) {
-            this.reportAuthError(urlError, 'auth.recoveryLink:urlError');
-            this.error.set(this.authErrorKey(urlError));
-            return;
+        const urlError = this.readActiveUrlAuthError();
+        if (urlError) {
+          const recovery = this.isRecovery();
+          const classified = classifyAuthError(urlError);
+          this.reportAuthError(
+            urlError,
+            recovery ? 'auth.recoveryLink:urlError' : 'auth.callback:urlError',
+          );
+          this.error.set(
+            classified.kind === 'unknown'
+              ? 'errors.unexpected'
+              : classified.messageKey,
+          );
+          if (!recovery && classified.kind === 'link_expired') {
+            this.canResendConfirmation.set(true);
           }
+          this.clearUrlAuthErrorParams();
+          return;
+        }
+        if (this.isRecovery()) {
           void this.supabase.whenReady().then(() => this.supabase.getSession());
         }
       });
@@ -542,6 +621,7 @@ export class LoginComponent {
     evt?.preventDefault?.();
     if (this.loading()) return;
     this.error.set(null);
+    this.successMessage.set(null);
     this.validate.set(true);
     if (this.isRegister()) {
       return this.submitRegister();
@@ -553,21 +633,31 @@ export class LoginComponent {
     try {
       await this.supabase.whenReady();
       const { data, error } = await this.supabase.login(
-        this.email(),
+        this.email().trim(),
         this.password(),
       );
       if (error) {
         // Do not surface provider raw messages; show translated key
+        const classified = classifyAuthError(error);
         this.reportAuthError(error, 'auth.login');
-        this.error.set(this.authErrorKey(error, 'errors.invalidCredentials'));
+        this.error.set(
+          classified.kind === 'unknown'
+            ? 'errors.invalidCredentials'
+            : classified.messageKey,
+        );
+        if (classified.kind === 'email_not_confirmed') {
+          this.canResendConfirmation.set(true);
+        }
         return;
       }
       // If email confirmation is required, Supabase may not return session immediately
       if (!data?.session) {
         this.error.set('auth.verifyEmail');
+        this.canResendConfirmation.set(true);
         return;
       }
       this.error.set(null);
+      this.canResendConfirmation.set(false);
       void this.router.navigateByUrl('/home');
     } catch (e) {
       this.reportAuthError(e, 'auth.login:exception');
@@ -580,15 +670,23 @@ export class LoginComponent {
   toggleRegister(force?: boolean) {
     const next = typeof force === 'boolean' ? force : !this.isRegister();
     this.isRegister.set(next);
+    this.error.set(null);
+    this.successMessage.set(null);
     this.validate.set(false);
     this.confirmPassword.set('');
     this.acceptTerms.set(false);
     this.acceptPrivacy.set(false);
+    if (next) {
+      this.canResendConfirmation.set(false);
+    } else if (this.route.snapshot.queryParams['register']) {
+      void this.router.navigate(['/login'], { replaceUrl: true });
+    }
   }
 
   async submitRegister() {
     if (this.loading()) return;
     this.error.set(null);
+    this.successMessage.set(null);
     this.validate.set(true);
     if (!this.canRegister()) {
       return;
@@ -596,10 +694,15 @@ export class LoginComponent {
     this.loading.set(true);
     try {
       await this.supabase.whenReady();
+      const emailRedirectTo =
+        this.isBrowser && typeof window !== 'undefined'
+          ? `${window.location.origin}/`
+          : undefined;
       const { error } = await this.supabase.register(
-        this.email(),
+        this.email().trim(),
         this.password(),
         {
+          emailRedirectTo,
           data: {
             terms_accepted: true,
             privacy_accepted: true,
@@ -614,12 +717,21 @@ export class LoginComponent {
         this.error.set(this.authErrorKey(error, 'auth.registrationError'));
         return;
       }
-      // In most projects, signup requires email confirmation
-      this.error.set('auth.registrationSuccess');
-      // Switch back to login view
+      // Signup requires email confirmation: clear password so the user does not
+      // immediately submit login before clicking the confirmation link, and offer
+      // a rate-limited resend button instead of forcing re-registration.
+      this.successMessage.set('auth.registrationSuccess');
       this.isRegister.set(false);
+      this.validate.set(false);
+      this.password.set('');
+      this.confirmPassword.set('');
       this.acceptTerms.set(false);
       this.acceptPrivacy.set(false);
+      this.canResendConfirmation.set(true);
+      this.startResendCooldown(LoginComponent.RESEND_COOLDOWN_SECONDS);
+      if (this.route.snapshot.queryParams['register']) {
+        void this.router.navigate(['/login'], { replaceUrl: true });
+      }
     } catch (e) {
       this.reportAuthError(e, 'auth.register:exception');
       this.error.set(this.authErrorKey(e));
@@ -628,8 +740,52 @@ export class LoginComponent {
     }
   }
 
+  async resendConfirmation() {
+    if (this.resendDisabled()) return;
+    this.error.set(null);
+    this.successMessage.set(null);
+    const email = this.email().trim();
+    if (!email || !isValidEmail(email)) {
+      this.error.set('auth.provideEmail');
+      return;
+    }
+    this.resending.set(true);
+    try {
+      await this.supabase.whenReady();
+      const emailRedirectTo =
+        this.isBrowser && typeof window !== 'undefined'
+          ? `${window.location.origin}/`
+          : undefined;
+      const { error } = await this.supabase.resendConfirmationEmail(
+        email,
+        emailRedirectTo,
+      );
+      if (error) {
+        const classified = classifyAuthError(error);
+        this.reportAuthError(error, 'auth.resendConfirmation');
+        this.error.set(
+          classified.kind === 'unknown'
+            ? 'errors.unexpected'
+            : classified.messageKey,
+        );
+        if (classified.kind === 'rate_limited') {
+          this.startResendCooldown(LoginComponent.RESEND_COOLDOWN_SECONDS);
+        }
+        return;
+      }
+      this.successMessage.set('auth.confirmationResent');
+      this.startResendCooldown(LoginComponent.RESEND_COOLDOWN_SECONDS);
+    } catch (e) {
+      this.reportAuthError(e, 'auth.resendConfirmation:exception');
+      this.error.set(this.authErrorKey(e));
+    } finally {
+      this.resending.set(false);
+    }
+  }
+
   async forgotPassword() {
     this.error.set(null);
+    this.successMessage.set(null);
     const email = this.email()?.trim();
     if (!email) {
       this.error.set('auth.provideEmail');
@@ -651,7 +807,7 @@ export class LoginComponent {
         this.error.set(this.authErrorKey(error));
         return;
       }
-      this.error.set('auth.resetEmailSent');
+      this.successMessage.set('auth.resetEmailSent');
     } catch (e) {
       this.reportAuthError(e, 'auth.resetPassword:exception');
       this.error.set(this.authErrorKey(e));
@@ -663,6 +819,7 @@ export class LoginComponent {
   async submitNewPassword() {
     if (this.loading()) return;
     this.error.set(null);
+    this.successMessage.set(null);
     this.validate.set(true);
     const npw = this.newPassword();
     const cpw = this.confirmPassword();
@@ -690,7 +847,7 @@ export class LoginComponent {
         this.error.set(this.authErrorKey(error));
         return;
       }
-      this.error.set('auth.passwordUpdated');
+      this.successMessage.set('auth.passwordUpdated');
       this.newPassword.set('');
       this.confirmPassword.set('');
       void this.router.navigateByUrl('/home');
@@ -702,29 +859,63 @@ export class LoginComponent {
     }
   }
 
-  /** Reads Supabase auth error parameters from the URL hash or query string. */
-  private readUrlAuthError(): {
-    code: string | null;
-    message: string;
-  } | null {
+  /**
+   * Reads Supabase auth error parameters from either Angular's activated route
+   * query params (forwarded by `rootRedirectGuard`) or `window.location`.
+   */
+  private readActiveUrlAuthError() {
+    const qp = this.route.snapshot.queryParams;
+    const qpSearch = new URLSearchParams();
+    for (const key of ['error_code', 'error', 'error_description']) {
+      const value = qp[key];
+      if (typeof value === 'string' && value) {
+        qpSearch.set(key, value);
+      }
+    }
+    const routeError = readUrlAuthError(qpSearch.toString(), '');
+    if (routeError) return routeError;
     if (!this.isBrowser || typeof window === 'undefined') return null;
-    const hashRaw = (window.location.hash || '').replace(/^#/, '');
-    const searchRaw = (window.location.search || '').replace(/^\?/, '');
-    const hashParams = new URLSearchParams(hashRaw);
-    const searchParams = new URLSearchParams(searchRaw);
-    const code =
-      hashParams.get('error_code') ||
-      searchParams.get('error_code') ||
-      hashParams.get('error') ||
-      searchParams.get('error');
-    const description =
-      hashParams.get('error_description') ||
-      searchParams.get('error_description');
-    if (!code && !description) return null;
-    return {
-      code,
-      message: description || code || 'Auth URL error',
-    };
+    return readUrlAuthError(window.location.search, window.location.hash);
+  }
+
+  /** Removes transient Supabase auth error params from the browser URL. */
+  private clearUrlAuthErrorParams(): void {
+    if (!this.isBrowser || typeof window === 'undefined') return;
+    try {
+      const url = new URL(window.location.href);
+      for (const key of ['error', 'error_code', 'error_description']) {
+        url.searchParams.delete(key);
+      }
+      const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+      for (const key of ['error', 'error_code', 'error_description']) {
+        hashParams.delete(key);
+      }
+      const nextHash = hashParams.toString();
+      url.hash = nextHash ? `#${nextHash}` : '';
+      window.history.replaceState(window.history.state, '', url.toString());
+    } catch {
+      // Ignore malformed URLs in restricted environments
+    }
+  }
+
+  private startResendCooldown(seconds: number): void {
+    this.clearResendTimer();
+    this.resendCooldownSeconds.set(seconds);
+    if (!this.isBrowser) return;
+    this.resendTimerId = setInterval(() => {
+      const next = Math.max(0, this.resendCooldownSeconds() - 1);
+      this.resendCooldownSeconds.set(next);
+      if (next <= 0) {
+        this.clearResendTimer();
+      }
+    }, 1000);
+  }
+
+  private clearResendTimer(): void {
+    if (this.resendTimerId !== null) {
+      clearInterval(this.resendTimerId);
+      this.resendTimerId = null;
+    }
   }
 
   /** Translation key for an auth failure; unknown errors use `fallback`. */

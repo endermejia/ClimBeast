@@ -335,6 +335,14 @@ export class SupabaseAuthService {
     return this.client.auth.signUp({ email, password, options });
   }
 
+  async resendConfirmationEmail(email: string, emailRedirectTo?: string) {
+    return this.client.auth.resend({
+      type: 'signup',
+      email,
+      options: emailRedirectTo ? { emailRedirectTo } : undefined,
+    });
+  }
+
   async login(email: string, password: string) {
     return this.client.auth.signInWithPassword({ email, password });
   }

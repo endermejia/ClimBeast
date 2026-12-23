@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { classifyAuthError } from './auth-error';
+import {
+  classifyAuthError,
+  hasUrlAuthCallback,
+  readUrlAuthError,
+} from './auth-error';
 
 describe('classifyAuthError', () => {
   it('detects a missing recovery session', () => {
@@ -48,5 +52,46 @@ describe('classifyAuthError', () => {
     expect(res.kind).toBe('unknown');
     expect(res.messageKey).toBe('errors.unexpected');
     expect(res.severity).toBe('error');
+  });
+});
+
+describe('readUrlAuthError', () => {
+  it('parses error parameters from a Supabase hash fragment', () => {
+    const err = readUrlAuthError(
+      '',
+      '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired',
+    );
+    expect(err).toEqual({
+      code: 'otp_expired',
+      error: 'access_denied',
+      message: 'Email link is invalid or has expired',
+    });
+  });
+
+  it('parses error parameters from query string', () => {
+    const err = readUrlAuthError(
+      '?error_code=otp_expired&error_description=Link+expired',
+      '',
+    );
+    expect(err).toEqual({
+      code: 'otp_expired',
+      error: null,
+      message: 'Link expired',
+    });
+  });
+
+  it('returns null when no auth error params are present', () => {
+    expect(readUrlAuthError('?register=true', '#access_token=abc')).toBeNull();
+  });
+});
+
+describe('hasUrlAuthCallback', () => {
+  it('detects implicit tokens, PKCE codes, and auth redirect errors', () => {
+    expect(hasUrlAuthCallback('', '#access_token=abc&type=signup')).toBe(true);
+    expect(hasUrlAuthCallback('?code=pkce-123', '')).toBe(true);
+    expect(
+      hasUrlAuthCallback('', '#error=access_denied&error_code=otp_expired'),
+    ).toBe(true);
+    expect(hasUrlAuthCallback('?register=true', '')).toBe(false);
   });
 });

@@ -7,6 +7,8 @@ import { UserProfileDto } from '../models';
 import { SupabaseNotInitializedError } from '../models';
 import { Database } from '../models/supabase-generated';
 
+import { hasUrlAuthCallback } from '../utils';
+
 import { IS_BROWSER } from '../app/is-browser';
 import { ENV_STORAGE_URL, ENV_SUPABASE_URL } from '../environments/environment';
 
@@ -103,14 +105,7 @@ export class SupabaseService {
 
   private hasAuthCallbackInUrl(): boolean {
     if (!this.isBrowser || typeof window === 'undefined') return false;
-    const hash = window.location.hash || '';
-    const search = window.location.search || '';
-    return (
-      hash.includes('access_token=') ||
-      hash.includes('refresh_token=') ||
-      hash.includes('error_description=') ||
-      search.includes('code=')
-    );
+    return hasUrlAuthCallback(window.location.search, window.location.hash);
   }
 
   private initClient(): void {
@@ -134,7 +129,7 @@ export class SupabaseService {
             const isOffline =
               typeof navigator !== 'undefined' && !navigator.onLine;
             const urlStr = reqUrl.toString();
-            const isAuthRequest = urlStr.includes('/auth/v1');
+            const isAuthTokenRequest = urlStr.includes('/auth/v1/token');
             const isStorageOrUpload =
               urlStr.includes('/storage/v1') ||
               urlStr.includes('/functions/v1') ||
@@ -143,11 +138,13 @@ export class SupabaseService {
               options?.body instanceof ArrayBuffer ||
               options?.body instanceof Uint8Array;
 
-            // Give uploads up to 2 minutes, auth requests 4s (to avoid holding
-            // GoTrue internal lock on flaky coverage), standard queries 15s, offline 3s
+            // Give uploads up to 2 minutes, token refresh/grant requests 4s
+            // (to avoid holding GoTrue internal lock on flaky coverage),
+            // SMTP-backed auth actions (/signup, /resend, /recover) and
+            // standard queries 15s, offline 3s
             const timeoutMs = isOffline
               ? 3000
-              : isAuthRequest
+              : isAuthTokenRequest
                 ? 4000
                 : isStorageOrUpload
                   ? 120000
@@ -345,6 +342,10 @@ export class SupabaseService {
     options?: { data?: Record<string, unknown>; emailRedirectTo?: string },
   ) {
     return this.authService.register(email, password, options);
+  }
+
+  async resendConfirmationEmail(email: string, emailRedirectTo?: string) {
+    return this.authService.resendConfirmationEmail(email, emailRedirectTo);
   }
 
   async login(email: string, password: string) {

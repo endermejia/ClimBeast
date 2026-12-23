@@ -31,6 +31,79 @@ export interface ClassifiedAuthError {
   severity: ErrorSeverity;
 }
 
+export interface UrlAuthError {
+  code: string | null;
+  error: string | null;
+  message: string;
+}
+
+/**
+ * Reads Supabase auth error parameters (`error_code`, `error`, `error_description`)
+ * from a URL query string and/or hash fragment.
+ */
+export function readUrlAuthError(
+  search?: string,
+  hash?: string,
+): UrlAuthError | null {
+  const effectiveSearch =
+    search !== undefined
+      ? search
+      : typeof window !== 'undefined'
+        ? window.location.search || ''
+        : '';
+  const effectiveHash =
+    hash !== undefined
+      ? hash
+      : typeof window !== 'undefined'
+        ? window.location.hash || ''
+        : '';
+
+  const hashParams = new URLSearchParams(effectiveHash.replace(/^#/, ''));
+  const searchParams = new URLSearchParams(effectiveSearch.replace(/^\?/, ''));
+
+  const errorCode =
+    hashParams.get('error_code') || searchParams.get('error_code');
+  const error = hashParams.get('error') || searchParams.get('error');
+  const description =
+    hashParams.get('error_description') ||
+    searchParams.get('error_description');
+
+  const code = errorCode || error;
+  if (!code && !description) return null;
+
+  return {
+    code,
+    error,
+    message: description || code || 'Auth URL error',
+  };
+}
+
+/**
+ * Returns true if the URL query string or hash fragment contains Supabase Auth
+ * callback parameters (implicit tokens, PKCE code, or redirect error).
+ */
+export function hasUrlAuthCallback(search?: string, hash?: string): boolean {
+  const effectiveSearch =
+    search !== undefined
+      ? search
+      : typeof window !== 'undefined'
+        ? window.location.search || ''
+        : '';
+  const effectiveHash =
+    hash !== undefined
+      ? hash
+      : typeof window !== 'undefined'
+        ? window.location.hash || ''
+        : '';
+
+  return (
+    effectiveHash.includes('access_token=') ||
+    effectiveHash.includes('refresh_token=') ||
+    effectiveSearch.includes('code=') ||
+    readUrlAuthError(effectiveSearch, effectiveHash) !== null
+  );
+}
+
 function readString(obj: Record<string, unknown>, key: string): string | null {
   const value = obj[key];
   return typeof value === 'string' && value ? value : null;

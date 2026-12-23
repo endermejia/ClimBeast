@@ -192,6 +192,34 @@ export class MockSupabaseService {
   async getSession(): Promise<Session | null> {
     return this._session();
   }
+  login = vi.fn(async (_email: string, _password: string) => ({
+    data: { session: this._session(), user: this._session()?.user ?? null },
+    error: null as unknown,
+  }));
+  register = vi.fn(
+    async (
+      _email: string,
+      _password: string,
+      _options?: { data?: Record<string, unknown>; emailRedirectTo?: string },
+    ) => ({
+      data: { user: null, session: null },
+      error: null as unknown,
+    }),
+  );
+  resendConfirmationEmail = vi.fn(
+    async (_email: string, _emailRedirectTo?: string) => ({
+      data: { user: null, session: null },
+      error: null as unknown,
+    }),
+  );
+  resetPassword = vi.fn(async (_email: string, _redirectTo?: string) => ({
+    data: {},
+    error: null as unknown,
+  }));
+  updatePassword = vi.fn(async (_newPassword: string) => ({
+    data: { user: null },
+    error: null as unknown,
+  }));
   async logout(): Promise<void> {
     this._session.set(null);
     this._userProfile.set(null);

@@ -275,6 +275,10 @@ describe('rootRedirectGuard', () => {
             path: 'info',
             component: { template: '' } as any,
           },
+          {
+            path: 'login',
+            component: { template: '' } as any,
+          },
         ]),
         { provide: SupabaseService, useClass: MockSupabaseService },
         { provide: PLATFORM_ID, useValue: 'browser' },
@@ -298,6 +302,24 @@ describe('rootRedirectGuard', () => {
     const router = TestBed.inject(Router);
     await router.navigate(['']);
     expect(router.url).toBe('/info');
+  });
+
+  it('should forward Supabase auth callback errors in hash to /login', async () => {
+    mockSupabase.setSession(null);
+    window.history.replaceState(
+      {},
+      '',
+      '/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired',
+    );
+    try {
+      const router = TestBed.inject(Router);
+      await router.navigate(['']);
+      expect(router.url).toContain('/login?');
+      expect(router.url).toContain('error_code=otp_expired');
+      expect(router.url).toContain('error=access_denied');
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
   });
 
   it('should allow SSR rendering on server without redirecting to /info', async () => {
